@@ -1,0 +1,21 @@
+# Code Owners for KabadiSetu
+# Syntax: <path> <owner(s)>
+
+# Default fallback owner for the entire repository
+* @sangramm229
+
+# Flutter Mobile Application
+/mobile_app/ @pratiknidhalkar2045 @sangramm229
+
+# AI Computer Vision Module (YOLOv8 & OpenCV)
+/ai_vision/ @NeelMarathe35 @sangramm229
+
+# FastAPI Backend & Database
+/backend/ @Aryanivangune3334 @sangramm229
+
+# Kabadi AI & Generative AI Module
+/kabadi_ai/ @sangramm229
+
+# Architecture & Documentation
+/docs/ @sangramm229 @pratiknidhalkar2045 @NeelMarathe35 @Aryanivangune3334
+

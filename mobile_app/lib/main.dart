@@ -1,0 +1,24 @@
+import 'package:flutter/material.dart';
+import 'core/constants/app_strings.dart';
+import 'core/theme/app_theme.dart';
+import 'screens/splash/splash_screen.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const KabadiSetuApp());
+}
+
+/// Root Application Widget for KabadiSetu.
+class KabadiSetuApp extends StatelessWidget {
+  const KabadiSetuApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: AppStrings.appName,
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      home: const SplashScreen(),
+    );
+  }
+}
