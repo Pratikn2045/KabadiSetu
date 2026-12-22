@@ -474,23 +474,57 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                             ? 'Stage: ${b.processingStage} • Pickup Linked'
                             : 'Stage: ${b.processingStage}',
                       ),
-                      trailing: b.processingStage == 'received'
-                          ? TextButton(
-                              onPressed: () async {
-                                final upd = await _service
-                                    .updateRecyclerBatchStage(
-                                      batchId: b.id,
-                                      stage: 'processed',
-                                    );
-                                setSheetState(() {
-                                  batches = batches
-                                      .map((x) => x.id == upd.id ? upd : x)
-                                      .toList();
-                                });
-                              },
-                              child: const Text('Mark Processed'),
-                            )
-                          : null,
+                      trailing: PopupMenuButton<String>(
+                        tooltip: 'Update processing stage',
+                        onSelected: (stage) async {
+                          try {
+                            final upd = await _service.updateRecyclerBatchStage(
+                              batchId: b.id,
+                              stage: stage,
+                            );
+                            setSheetState(() {
+                              batches = batches
+                                  .map((x) => x.id == upd.id ? upd : x)
+                                  .toList();
+                            });
+                          } on EcosystemException catch (e) {
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(e.message),
+                                backgroundColor: AppColors.error,
+                              ),
+                            );
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: 'quality_inspected',
+                            child: Text('Quality Inspected'),
+                          ),
+                          PopupMenuItem(
+                            value: 'sorting',
+                            child: Text('Sorting'),
+                          ),
+                          PopupMenuItem(
+                            value: 'processed',
+                            child: Text('Mark Processed'),
+                          ),
+                          PopupMenuItem(
+                            value: 'recycled_recovered',
+                            child: Text('Recycled / Recovered'),
+                          ),
+                          PopupMenuItem(
+                            value: 'dispatched',
+                            child: Text('Dispatched'),
+                          ),
+                          PopupMenuItem(
+                            value: 'rejected_disposed',
+                            child: Text('Rejected / Disposed'),
+                          ),
+                        ],
+                        child: const Chip(label: Text('Stage ▾')),
+                      ),
                     ),
                   ),
                 ],
