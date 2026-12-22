@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/page_transitions.dart';
@@ -22,6 +23,7 @@ import '../scan/scan_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
 import '../valuation/valuation_screen.dart';
 import '../worker_welfare/worker_hub_screen.dart';
+import 'household_dashboard_view.dart';
 
 /// Main Dashboard container with Material 3 Bottom Navigation.
 class HomeScreen extends StatefulWidget {
@@ -77,57 +79,55 @@ class _HomeScreenState extends State<HomeScreen> {
         label: 'Scrap Auctions',
         icon: Icons.gavel_rounded,
         color: const Color(0xFF2E7D32),
-        onTap: () => Navigator.of(context).push(
-          PageTransitions.slideFadeRoute(const AuctionsScreen()),
-        ),
+        onTap: () =>
+            Navigator.of(context)
+                .push(PageTransitions.slideFadeRoute(const AuctionsScreen())),
       ),
       AdaptiveWorkspaceShortcut(
         label: 'Waste Listings',
         icon: Icons.inventory_2_outlined,
         color: const Color(0xFF00796B),
-        onTap: () => Navigator.of(context).push(
-          PageTransitions.slideFadeRoute(const WasteListingsScreen()),
-        ),
+        onTap: () => Navigator.of(context)
+            .push(PageTransitions.slideFadeRoute(const WasteListingsScreen())),
       ),
       AdaptiveWorkspaceShortcut(
         label: 'Pickups & Settlements',
         icon: Icons.local_shipping_outlined,
         color: const Color(0xFF5E35B1),
-        onTap: () => Navigator.of(context).push(
-          PageTransitions.slideFadeRoute(const PickupsScreen()),
-        ),
+        onTap: () =>
+            Navigator.of(context)
+                .push(PageTransitions.slideFadeRoute(const PickupsScreen())),
       ),
       AdaptiveWorkspaceShortcut(
         label: 'ScrapDNA Passport',
         icon: Icons.qr_code_2_rounded,
         color: const Color(0xFF00838F),
-        onTap: () => Navigator.of(context).push(
-          PageTransitions.slideFadeRoute(const ScrapDnaScreen()),
-        ),
+        onTap: () =>
+            Navigator.of(context)
+                .push(PageTransitions.slideFadeRoute(const ScrapDnaScreen())),
       ),
       AdaptiveWorkspaceShortcut(
         label: 'Estimate Price',
         icon: Icons.currency_rupee_rounded,
         color: const Color(0xFFE65100),
-        onTap: () => Navigator.of(context).push(
-          PageTransitions.slideFadeRoute(const ValuationScreen()),
-        ),
+        onTap: () =>
+            Navigator.of(context)
+                .push(PageTransitions.slideFadeRoute(const ValuationScreen())),
       ),
       AdaptiveWorkspaceShortcut(
         label: 'Smart Negotiation',
         icon: Icons.trending_up_rounded,
         color: const Color(0xFF00695C),
-        onTap: () => Navigator.of(context).push(
-          PageTransitions.slideFadeRoute(const NegotiationScreen()),
-        ),
+        onTap: () => Navigator.of(context)
+            .push(PageTransitions.slideFadeRoute(const NegotiationScreen())),
       ),
       AdaptiveWorkspaceShortcut(
         label: 'Kabadi AI',
         icon: Icons.auto_awesome_rounded,
         color: AppColors.primary,
-        onTap: () => Navigator.of(context).push(
-          PageTransitions.slideFadeRoute(const KabadiAIScreen()),
-        ),
+        onTap: () =>
+            Navigator.of(context)
+                .push(PageTransitions.slideFadeRoute(const KabadiAIScreen())),
       ),
     ];
 
@@ -153,9 +153,8 @@ class _HomeScreenState extends State<HomeScreen> {
           label: 'Worker Training & Welfare',
           icon: Icons.health_and_safety_outlined,
           color: const Color(0xFF2E7D32),
-          onTap: () => Navigator.of(context).push(
-            PageTransitions.slideFadeRoute(const WorkerHubScreen()),
-          ),
+          onTap: () => Navigator.of(context)
+              .push(PageTransitions.slideFadeRoute(const WorkerHubScreen())),
         ),
       ]);
     }
@@ -167,7 +166,9 @@ class _HomeScreenState extends State<HomeScreen> {
           icon: Icons.health_and_safety_outlined,
           color: const Color(0xFF2E7D32),
           onTap: () => Navigator.of(context).push(
-            PageTransitions.slideFadeRoute(const WorkerHubScreen(initialTab: 1)),
+            PageTransitions.slideFadeRoute(
+              const WorkerHubScreen(initialTab: 1),
+            ),
           ),
         ),
       );
@@ -179,9 +180,9 @@ class _HomeScreenState extends State<HomeScreen> {
           label: 'Admin Workspace',
           icon: Icons.admin_panel_settings_outlined,
           color: const Color(0xFFB71C1C),
-          onTap: () => Navigator.of(context).push(
-            PageTransitions.slideFadeRoute(const AdminDashboardScreen()),
-          ),
+          onTap: () => Navigator.of(
+            context,
+          ).push(PageTransitions.slideFadeRoute(const AdminDashboardScreen())),
         ),
       );
     }
@@ -207,10 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
       userName: user?.name,
       userRoleLabel: user?.role.displayLabel,
       shortcuts: _buildShortcuts(context),
-      body: IndexedStack(
-        index: _currentIndex,
-        children: pages,
-      ),
+      body: IndexedStack(index: _currentIndex, children: pages),
     );
   }
 }
@@ -275,6 +273,10 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
 
   @override
   Widget build(BuildContext context) {
+    final currentUser = AuthService.instance.currentUser;
+    if (currentUser == null || currentUser.role == UserRole.household) {
+      return HouseholdDashboardView(onSelectTab: onSelectTab);
+    }
     final isAuthenticated = AuthService.instance.isAuthenticated;
 
     return SafeArea(
@@ -438,10 +440,10 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
     final statusBadge = !isAuthenticated
         ? 'Sign In'
         : _isLoadingAnalytics
-            ? 'Syncing...'
-            : _analyticsError != null
-                ? 'Offline'
-                : 'Live Analytics';
+        ? 'Syncing...'
+        : _analyticsError != null
+        ? 'Offline'
+        : 'Live Analytics';
 
     return Container(
       width: double.infinity,
@@ -558,7 +560,11 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
             const SizedBox(height: 10),
             TextButton.icon(
               onPressed: _loadAnalytics,
-              icon: const Icon(Icons.refresh_rounded, color: Colors.white, size: 16),
+              icon: const Icon(
+                Icons.refresh_rounded,
+                color: Colors.white,
+                size: 16,
+              ),
               label: Text(
                 'Retry analytics sync ($_analyticsError)',
                 style: const TextStyle(color: Colors.white, fontSize: 11.5),
@@ -652,11 +658,7 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
             child: const Stack(
               alignment: Alignment.center,
               children: [
-                Icon(
-                  Icons.camera_alt_rounded,
-                  color: Colors.white,
-                  size: 28,
-                ),
+                Icon(Icons.camera_alt_rounded, color: Colors.white, size: 28),
                 Positioned(
                   top: 10,
                   right: 10,
@@ -704,7 +706,10 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
                     icon: const Icon(Icons.qr_code_scanner_rounded, size: 16),
                     label: const Text(
                       'Scan Waste',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
@@ -735,9 +740,8 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
         icon: Icons.currency_rupee_rounded,
         color: const Color(0xFFE65100),
         onTap: () {
-          Navigator.of(context).push(
-            PageTransitions.slideFadeRoute(const ValuationScreen()),
-          );
+          Navigator.of(context)
+              .push(PageTransitions.slideFadeRoute(const ValuationScreen()));
         },
       ),
       _buildActionTile(
@@ -747,9 +751,8 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
         icon: Icons.trending_up_rounded,
         color: const Color(0xFF00695C),
         onTap: () {
-          Navigator.of(context).push(
-            PageTransitions.slideFadeRoute(const NegotiationScreen()),
-          );
+          Navigator.of(context)
+              .push(PageTransitions.slideFadeRoute(const NegotiationScreen()));
         },
       ),
       _buildActionTile(
@@ -767,21 +770,20 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
         icon: Icons.auto_awesome_rounded,
         color: AppColors.primary,
         onTap: () {
-          Navigator.of(context).push(
-            PageTransitions.slideFadeRoute(const KabadiAIScreen()),
-          );
+          Navigator.of(context)
+              .push(PageTransitions.slideFadeRoute(const KabadiAIScreen()));
         },
       ),
       _buildActionTile(
         context: context,
         title: 'Scrap Auctions',
-        description: 'Individual & collective sealed-bid marketplace for recyclers',
+        description:
+            'Individual & collective sealed-bid marketplace for recyclers',
         icon: Icons.gavel_rounded,
         color: const Color(0xFF2E7D32),
         onTap: () {
-          Navigator.of(context).push(
-            PageTransitions.slideFadeRoute(const AuctionsScreen()),
-          );
+          Navigator.of(context)
+              .push(PageTransitions.slideFadeRoute(const AuctionsScreen()));
         },
       ),
       _buildActionTile(
@@ -791,9 +793,9 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
         icon: Icons.inventory_2_outlined,
         color: const Color(0xFF00796B),
         onTap: () {
-          Navigator.of(context).push(
-            PageTransitions.slideFadeRoute(const WasteListingsScreen()),
-          );
+          Navigator.of(
+            context,
+          ).push(PageTransitions.slideFadeRoute(const WasteListingsScreen()));
         },
       ),
       _buildActionTile(
@@ -803,9 +805,8 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
         icon: Icons.local_shipping_outlined,
         color: const Color(0xFF5E35B1),
         onTap: () {
-          Navigator.of(context).push(
-            PageTransitions.slideFadeRoute(const PickupsScreen()),
-          );
+          Navigator.of(context)
+              .push(PageTransitions.slideFadeRoute(const PickupsScreen()));
         },
       ),
       _buildActionTile(
@@ -815,9 +816,8 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
         icon: Icons.qr_code_2_rounded,
         color: const Color(0xFF00838F),
         onTap: () {
-          Navigator.of(context).push(
-            PageTransitions.slideFadeRoute(const ScrapDnaScreen()),
-          );
+          Navigator.of(context)
+              .push(PageTransitions.slideFadeRoute(const ScrapDnaScreen()));
         },
       ),
       if (AuthService.instance.currentUser?.role == UserRole.kabadiwala ||
@@ -825,7 +825,8 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
         _buildActionTile(
           context: context,
           title: 'Collector Business Hub',
-          description: 'Manage customers, inventory, sales ledger & daily cashbook',
+          description:
+              'Manage customers, inventory, sales ledger & daily cashbook',
           icon: Icons.account_balance_wallet_outlined,
           color: const Color(0xFF1B5E20),
           onTap: () {
@@ -837,7 +838,8 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
         _buildActionTile(
           context: context,
           title: 'Collective Scrap Pooling',
-          description: 'Join collector groups, pool compatible scrap & match pools',
+          description:
+              'Join collector groups, pool compatible scrap & match pools',
           icon: Icons.workspaces_outline,
           color: const Color(0xFF00695C),
           onTap: () {
@@ -849,13 +851,13 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
         _buildActionTile(
           context: context,
           title: 'Worker Training & Welfare',
-          description: 'Multilingual training, PPE safety, verified welfare & support',
+          description:
+              'Multilingual training, PPE safety, verified welfare & support',
           icon: Icons.health_and_safety_outlined,
           color: const Color(0xFF2E7D32),
           onTap: () {
-            Navigator.of(context).push(
-              PageTransitions.slideFadeRoute(const WorkerHubScreen()),
-            );
+            Navigator.of(context)
+                .push(PageTransitions.slideFadeRoute(const WorkerHubScreen()));
           },
         ),
       ],
@@ -863,12 +865,15 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
         _buildActionTile(
           context: context,
           title: 'Safety & Training Resources',
-          description: 'Safe material handling guides, PPE checklists & worker support',
+          description:
+              'Safe material handling guides, PPE checklists & worker support',
           icon: Icons.health_and_safety_outlined,
           color: const Color(0xFF2E7D32),
           onTap: () {
             Navigator.of(context).push(
-              PageTransitions.slideFadeRoute(const WorkerHubScreen(initialTab: 1)),
+              PageTransitions.slideFadeRoute(
+                const WorkerHubScreen(initialTab: 1),
+              ),
             );
           },
         ),
@@ -1013,10 +1018,7 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
             padding: const EdgeInsets.all(14),
             child: const Text(
               'No recorded recycling activity yet. Sign in to view persisted listings and verified settlements.',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             ),
           )
         else if (activities.isEmpty)
@@ -1024,10 +1026,7 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
             padding: const EdgeInsets.all(14),
             child: const Text(
               'No recorded recycling activity yet. Post a scrap listing or complete a pickup to track impact.',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: AppColors.textSecondary,
-              ),
+              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             ),
           )
         else

@@ -94,6 +94,10 @@ def get_analytics_summary(
     dna_q = db.query(ScrapDnaPassport)
     batch_q = db.query(RecyclerBatch)
 
+    batch_count = 0
+    if use_global_ecosystem:
+        batch_count = batch_q.count()
+
     if not use_global_ecosystem:
         if target_role == UserRole.household.value:
             listing_q = listing_q.filter(WasteListing.household_id == effective_uid)
@@ -107,6 +111,7 @@ def get_analytics_summary(
             tx_q = tx_q.filter(TransactionRecord.payer_user_id == effective_uid)
         elif target_role == UserRole.recycler.value:
             batch_q = batch_q.filter(RecyclerBatch.recycler_user_id == effective_uid)
+            batch_count = batch_q.count()
             linked_pickup_ids = db.query(RecyclerBatch.pickup_id).filter(
                 RecyclerBatch.recycler_user_id == effective_uid,
                 RecyclerBatch.pickup_id.isnot(None),
@@ -122,6 +127,7 @@ def get_analytics_summary(
         dna_q = dna_q.filter(
             (ScrapDnaPassport.created_by_user_id == effective_uid)
             | (ScrapDnaPassport.current_custodian_id == effective_uid)
+            | (ScrapDnaPassport.household_user_id == effective_uid)
         )
 
     total_listings = listing_q.count()
@@ -193,6 +199,6 @@ def get_analytics_summary(
         total_vision_scans=scan_q.count(),
         total_scrap_dna_passports=dna_q.count(),
         verified_recyclers_count=verified_recyclers,
-        total_recycler_batches=batch_q.count(),
+        total_recycler_batches=batch_count,
         recent_activities=activities[:8],
     )
