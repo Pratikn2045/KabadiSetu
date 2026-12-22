@@ -1,0 +1,390 @@
+"""Household waste listings CRUD API endpoints with server-side RBAC."""
+
+from __future__ import annotations
+
+import io
+from pathlib import Path
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import FileResponse
+from PIL import Image, UnidentifiedImageError
+from sqlalchemy.orm import Session
+
+from app.core.config import BACKEND_ROOT, settings
+from app.core.security import (
+    get_current_user,
+    get_optional_current_user,
+    require_roles,
+)
+from app.db.session import get_db
+from app.models.listing import ListingStatus, VisionScan, WasteListing
+from app.models.pickup import PickupRequest, PickupStatus
+from app.models.user import AuditLog, User, UserRole
+from app.schemas.listing import (
+    ListingCreateRequest,
+    ListingUpdateRequest,
+    WasteListingOut,
+)
+
+router = APIRouter()
+LISTING_UPLOAD_DIR = BACKEND_ROOT / "uploads" / "listings"
+ALLOWED_LISTING_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
+
+
+@router.post(
+    "",
+    response_model=WasteListingOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_listing(
+    payload: ListingCreateRequest,
+    current_user: User = Depends(
+        require_roles(UserRole.household.value, UserRole.admin.value)
+    ),
+    db: Session = Depends(get_db),
+) -> WasteListingOut:
+    """Creates a household waste listing persisted in the database."""
+    if payload.ai_scan_id:
+        scan = (
+            db.query(VisionScan)
+            .filter(VisionScan.id == payload.ai_scan_id)
+            .first()
+        )
+        if scan is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Referenced AI scan record was not found.",
+            )
+
+    listing = WasteListing(
+        household_id=current_user.id,
+        title=payload.title,
+        category=payload.category,
+        estimated_weight_kg=payload.estimated_weight_kg,
+        condition=payload.condition,
+        description=payload.description,
+        city=payload.city or current_user.city,
+        area=payload.area or current_user.area,
+        address_line=payload.address_line,
+        preferred_time_slot=payload.preferred_time_slot,
+        status=payload.status,
+        ai_scan_id=payload.ai_scan_id,
+    )
+    db.add(listing)
+    db.flush()
+    db.add(
+        AuditLog(
+            actor_user_id=current_user.id,
+            action="listing.created",
+            resource_type="waste_listing",
+            resource_id=listing.id,
+            detail=f"category={listing.category};weight={listing.estimated_weight_kg}",
+        )
+    )
+    db.commit()
+    db.refresh(listing)
+    return WasteListingOut.from_orm_listing(listing)
+
+
+@router.get("", response_model=List[WasteListingOut])
+def list_listings(
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    category: Optional[str] = Query(default=None),
+    city: Optional[str] = Query(default=None),
+    mine: bool = Query(default=False),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> List[WasteListingOut]:
+    """Returns role-scoped waste listings (no fabricated mock listings)."""
+    query = db.query(WasteListing)
+
+    if current_user.role == UserRole.household.value or mine:
+        query = query.filter(WasteListing.household_id == current_user.id)
+    elif current_user.role == UserRole.kabadiwala.value:
+        query = query.filter(
+            (WasteListing.status == ListingStatus.open.value)
+            | (WasteListing.assigned_kabadiwala_id == current_user.id)
+        )
+    # Recyclers and admins may inspect non-draft listings (or filtered statuses)
+    elif current_user.role == UserRole.recycler.value:
+        query = query.filter(WasteListing.status != ListingStatus.draft.value)
+
+    if status_filter:
+        query = query.filter(WasteListing.status == status_filter.strip().lower())
+    if category:
+        query = query.filter(WasteListing.category == category.strip())
+    if city:
+        query = query.filter(WasteListing.city.ilike(f"%{city.strip()}%"))
+
+    rows = (
+        query.order_by(WasteListing.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    return [WasteListingOut.from_orm_listing(item) for item in rows]
+
+
+@router.get("/{listing_id}", response_model=WasteListingOut)
+def get_listing(
+    listing_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WasteListingOut:
+    """Retrieves a specific waste listing respecting ownership and role scope."""
+    listing = db.query(WasteListing).filter(WasteListing.id == listing_id).first()
+    if listing is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Waste listing not found.",
+        )
+
+    is_owner = listing.household_id == current_user.id
+    is_assigned = listing.assigned_kabadiwala_id == current_user.id
+    can_view_open = current_user.role in {
+        UserRole.kabadiwala.value,
+        UserRole.recycler.value,
+    } and listing.status != ListingStatus.draft.value
+    is_admin = current_user.role == UserRole.admin.value
+
+    if not (is_owner or is_assigned or can_view_open or is_admin):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to view this listing.",
+        )
+
+    return WasteListingOut.from_orm_listing(listing)
+
+
+@router.patch("/{listing_id}", response_model=WasteListingOut)
+def update_listing(
+    listing_id: str,
+    payload: ListingUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WasteListingOut:
+    """Updates editable fields of an open/draft listing owned by the caller."""
+    listing = db.query(WasteListing).filter(WasteListing.id == listing_id).first()
+    if listing is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Waste listing not found.",
+        )
+
+    if (
+        listing.household_id != current_user.id
+        and current_user.role != UserRole.admin.value
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the listing owner can modify this waste listing.",
+        )
+
+    if listing.status not in {
+        ListingStatus.draft.value,
+        ListingStatus.open.value,
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot modify a listing in '{listing.status}' state.",
+        )
+
+    update_data = payload.model_dump(exclude_unset=True)
+    new_status = update_data.get("status")
+    if new_status in {ListingStatus.draft.value, ListingStatus.cancelled.value}:
+        active_pickup = (
+            db.query(PickupRequest)
+            .filter(
+                PickupRequest.listing_id == listing.id,
+                PickupRequest.status.notin_(
+                    [PickupStatus.cancelled.value, PickupStatus.rejected.value]
+                ),
+            )
+            .first()
+        )
+        if active_pickup is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot unpublish or cancel a listing with an active pickup request.",
+            )
+
+    for key, value in update_data.items():
+        setattr(listing, key, value)
+
+    db.add(
+        AuditLog(
+            actor_user_id=current_user.id,
+            action="listing.updated",
+            resource_type="waste_listing",
+            resource_id=listing.id,
+            detail=f"status={listing.status}",
+        )
+    )
+    db.commit()
+    db.refresh(listing)
+    return WasteListingOut.from_orm_listing(listing)
+
+
+@router.delete("/{listing_id}", response_model=WasteListingOut)
+def cancel_listing(
+    listing_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WasteListingOut:
+    """Cancels an open or draft listing (owner or admin only)."""
+    listing = db.query(WasteListing).filter(WasteListing.id == listing_id).first()
+    if listing is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Waste listing not found.",
+        )
+
+    if (
+        listing.household_id != current_user.id
+        and current_user.role != UserRole.admin.value
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the listing owner can cancel this waste listing.",
+        )
+
+    if listing.status not in {
+        ListingStatus.draft.value,
+        ListingStatus.open.value,
+    }:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot cancel a listing already in '{listing.status}' state.",
+        )
+
+    active_pickup = (
+        db.query(PickupRequest)
+        .filter(
+            PickupRequest.listing_id == listing.id,
+            PickupRequest.status.notin_(
+                [PickupStatus.cancelled.value, PickupStatus.rejected.value]
+            ),
+        )
+        .first()
+    )
+    if active_pickup is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot cancel a listing with an active pickup request.",
+        )
+
+    listing.status = ListingStatus.cancelled.value
+    db.add(
+        AuditLog(
+            actor_user_id=current_user.id,
+            action="listing.cancelled",
+            resource_type="waste_listing",
+            resource_id=listing.id,
+        )
+    )
+    db.commit()
+    db.refresh(listing)
+    return WasteListingOut.from_orm_listing(listing)
+
+
+@router.post("/{listing_id}/image", response_model=WasteListingOut)
+async def upload_listing_image(
+    listing_id: str,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WasteListingOut:
+    """Validates and attaches a real household waste photo to a draft or open listing."""
+    listing = db.query(WasteListing).filter(WasteListing.id == listing_id).first()
+    if listing is None:
+        raise HTTPException(status_code=404, detail="Waste listing not found.")
+    if (
+        listing.household_id != current_user.id
+        and current_user.role != UserRole.admin.value
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the listing owner can attach a photo.",
+        )
+    if listing.status not in {ListingStatus.draft.value, ListingStatus.open.value}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot update photo for listing in '{listing.status}' state.",
+        )
+
+    max_bytes = settings.VISION_MAX_IMAGE_BYTES
+    image_bytes = await file.read(max_bytes + 1)
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded image file is empty.")
+    if len(image_bytes) > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"Image exceeds {max_bytes // (1024 * 1024)} MB limit.",
+        )
+
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            fmt = (img.format or "").upper()
+            img.verify()
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded file is not a valid readable image.",
+        ) from exc
+
+    if fmt not in ALLOWED_LISTING_FORMATS:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Unsupported image format. Upload JPEG, PNG, or WEBP.",
+        )
+
+    ext = ALLOWED_LISTING_FORMATS[fmt]
+    LISTING_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    target_path = LISTING_UPLOAD_DIR / f"{listing.id}{ext}"
+    target_path.write_bytes(image_bytes)
+
+    rel_path = str(target_path.relative_to(BACKEND_ROOT)).replace("\\", "/")
+    listing.image_path = rel_path
+    listing.image_content_type = f"image/{'jpeg' if fmt == 'JPEG' else fmt.lower()}"
+    db.add(
+        AuditLog(
+            actor_user_id=current_user.id,
+            action="listing.image_uploaded",
+            resource_type="waste_listing",
+            resource_id=listing.id,
+            detail=rel_path,
+        )
+    )
+    db.commit()
+    db.refresh(listing)
+    return WasteListingOut.from_orm_listing(listing)
+
+
+@router.get("/{listing_id}/image")
+def get_listing_image(
+    listing_id: str,
+    current_user: User | None = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+):
+    """Serves the persisted waste photo attached to a listing."""
+    listing = db.query(WasteListing).filter(WasteListing.id == listing_id).first()
+    if listing is None or not listing.image_path:
+        raise HTTPException(status_code=404, detail="Listing image not found.")
+    if listing.status == ListingStatus.draft.value and (
+        current_user is None
+        or (
+            current_user.id != listing.household_id
+            and current_user.role != UserRole.admin.value
+        )
+    ):
+        raise HTTPException(status_code=403, detail="Draft listing image is private.")
+    full_path = (BACKEND_ROOT / listing.image_path).resolve()
+    if not str(full_path).startswith(str(BACKEND_ROOT.resolve())) or not full_path.is_file():
+        raise HTTPException(status_code=404, detail="Listing image file missing.")
+    return FileResponse(
+        path=str(full_path),
+        media_type=listing.image_content_type or "image/jpeg",
+    )

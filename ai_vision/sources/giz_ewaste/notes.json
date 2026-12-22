@@ -1,0 +1,41 @@
+{
+  "categories": [
+    {
+      "id": 0,
+      "name": "ACs"
+    },
+    {
+      "id": 1,
+      "name": "Compressors"
+    },
+    {
+      "id": 2,
+      "name": "Computers"
+    },
+    {
+      "id": 3,
+      "name": "Fridges"
+    },
+    {
+      "id": 4,
+      "name": "Laptops"
+    },
+    {
+      "id": 5,
+      "name": "Microwave"
+    },
+    {
+      "id": 6,
+      "name": "TV"
+    },
+    {
+      "id": 7,
+      "name": "unsure"
+    }
+  ],
+  "info": {
+    "year": 2026,
+    "version": "1.0",
+    "contributor": "Label Studio"
+  }
+}

@@ -1,0 +1,16 @@
+# YOLOv8 dataset configuration for KabadiSetu waste classification
+# Populate train/val image and label directories before running ai_vision/src/train.py
+
+path: .
+train: images/train
+val: images/val
+test: images/test
+
+nc: 6
+names:
+  0: plastic
+  1: paper
+  2: glass
+  3: metal
+  4: ewaste
+  5: organic

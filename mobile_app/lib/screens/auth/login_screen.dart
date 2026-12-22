@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
-import '../../widgets/app_button.dart';
-import '../../widgets/app_logo.dart';
-import '../../models/user_model.dart';
-import '../../services/auth_service.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/utils/page_transitions.dart';
+import '../../models/user_model.dart';
+import '../../services/auth_service.dart';
+import '../../widgets/app_logo.dart';
+import '../../widgets/responsive_layout.dart';
+import '../admin/admin_dashboard_screen.dart';
 import '../home/home_screen.dart';
 
-/// Authentication Screen (Phase 2A UI-only simulation).
+/// Authentication screen supporting backend JWT Sign In, Registration, and Guest preview.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -18,220 +20,568 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _identifierController =
-      TextEditingController(text: 'citizen@kabadisetu.app');
-  final _passwordController = TextEditingController(text: 'password123');
+  final _nameController = TextEditingController();
+  final _identifierController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _cityController = TextEditingController();
+  final _areaController = TextEditingController();
 
-  UserRole _selectedRole = UserRole.citizen;
-  bool _isLoading = false;
+  bool _isRegisterMode = false;
+  UserRole _selectedRole = UserRole.household;
   bool _obscurePassword = true;
+  bool _isSubmitting = false;
+  String? _errorMessage;
+
+  static const List<UserRole> _selfRegisterRoles = [
+    UserRole.household,
+    UserRole.kabadiwala,
+    UserRole.recycler,
+  ];
 
   @override
   void dispose() {
+    _nameController.dispose();
     _identifierController.dispose();
+    _phoneController.dispose();
     _passwordController.dispose();
+    _cityController.dispose();
+    _areaController.dispose();
     super.dispose();
   }
 
-  Future<void> _handleSignIn() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() => _isLoading = true);
-
-    await AuthService.instance.signIn(
-      emailOrPhone: _identifierController.text.trim(),
-      password: _passwordController.text,
-      role: _selectedRole,
-    );
-
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    Navigator.of(context).pushReplacement(
-      PageTransitions.slideFadeRoute(const HomeScreen()),
-    );
+  void _toggleMode(bool registerMode) {
+    setState(() {
+      _isRegisterMode = registerMode;
+      _errorMessage = null;
+    });
   }
 
-  Future<void> _handleGuestLogin() async {
-    setState(() => _isLoading = true);
+  Future<void> _submitAuth() async {
+    if (_isSubmitting) return;
+    setState(() => _errorMessage = null);
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isSubmitting = true);
+    try {
+      if (_isRegisterMode) {
+        final contact = _identifierController.text.trim();
+        final phoneExtra = _phoneController.text.trim();
+        final String? email = contact.contains('@') ? contact : null;
+        final String? phone = contact.contains('@')
+            ? (phoneExtra.isNotEmpty ? phoneExtra : null)
+            : contact;
+
+        await AuthService.instance.register(
+          fullName: _nameController.text.trim(),
+          email: email,
+          phone: phone,
+          password: _passwordController.text,
+          role: _selectedRole,
+          city: _cityController.text.trim().isNotEmpty
+              ? _cityController.text.trim()
+              : null,
+          area: _areaController.text.trim().isNotEmpty
+              ? _areaController.text.trim()
+              : null,
+        );
+      } else {
+        await AuthService.instance.signIn(
+          emailOrPhone: _identifierController.text.trim(),
+          password: _passwordController.text,
+        );
+      }
+
+      final signedInUser = AuthService.instance.currentUser;
+      if (!mounted) return;
+      final Widget targetScreen = signedInUser?.role == UserRole.admin
+          ? const AdminDashboardScreen()
+          : const HomeScreen();
+      Navigator.of(context).pushReplacement(
+        PageTransitions.fadeRoute(targetScreen),
+      );
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _errorMessage = e.message);
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
+  Future<void> _continueAsGuest() async {
+    if (_isSubmitting) return;
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
     await AuthService.instance.continueAsGuest(role: _selectedRole);
     if (!mounted) return;
-    setState(() => _isLoading = false);
-
     Navigator.of(context).pushReplacement(
-      PageTransitions.slideFadeRoute(const HomeScreen()),
+      PageTransitions.fadeRoute(const HomeScreen()),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    final authColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Center(child: AppLogo(size: 64, showText: false)),
+        const SizedBox(height: AppConstants.spacingMd),
+        Text(
+          _isRegisterMode ? 'Create Account' : AppStrings.welcomeBack,
+          style: textTheme.headlineMedium,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: AppConstants.spacingXs),
+        Text(
+          _isRegisterMode
+              ? 'Register with your KabadiSetu ecosystem role'
+              : AppStrings.loginSubtitle,
+          style: textTheme.bodyMedium?.copyWith(
+            color: AppColors.textSecondary,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: AppConstants.spacingLg),
+
+        // Sign In / Register Mode Switcher
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceVariant,
+            borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: _ModeTabButton(
+                  label: AppStrings.login,
+                  selected: !_isRegisterMode,
+                  onTap: () => _toggleMode(false),
+                ),
+              ),
+              Expanded(
+                child: _ModeTabButton(
+                  label: 'Register',
+                  selected: _isRegisterMode,
+                  onTap: () => _toggleMode(true),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppConstants.spacingMd),
+
+        // Role Selector (Household / Kabadiwala / Recycler)
+        Text(
+          _isRegisterMode
+              ? 'Select Account Role'
+              : 'Role (for Register or Guest Preview)',
+          style: textTheme.labelMedium?.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: AppConstants.spacingSm),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: _selfRegisterRoles.map((role) {
+            final selected = _selectedRole == role;
+            return ChoiceChip(
+              label: Text(role.displayLabel),
+              selected: selected,
+              onSelected: (_) {
+                setState(() => _selectedRole = role);
+              },
+              selectedColor: AppColors.primary.withValues(alpha: 0.14),
+              labelStyle: textTheme.labelMedium?.copyWith(
+                color: selected ? AppColors.primary : AppColors.textPrimary,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: AppConstants.spacingMd),
+
+        if (_errorMessage != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(AppConstants.spacingSm),
+                      decoration: BoxDecoration(
+                        color: AppColors.errorContainer,
+                        borderRadius:
+                            BorderRadius.circular(AppConstants.radiusSm),
+                        border: Border.all(
+                          color: AppColors.error.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            color: AppColors.error,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _errorMessage!,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: AppColors.error,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppConstants.spacingMd),
+                  ],
+
+                  Form(
+                    key: _formKey,
+                    child: Column(
+                      children: [
+                        if (_isRegisterMode) ...[
+                          TextFormField(
+                            controller: _nameController,
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              labelText: 'Full Name',
+                              hintText: 'e.g. Aarav Sharma',
+                              prefixIcon: Icon(Icons.person_outline_rounded),
+                            ),
+                            validator: (val) {
+                              if (!_isRegisterMode) return null;
+                              if (val == null || val.trim().length < 2) {
+                                return 'Enter at least 2 characters for full name';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: AppConstants.spacingMd),
+                        ],
+                        TextFormField(
+                          controller: _identifierController,
+                          textInputAction: TextInputAction.next,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: InputDecoration(
+                            labelText: _isRegisterMode
+                                ? 'Email or Phone'
+                                : AppStrings.emailOrPhone,
+                            hintText: 'email@example.com or +919876543210',
+                            prefixIcon:
+                                const Icon(Icons.alternate_email_rounded),
+                          ),
+                          validator: (val) {
+                            if (val == null || val.trim().length < 3) {
+                              return 'Please enter your email or phone number';
+                            }
+                            return null;
+                          },
+                        ),
+                        if (_isRegisterMode) ...[
+                          const SizedBox(height: AppConstants.spacingMd),
+                          TextFormField(
+                            controller: _phoneController,
+                            textInputAction: TextInputAction.next,
+                            keyboardType: TextInputType.phone,
+                            decoration: const InputDecoration(
+                              labelText: 'Phone Number (optional if email given)',
+                              hintText: '+919876543210',
+                              prefixIcon: Icon(Icons.phone_outlined),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: AppConstants.spacingMd),
+                        TextFormField(
+                          controller: _passwordController,
+                          obscureText: _obscurePassword,
+                          textInputAction: _isRegisterMode
+                              ? TextInputAction.next
+                              : TextInputAction.done,
+                          onFieldSubmitted: (_) {
+                            if (!_isRegisterMode) _submitAuth();
+                          },
+                          decoration: InputDecoration(
+                            labelText: AppStrings.password,
+                            prefixIcon: const Icon(Icons.lock_outline_rounded),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () {
+                                setState(
+                                    () => _obscurePassword = !_obscurePassword);
+                              },
+                            ),
+                          ),
+                          validator: (val) {
+                            if (val == null || val.isEmpty) {
+                              return 'Please enter your password';
+                            }
+                            if (_isRegisterMode && val.length < 8) {
+                              return 'Password must be at least 8 characters';
+                            }
+                            return null;
+                          },
+                        ),
+                        if (_isRegisterMode) ...[
+                          const SizedBox(height: AppConstants.spacingMd),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _cityController,
+                                  textInputAction: TextInputAction.next,
+                                  decoration: const InputDecoration(
+                                    labelText: 'City (optional)',
+                                    hintText: 'Pune',
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppConstants.spacingSm),
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _areaController,
+                                  textInputAction: TextInputAction.done,
+                                  onFieldSubmitted: (_) => _submitAuth(),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Area (optional)',
+                                    hintText: 'Kothrud',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: AppConstants.spacingLg),
+                  ElevatedButton(
+                    onPressed: _isSubmitting ? null : _submitAuth,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            _isRegisterMode ? 'Create Account' : AppStrings.login,
+                          ),
+                  ),
+                  const SizedBox(height: AppConstants.spacingSm),
+
+                  Row(
+                    children: [
+                      const Expanded(child: Divider()),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          'OR',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: AppColors.textTertiary,
+                          ),
+                        ),
+                      ),
+                      const Expanded(child: Divider()),
+                    ],
+                  ),
+                  const SizedBox(height: AppConstants.spacingSm),
+
+                  OutlinedButton(
+                    onPressed: _isSubmitting ? null : _continueAsGuest,
+                    child: Text(AppStrings.exploreAsGuest),
+                  ),
+                  const SizedBox(height: AppConstants.spacingXs),
+                  Text(
+                    'Guest mode allows read-only preview. Sign in or register for saved listings, pickups, and ScrapDNA tracking.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+      ],
+    );
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // App Branding
-                  const AppLogo(size: 80, showText: true),
-                  const SizedBox(height: 28),
-
-                  // UI Simulation Info Banner
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceVariant,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.info_outline_rounded,
-                            size: 18, color: AppColors.primary),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            AppStrings.authDisclaimer,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isDesktop = constraints.maxWidth >= 920;
+            if (!isDesktop) {
+              return Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppConstants.spacingLg,
+                    vertical: AppConstants.spacingMd,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: authColumn,
+                  ),
+                ),
+              );
+            }
+            return Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(32),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1060),
+                  child: ResponsiveSplitView(
+                    primaryFlex: 5,
+                    secondaryFlex: 5,
+                    splitMinWidth: 900,
+                    gap: 32,
+                    primary: Container(
+                      padding: const EdgeInsets.all(36),
+                      decoration: BoxDecoration(
+                        gradient: AppColors.primaryGradient,
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.primary.withValues(alpha: 0.18),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AppLogo(size: 54, showText: false),
+                          SizedBox(height: 24),
+                          Text(
+                            'KabadiSetu Circular Supply Chain',
                             style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
+                              color: Colors.white,
+                              fontSize: 28,
+                              fontWeight: FontWeight.w800,
+                              height: 1.2,
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Role Switcher Segmented Buttons
-                  Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceVariant,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.borderLight),
-                    ),
-                    padding: const EdgeInsets.all(4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _RoleButton(
-                            title: AppStrings.continueAsCitizen,
-                            icon: Icons.person_rounded,
-                            isSelected: _selectedRole == UserRole.citizen,
-                            onTap: () {
-                              setState(() {
-                                _selectedRole = UserRole.citizen;
-                                _identifierController.text =
-                                    'citizen@kabadisetu.app';
-                              });
-                            },
+                          SizedBox(height: 12),
+                          Text(
+                            'Connect households, informal scrap collectors, and verified recyclers with AI waste identification, collective pooling, and ScrapDNA QR custody traceability.',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 15,
+                              height: 1.5,
+                            ),
                           ),
-                        ),
-                        Expanded(
-                          child: _RoleButton(
-                            title: AppStrings.continueAsKabadiwala,
-                            icon: Icons.storefront_rounded,
-                            isSelected: _selectedRole == UserRole.kabadiwala,
-                            onTap: () {
-                              setState(() {
-                                _selectedRole = UserRole.kabadiwala;
-                                _identifierController.text =
-                                    'kabadiwala@kabadisetu.app';
-                              });
-                            },
+                          SizedBox(height: 28),
+                          _LoginFeatureHighlight(
+                            icon: Icons.account_balance_wallet_outlined,
+                            title: 'Worker-First Business Hub',
+                            subtitle: 'Real inventory lots, ledgers & daily cashbook.',
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Identifier Field
-                  TextFormField(
-                    controller: _identifierController,
-                    decoration: const InputDecoration(
-                      labelText: AppStrings.emailOrPhone,
-                      prefixIcon: Icon(Icons.account_circle_outlined),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Please enter your email or phone number';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Password Field
-                  TextFormField(
-                    controller: _passwordController,
-                    obscureText: _obscurePassword,
-                    decoration: InputDecoration(
-                      labelText: AppStrings.password,
-                      prefixIcon: const Icon(Icons.lock_outline_rounded),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                        ),
-                        onPressed: () {
-                          setState(() {
-                            _obscurePassword = !_obscurePassword;
-                          });
-                        },
+                          SizedBox(height: 14),
+                          _LoginFeatureHighlight(
+                            icon: Icons.workspaces_outline,
+                            title: 'Collective Scrap Pooling',
+                            subtitle: 'Combine compatible scrap with fair share attribution.',
+                          ),
+                          SizedBox(height: 14),
+                          _LoginFeatureHighlight(
+                            icon: Icons.qr_code_2_rounded,
+                            title: 'ScrapDNA Traceability',
+                            subtitle: 'Signed chain-of-custody from household to mill.',
+                          ),
+                        ],
                       ),
                     ),
-                    validator: (value) {
-                      if (value == null || value.length < 4) {
-                        return 'Password must be at least 4 characters';
-                      }
-                      return null;
-                    },
+                    secondary: Container(
+                      padding: const EdgeInsets.all(32),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: AppColors.borderLight),
+                      ),
+                      child: authColumn,
+                    ),
                   ),
-                  const SizedBox(height: 24),
-
-                  // Primary Sign In Button
-                  AppButton(
-                    text: AppStrings.login,
-                    isLoading: _isLoading,
-                    onPressed: _handleSignIn,
-                  ),
-                  const SizedBox(height: 14),
-
-                  // Guest Exploration Button
-                  AppButton(
-                    text: AppStrings.exploreAsGuest,
-                    type: AppButtonType.outlined,
-                    onPressed: _handleGuestLogin,
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
   }
 }
 
-class _RoleButton extends StatelessWidget {
-  final String title;
+class _LoginFeatureHighlight extends StatelessWidget {
   final IconData icon;
-  final bool isSelected;
+  final String title;
+  final String subtitle;
+
+  const _LoginFeatureHighlight({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: Colors.white, size: 20),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ModeTabButton extends StatelessWidget {
+  final String label;
+  final bool selected;
   final VoidCallback onTap;
 
-  const _RoleButton({
-    required this.title,
-    required this.icon,
-    required this.isSelected,
+  const _ModeTabButton({
+    required this.label,
+    required this.selected,
     required this.onTap,
   });
 
@@ -239,43 +589,19 @@ class _RoleButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
+          color: selected ? AppColors.surface : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppConstants.radiusSm),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isSelected ? AppColors.primary : AppColors.textSecondary,
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                title.split(' ').first,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? AppColors.primary : AppColors.textSecondary,
-                ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: selected ? AppColors.primary : AppColors.textSecondary,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
-            ),
-          ],
         ),
       ),
     );

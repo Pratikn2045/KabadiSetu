@@ -1,0 +1,1250 @@
+import 'package:flutter/material.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_constants.dart';
+import '../../core/utils/page_transitions.dart';
+import '../../models/ecosystem_models.dart';
+import '../../models/listing_model.dart';
+import '../../models/user_model.dart';
+import '../../services/auth_service.dart';
+import '../../services/ecosystem_service.dart';
+import '../../services/listing_service.dart';
+import '../../services/waste_image_picker_service.dart';
+import '../../widgets/responsive_layout.dart';
+import '../auth/login_screen.dart';
+
+/// Household & Collector waste listings screen backed by /api/v1/listings.
+class WasteListingsScreen extends StatefulWidget {
+  final ListingService? listingService;
+  final WasteImagePickerService? imagePickerService;
+  final String? prefillTitle;
+  final String? prefillCategory;
+  final double? prefillWeightKg;
+  final String? prefillScanId;
+
+  const WasteListingsScreen({
+    super.key,
+    this.listingService,
+    this.imagePickerService,
+    this.prefillTitle,
+    this.prefillCategory,
+    this.prefillWeightKg,
+    this.prefillScanId,
+  });
+
+  @override
+  State<WasteListingsScreen> createState() => _WasteListingsScreenState();
+}
+
+class _WasteListingsScreenState extends State<WasteListingsScreen> {
+  static const List<String> _categories = [
+    'Plastic',
+    'Paper & Cardboard',
+    'Metal',
+    'Glass',
+    'E-Waste',
+    'Organic',
+  ];
+
+  static const List<String> _conditions = ['clean', 'mixed', 'contaminated'];
+
+  ListingService get _service =>
+      widget.listingService ?? ListingService.instance;
+
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _searchQuery = '';
+  String _selectedCategory = 'All';
+  bool _openOnly = false;
+
+  List<WasteListingModel> _listings = [];
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchCtrl.addListener(() {
+      setState(() => _searchQuery = _searchCtrl.text.trim().toLowerCase());
+    });
+    if (AuthService.instance.isAuthenticated) {
+      _loadListings();
+      if (widget.prefillTitle != null ||
+          widget.prefillCategory != null ||
+          widget.prefillWeightKg != null ||
+          widget.prefillScanId != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _openListingEditorSheet(
+              prefillTitle: widget.prefillTitle,
+              prefillCategory: widget.prefillCategory,
+              prefillWeightKg: widget.prefillWeightKg,
+              prefillScanId: widget.prefillScanId,
+            );
+          }
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<WasteListingModel> get _filteredListings {
+    return _listings.where((item) {
+      if (_openOnly && item.status != ListingStatus.open) return false;
+      if (_selectedCategory != 'All' &&
+          !item.category.toLowerCase().contains(_selectedCategory.toLowerCase())) {
+        return false;
+      }
+      if (_searchQuery.isEmpty) return true;
+      return item.title.toLowerCase().contains(_searchQuery) ||
+          item.category.toLowerCase().contains(_searchQuery) ||
+          (item.city ?? '').toLowerCase().contains(_searchQuery) ||
+          (item.area ?? '').toLowerCase().contains(_searchQuery);
+    }).toList();
+  }
+
+  Future<void> _loadListings() async {
+    if (!AuthService.instance.isAuthenticated) return;
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final items = await _service.fetchListings();
+      if (!mounted) return;
+      setState(() {
+        _listings = items;
+        _isLoading = false;
+      });
+    } on ListingException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.message;
+        _isLoading = false;
+      });
+    }
+  }
+
+  String _resolvePrefillCategory(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return _categories.first;
+    final lower = raw.toLowerCase();
+    if (lower.contains('e-waste') ||
+        lower.contains('ewaste') ||
+        lower.contains('electronic') ||
+        lower.contains('battery')) {
+      return 'E-Waste';
+    }
+    if (lower.contains('pet') || lower.contains('hdpe') || lower.contains('plastic')) {
+      return 'Plastic';
+    }
+    if (lower.contains('copper') ||
+        lower.contains('iron') ||
+        lower.contains('alum') ||
+        lower.contains('metal')) {
+      return 'Metal';
+    }
+    if (lower.contains('cardboard') || lower.contains('paper')) {
+      return 'Paper & Cardboard';
+    }
+    if (lower.contains('glass')) return 'Glass';
+    if (lower.contains('organic') || lower.contains('biodegradable')) {
+      return 'Organic';
+    }
+    for (final c in _categories) {
+      if (c.toLowerCase().contains(lower) || lower.contains(c.toLowerCase())) {
+        return c;
+      }
+    }
+    return _categories.first;
+  }
+
+  Future<void> _openListingEditorSheet({
+    WasteListingModel? existing,
+    String? prefillTitle,
+    String? prefillCategory,
+    double? prefillWeightKg,
+    String? prefillScanId,
+  }) async {
+    final isEdit = existing != null;
+    final formKey = GlobalKey<FormState>();
+    final titleCtrl = TextEditingController(
+      text: existing?.title ?? prefillTitle ?? '',
+    );
+    final weightCtrl = TextEditingController(
+      text: existing != null
+          ? existing.estimatedWeightKg.toString()
+          : (prefillWeightKg != null ? prefillWeightKg.toString() : ''),
+    );
+    final slotCtrl = TextEditingController(
+      text: existing?.preferredTimeSlot ?? 'Morning 9 AM - 12 PM',
+    );
+    final descCtrl = TextEditingController(text: existing?.description ?? '');
+    String selectedCategory = isEdit
+        ? _resolvePrefillCategory(existing.category)
+        : _resolvePrefillCategory(prefillCategory);
+    String selectedCondition = isEdit && _conditions.contains(existing.condition)
+        ? existing.condition
+        : _conditions.first;
+    bool submitting = false;
+    String? sheetError;
+    PickedWasteImage? attachedPhoto;
+
+    final saved = await showModalBottomSheet<WasteListingModel>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            Future<void> pickListingPhoto() async {
+              try {
+                final picker =
+                    widget.imagePickerService ?? WasteImagePickerService();
+                final picked = await picker.pickFromGallery();
+                if (picked != null) {
+                  setSheetState(() {
+                    attachedPhoto = picked;
+                    sheetError = null;
+                  });
+                }
+              } on WasteImageValidationException catch (e) {
+                setSheetState(() => sheetError = e.message);
+              }
+            }
+
+            Future<void> submitWithStatus(String targetStatus) async {
+              if (!formKey.currentState!.validate()) return;
+              setSheetState(() {
+                submitting = true;
+                sheetError = null;
+              });
+              try {
+                WasteListingModel item;
+                if (isEdit) {
+                  item = await _service.updateListing(
+                    listingId: existing.id,
+                    title: titleCtrl.text.trim(),
+                    category: selectedCategory,
+                    estimatedWeightKg: double.parse(weightCtrl.text.trim()),
+                    condition: selectedCondition,
+                    preferredTimeSlot: slotCtrl.text.trim(),
+                    description: descCtrl.text.trim(),
+                    status: targetStatus,
+                  );
+                } else {
+                  item = await _service.createListing(
+                    title: titleCtrl.text.trim(),
+                    category: selectedCategory,
+                    estimatedWeightKg: double.parse(weightCtrl.text.trim()),
+                    condition: selectedCondition,
+                    preferredTimeSlot: slotCtrl.text.trim(),
+                    description: descCtrl.text.trim(),
+                    status: targetStatus,
+                    aiScanId: prefillScanId,
+                  );
+                }
+                if (attachedPhoto != null) {
+                  item = await _service.uploadListingImage(
+                    listingId: item.id,
+                    imageBytes: attachedPhoto!.bytes,
+                    fileName: attachedPhoto!.fileName,
+                  );
+                }
+                if (!ctx.mounted) return;
+                Navigator.of(ctx).pop(item);
+              } on ListingException catch (e) {
+                setSheetState(() {
+                  sheetError = e.message;
+                  submitting = false;
+                });
+              }
+            }
+
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 20,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+              ),
+              child: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        isEdit
+                            ? 'Edit Scrap Listing'
+                            : 'Post Recyclable Scrap Listing',
+                        style: Theme.of(ctx).textTheme.titleLarge,
+                      ),
+                      if (prefillScanId != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Linked to verified AI Scan ($prefillScanId)',
+                          style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                                color: AppColors.primary,
+                              ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      if (sheetError != null) ...[
+                        Text(
+                          sheetError!,
+                          style: const TextStyle(color: AppColors.error),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      TextFormField(
+                        controller: titleCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Listing Title',
+                          hintText: 'e.g. Clean PET Bottles & Cartons',
+                        ),
+                        validator: (val) => (val == null || val.trim().length < 3)
+                            ? 'Enter at least 3 characters'
+                            : null,
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedCategory,
+                        decoration: const InputDecoration(labelText: 'Category'),
+                        items: _categories
+                            .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) setSheetState(() => selectedCategory = v);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: weightCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              decoration: const InputDecoration(
+                                labelText: 'Est. Weight (kg)',
+                                hintText: '5.0',
+                              ),
+                              validator: (val) {
+                                final parsed = double.tryParse(val?.trim() ?? '');
+                                if (parsed == null || parsed <= 0) {
+                                  return 'Enter weight > 0';
+                                }
+                                return null;
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: selectedCondition,
+                              decoration:
+                                  const InputDecoration(labelText: 'Condition'),
+                              items: _conditions
+                                  .map(
+                                    (c) => DropdownMenuItem(
+                                      value: c,
+                                      child: Text(
+                                        c[0].toUpperCase() + c.substring(1),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setSheetState(() => selectedCondition = v);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: slotCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Preferred Pickup Window',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: descCtrl,
+                        maxLines: 2,
+                        decoration: const InputDecoration(
+                          labelText: 'Notes (optional)',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: submitting ? null : pickListingPhoto,
+                        icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                        label: Text(
+                          attachedPhoto != null
+                              ? 'Photo Ready: ${attachedPhoto!.fileName}'
+                              : ((existing?.imageUrl != null)
+                                  ? 'Replace Waste Photo'
+                                  : 'Attach Waste Photo (optional)'),
+                        ),
+                      ),
+                      if (attachedPhoto != null) ...[
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                          child: Image.memory(
+                            attachedPhoto!.bytes,
+                            height: 100,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: submitting
+                                  ? null
+                                  : () => submitWithStatus('draft'),
+                              child: const Text('Save Draft'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed: submitting
+                                  ? null
+                                  : () => submitWithStatus('open'),
+                              child: Text(
+                                submitting
+                                    ? 'Saving...'
+                                    : (isEdit ? 'Save & Publish' : 'Publish'),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (saved != null && mounted) {
+      setState(() {
+        if (isEdit) {
+          _listings =
+              _listings.map((e) => e.id == saved.id ? saved : e).toList();
+        } else {
+          _listings = [saved, ..._listings];
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            saved.status == ListingStatus.draft
+                ? 'Listing saved as draft.'
+                : 'Waste listing published.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _setListingStatus(WasteListingModel item, String target) async {
+    try {
+      final updated = await _service.updateListing(
+        listingId: item.id,
+        status: target,
+      );
+      if (!mounted) return;
+      setState(() {
+        _listings =
+            _listings.map((e) => e.id == updated.id ? updated : e).toList();
+      });
+    } on ListingException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  Future<void> _cancelListing(WasteListingModel item) async {
+    try {
+      final updated = await _service.cancelListing(item.id);
+      if (!mounted) return;
+      setState(() {
+        _listings = _listings
+            .map((e) => e.id == updated.id ? updated : e)
+            .toList();
+      });
+    } on ListingException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = AuthService.instance.currentUser;
+    final isAuthenticated = AuthService.instance.isAuthenticated;
+    final canCreate =
+        user != null &&
+        (user.role == UserRole.household || user.role == UserRole.admin);
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('Waste Listings'),
+        actions: [
+          if (isAuthenticated && user?.role == UserRole.kabadiwala)
+            TextButton.icon(
+              onPressed: _openMyOffersSheet,
+              icon: const Icon(Icons.local_offer_outlined, size: 18),
+              label: const Text('My Offers'),
+            ),
+          if (isAuthenticated)
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: _isLoading ? null : _loadListings,
+              tooltip: 'Refresh Listings',
+            ),
+        ],
+      ),
+      floatingActionButton: canCreate
+          ? FloatingActionButton.extended(
+              onPressed: () => _openListingEditorSheet(),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Post Scrap'),
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            )
+          : null,
+      body: SafeArea(
+        child: !isAuthenticated
+            ? _buildUnauthenticatedState(context)
+            : _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _errorMessage != null
+                    ? _buildErrorState(context)
+                    : _listings.isEmpty
+                        ? _buildEmptyState(context, canCreate: canCreate)
+                        : ResponsivePageContainer(
+                            desktopMaxWidth: 1320,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Column(
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    0,
+                                    12,
+                                    0,
+                                    4,
+                                  ),
+                                  child: TextField(
+                                    controller: _searchCtrl,
+                                    decoration: const InputDecoration(
+                                      hintText:
+                                          'Search by material, city, area, or title...',
+                                      prefixIcon: Icon(Icons.search_rounded),
+                                      isDense: true,
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(
+                                  height: 46,
+                                  child: ListView(
+                                    scrollDirection: Axis.horizontal,
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.only(right: 6),
+                                        child: FilterChip(
+                                          label: const Text('Open Only'),
+                                          selected: _openOnly,
+                                          onSelected: (v) =>
+                                              setState(() => _openOnly = v),
+                                        ),
+                                      ),
+                                      ...['All', ..._categories].map(
+                                        (cat) => Padding(
+                                          padding: const EdgeInsets.only(
+                                            right: 6,
+                                          ),
+                                          child: ChoiceChip(
+                                            label: Text(cat),
+                                            selected: _selectedCategory == cat,
+                                            onSelected: (_) => setState(
+                                              () => _selectedCategory = cat,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _filteredListings.isEmpty
+                                      ? Center(
+                                          child: Text(
+                                            'No listings match current filters.',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodyMedium
+                                                ?.copyWith(
+                                                  color:
+                                                      AppColors.textSecondary,
+                                                ),
+                                          ),
+                                        )
+                                      : RefreshIndicator(
+                                          onRefresh: _loadListings,
+                                          child: ListView(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: AppConstants.spacingMd,
+                                            ),
+                                            children: [
+                                              ResponsiveGrid(
+                                                mobileColumns: 1,
+                                                tabletColumns: 2,
+                                                desktopColumns: 2,
+                                                children: _filteredListings
+                                                    .map(
+                                                      (item) =>
+                                                          _buildListingCard(
+                                                        context,
+                                                        item,
+                                                        currentUser: user,
+                                                      ),
+                                                    )
+                                                    .toList(),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                ),
+                              ],
+                            ),
+                          ),
+      ),
+    );
+  }
+
+  Widget _buildUnauthenticatedState(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppConstants.spacingLg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.lock_outline_rounded,
+              size: 48,
+              color: AppColors.textSecondary,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Sign In Required',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Sign in with a Household, Kabadiwala, or Recycler account to view and manage live scrap listings.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.of(context).pushReplacement(
+                  PageTransitions.fadeRoute(const LoginScreen()),
+                );
+              },
+              icon: const Icon(Icons.login_rounded),
+              label: const Text('Go to Sign In'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildErrorState(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppConstants.spacingLg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off_rounded, size: 48, color: AppColors.error),
+            const SizedBox(height: 12),
+            Text(
+              _errorMessage ?? 'Unable to load listings.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              style: AdaptiveButtonStyles.inlinePrimary,
+              onPressed: _loadListings,
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(BuildContext context, {required bool canCreate}) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppConstants.spacingLg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.recycling_outlined,
+              size: 52,
+              color: AppColors.textTertiary,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'No Waste Listings Yet',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              canCreate
+                  ? 'Tap "Post Scrap" to create a real recyclable scrap listing for nearby Kabadiwalas.'
+                  : 'No open household waste listings are currently available in the database.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openSubmitOfferDialog(WasteListingModel item) async {
+    final rateCtrl = TextEditingController();
+    final windowCtrl = TextEditingController(
+      text: item.preferredTimeSlot ?? '',
+    );
+    final msgCtrl = TextEditingController();
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Make Offer • ${item.title}'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: rateCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'Offered Rate (INR/kg)',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: windowCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Proposed Pickup Window',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: msgCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Note for Household (optional)',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Submit Offer'),
+          ),
+        ],
+      ),
+    );
+
+    if (submitted != true || !mounted) return;
+    final rate = double.tryParse(rateCtrl.text.trim());
+    if (rate == null || rate <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter a valid positive rate per kg.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    try {
+      final offer = await EcosystemService.instance.submitOffer(
+        listingId: item.id,
+        offeredRatePerKg: rate,
+        proposedPickupWindow: windowCtrl.text.trim(),
+        message: msgCtrl.text.trim(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Offer submitted (Est. INR ${offer.estimatedTotalInr.toStringAsFixed(2)}).',
+          ),
+        ),
+      );
+    } on EcosystemException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
+      );
+    }
+  }
+
+  Future<void> _openMyOffersSheet() async {
+    List<PickupOfferModel> offers = [];
+    String? errorMsg;
+    try {
+      offers = await EcosystemService.instance.fetchOffers();
+    } on EcosystemException catch (e) {
+      errorMsg = e.message;
+    }
+    if (!mounted) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: const EdgeInsets.all(20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'My Submitted Offers',
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12),
+                if (errorMsg != null)
+                  Text(errorMsg, style: const TextStyle(color: AppColors.error))
+                else if (offers.isEmpty)
+                  const Text('You have not submitted any listing offers yet.')
+                else
+                  ...offers.map(
+                    (offer) => Card(
+                      child: ListTile(
+                        title: Text(
+                          '${offer.listingTitle ?? offer.listingId} • INR ${offer.offeredRatePerKg.toStringAsFixed(2)}/kg',
+                        ),
+                        subtitle: Text(
+                          'Est. INR ${offer.estimatedTotalInr.toStringAsFixed(2)} • Status: ${offer.status}',
+                        ),
+                        trailing: offer.status == 'pending'
+                            ? TextButton(
+                                onPressed: () async {
+                                  try {
+                                    final updated = await EcosystemService
+                                        .instance
+                                        .withdrawOffer(offer.id);
+                                    setSheetState(() {
+                                      offers = offers
+                                          .map((o) => o.id == updated.id ? updated : o)
+                                          .toList();
+                                    });
+                                  } on EcosystemException catch (e) {
+                                    if (!mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(e.message),
+                                        backgroundColor: AppColors.error,
+                                      ),
+                                    );
+                                  }
+                                },
+                                child: const Text(
+                                  'Withdraw',
+                                  style: TextStyle(color: AppColors.error),
+                                ),
+                              )
+                            : null,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openViewOffersSheet(WasteListingModel item) async {
+    List<PickupOfferModel> offers = [];
+    String? errorMsg;
+    try {
+      offers = await EcosystemService.instance.fetchOffers(listingId: item.id);
+    } on EcosystemException catch (e) {
+      errorMsg = e.message;
+    }
+    if (!mounted) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Kabadiwala Offers • ${item.title}',
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              if (errorMsg != null)
+                Text(errorMsg, style: const TextStyle(color: AppColors.error))
+              else if (offers.isEmpty)
+                const Text('No offers received for this listing yet.')
+              else
+                ...offers.map(
+                  (offer) => Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'INR ${offer.offeredRatePerKg.toStringAsFixed(2)}/kg • Est. INR ${offer.estimatedTotalInr.toStringAsFixed(2)}',
+                            style: Theme.of(ctx).textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${offer.kabadiwalaName ?? 'Kabadiwala'} • ${offer.status}',
+                          ),
+                          if (offer.status == 'pending') ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                TextButton(
+                                  onPressed: () async {
+                                    await EcosystemService.instance
+                                        .rejectOffer(offer.id);
+                                    if (!ctx.mounted) return;
+                                    Navigator.of(ctx).pop();
+                                  },
+                                  child: const Text('Reject'),
+                                ),
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    minimumSize: const Size(100, 40),
+                                  ),
+                                  onPressed: () async {
+                                    await EcosystemService.instance
+                                        .acceptOffer(offer.id);
+                                    if (!ctx.mounted) return;
+                                    Navigator.of(ctx).pop();
+                                    await _loadListings();
+                                  },
+                                  child: const Text('Accept'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _openMatchRecyclersSheet(WasteListingModel item) async {
+    MatchingResultModel? result;
+    String? err;
+    try {
+      result = await EcosystemService.instance.matchRecyclersForListing(item.id);
+    } on EcosystemException catch (e) {
+      err = e.message;
+    }
+    if (!mounted) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Matched Verified Recyclers • ${item.category}',
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
+              if (result != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  result.distanceNote,
+                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              if (err != null)
+                Text(err, style: const TextStyle(color: AppColors.error))
+              else if (result == null || result.matches.isEmpty)
+                const Text(
+                  'No verified recyclers currently match this listing material and criteria.',
+                )
+              else
+                ...result.matches.map(
+                  (m) => Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  m.facilityName,
+                                  style: Theme.of(ctx).textTheme.titleSmall,
+                                ),
+                              ),
+                              Chip(
+                                label: Text('Score ${m.suitabilityScore}/100'),
+                                backgroundColor: AppColors.secondaryLight,
+                              ),
+                            ],
+                          ),
+                          if (m.area != null || m.city != null)
+                            Text(
+                              [m.area, m.city]
+                                  .where((s) => s != null && s.isNotEmpty)
+                                  .join(', '),
+                            ),
+                          const SizedBox(height: 4),
+                          ...m.matchReasons.map(
+                            (reason) => Text(
+                              '• $reason',
+                              style: Theme.of(ctx).textTheme.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildListingCard(
+    BuildContext context,
+    WasteListingModel item, {
+    UserModel? currentUser,
+  }) {
+    final userId = currentUser?.id;
+    final isOwner = userId != null && item.householdId == userId;
+    final isKabadiwala = currentUser?.role == UserRole.kabadiwala;
+    return Container(
+      padding: const EdgeInsets.all(AppConstants.spacingMd),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+        border: Border.all(color: AppColors.borderLight),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  item.title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Chip(
+                label: Text(item.status.displayLabel),
+                backgroundColor: item.status == ListingStatus.cancelled
+                    ? AppColors.errorContainer
+                    : AppColors.secondaryLight,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              Text('${item.category} • ${item.estimatedWeightKg.toStringAsFixed(1)} kg'),
+              Text('Condition: ${item.condition}'),
+              if (item.area != null || item.city != null)
+                Text(
+                  [item.area, item.city]
+                      .where((s) => s != null && s.isNotEmpty)
+                      .join(', '),
+                ),
+            ],
+          ),
+          if (item.preferredTimeSlot != null &&
+              item.preferredTimeSlot!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Preferred window: ${item.preferredTimeSlot}',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+            ),
+          ],
+          if (item.imageUrl != null && item.imageUrl!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+              child: Image.network(
+                '${_service.baseUrl}${item.imageUrl}',
+                height: 120,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const Row(
+                  children: [
+                    Icon(Icons.image_outlined, size: 16, color: AppColors.primary),
+                    SizedBox(width: 6),
+                    Text('Waste photo attached'),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (isKabadiwala && item.status == ListingStatus.open) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: ElevatedButton.icon(
+                onPressed: () => _openSubmitOfferDialog(item),
+                icon: const Icon(Icons.local_offer_outlined, size: 18),
+                label: const Text('Make Offer'),
+              ),
+            ),
+          ],
+          if (isOwner && item.status.isEditable) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _openListingEditorSheet(existing: item),
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Edit'),
+                ),
+                if (item.status == ListingStatus.draft)
+                  ElevatedButton.icon(
+                    onPressed: () => _setListingStatus(item, 'open'),
+                    icon: const Icon(Icons.publish_outlined, size: 18),
+                    label: const Text('Publish'),
+                  )
+                else
+                  OutlinedButton.icon(
+                    onPressed: () => _setListingStatus(item, 'draft'),
+                    icon: const Icon(Icons.unpublished_outlined, size: 18),
+                    label: const Text('Unpublish'),
+                  ),
+                if (item.status == ListingStatus.open)
+                  OutlinedButton.icon(
+                    onPressed: () => _openMatchRecyclersSheet(item),
+                    icon: const Icon(Icons.hub_outlined, size: 18),
+                    label: const Text('Match Recyclers'),
+                  ),
+                if (item.status == ListingStatus.open)
+                  OutlinedButton.icon(
+                    onPressed: () => _openViewOffersSheet(item),
+                    icon: const Icon(Icons.local_offer_outlined, size: 18),
+                    label: const Text('View Offers'),
+                  ),
+                if (item.status == ListingStatus.open)
+                  ElevatedButton.icon(
+                    onPressed: () async {
+                      try {
+                        await EcosystemService.instance.requestPickup(
+                          listingId: item.id,
+                          scheduledWindow: item.preferredTimeSlot,
+                        );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Pickup requested for this listing.'),
+                          ),
+                        );
+                      } on EcosystemException catch (e) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(e.message),
+                            backgroundColor: AppColors.error,
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.local_shipping_outlined, size: 18),
+                    label: const Text('Request Pickup'),
+                  ),
+                TextButton.icon(
+                  onPressed: () => _cancelListing(item),
+                  icon: const Icon(Icons.cancel_outlined, size: 18),
+                  label: const Text('Cancel Listing'),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.error),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

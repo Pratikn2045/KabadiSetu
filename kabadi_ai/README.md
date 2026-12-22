@@ -46,3 +46,6 @@ Recommended libraries:
 - `pydantic>=2.6.0`
 - `python-dotenv>=1.0.1`
 
+## LLM Provider Setup
+Set `KABADI_AI_PROVIDER=auto|openai|gemini` alongside server-side `OPENAI_API_KEY` or `GEMINI_API_KEY`. Without credentials, Kabadi AI serves grounded English, Hindi, and Marathi document retrieval (`mode: "retrieval_only"`).
+

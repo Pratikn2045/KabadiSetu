@@ -95,3 +95,46 @@ wandb/
 Thumbs.db
 Desktop.ini
 
+# KabadiSetu runtime uploads and private evidence
+/backend/uploads/
+
+# Pytest caches
+.pytest_cache/
+**/.pytest_cache/
+
+# Large YOLO training datasets
+/ai_vision/dataset/images/
+/ai_vision/dataset/labels/
+/ai_vision/dataset_v3/images/
+/ai_vision/dataset_v3/labels/
+
+# Large Colab training archive
+/kabadisetu_colab_v3.zip
+
+# Include active V1 YOLO model
+!ai_vision/models/best.pt
+
+# Extracted third-party training datasets
+/ai_vision/sources/**/extracted/
+
+# Large original dataset archives
+/ai_vision/sources/**/*.zip
+/ai_vision/sources/**/*.7z
+/ai_vision/sources/**/*.rar
+
+# Downloaded GIZ e-waste source images
+/ai_vision/sources/giz_ewaste/images/
+
+# Exclude downloaded Garbage Classification image payloads
+/ai_vision/sources/garbage_classification_3/train/*.jpg
+/ai_vision/sources/garbage_classification_3/train/*.jpeg
+/ai_vision/sources/garbage_classification_3/train/*.png
+/ai_vision/sources/garbage_classification_3/valid/*.jpg
+/ai_vision/sources/garbage_classification_3/valid/*.jpeg
+/ai_vision/sources/garbage_classification_3/valid/*.png
+/ai_vision/sources/garbage_classification_3/test/*.jpg
+/ai_vision/sources/garbage_classification_3/test/*.jpeg
+/ai_vision/sources/garbage_classification_3/test/*.png
+
+# Local GIZ e-waste dataset annotations
+/ai_vision/sources/giz_ewaste/labels/

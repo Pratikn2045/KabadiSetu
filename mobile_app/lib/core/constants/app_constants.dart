@@ -26,5 +26,33 @@ class AppConstants {
   static const String keyHasSeenOnboarding = 'kabadisetu_has_seen_onboarding';
   static const String keyUserRole = 'kabadisetu_user_role';
   static const String keyIsGuest = 'kabadisetu_is_guest';
+  static const String keyAccessToken = 'kabadisetu_access_token';
+  static const String keyRefreshToken = 'kabadisetu_refresh_token';
+  static const String keyUserJson = 'kabadisetu_user_json';
+
+  // Backend API Configuration (override at build/run time via --dart-define=API_BASE_URL=...)
+  // Local dev defaults to port 8001 (port 8000 is commonly reserved on Windows systems).
+  static const String apiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://127.0.0.1:8001',
+  );
+  static const String apiV1Prefix = '/api/v1';
+  static const Duration apiTimeout = Duration(seconds: 6);
+
+  /// Strips trailing slashes/whitespace from any configured API base URL.
+  static String normalizeBaseUrl(String rawUrl) =>
+      rawUrl.trim().replaceAll(RegExp(r'/+$'), '');
+
+  /// Effective normalized backend base URL resolved from `--dart-define=API_BASE_URL`.
+  static String get effectiveApiBaseUrl => normalizeBaseUrl(apiBaseUrl);
+
+  /// Builds a consistent `/api/v1/...` URI using [effectiveApiBaseUrl] (or [baseUrl] override).
+  static Uri apiV1Uri(String relativePath, {String? baseUrl}) {
+    final resolvedBase =
+        baseUrl != null ? normalizeBaseUrl(baseUrl) : effectiveApiBaseUrl;
+    final cleanPath =
+        relativePath.startsWith('/') ? relativePath : '/$relativePath';
+    return Uri.parse('$resolvedBase$apiV1Prefix$cleanPath');
+  }
 }
 

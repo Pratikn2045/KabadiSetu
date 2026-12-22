@@ -4,7 +4,10 @@ import 'package:mobile_app/core/constants/app_strings.dart';
 import 'package:mobile_app/core/theme/app_theme.dart';
 import 'package:mobile_app/main.dart';
 import 'package:mobile_app/screens/home/home_screen.dart';
+import 'package:mobile_app/screens/kabadi_ai/kabadi_ai_screen.dart';
 import 'package:mobile_app/screens/onboarding/onboarding_screen.dart';
+import 'package:mobile_app/screens/recyclers/recyclers_screen.dart';
+import 'package:mobile_app/screens/valuation/valuation_screen.dart';
 
 void main() {
   testWidgets('KabadiSetu app boots and displays splash screen brand name',
@@ -95,21 +98,20 @@ void main() {
       expect(find.text("Let's make a difference today 🌱"), findsOneWidget);
       expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
 
-      // 2. Impact Dashboard Card verification
+      // 2. Impact Dashboard Card verification (zeroed honest state without mock stats)
       expect(find.text('My Eco Impact'), findsOneWidget);
-      expect(find.text('12.5 kg'), findsOneWidget);
+      expect(find.text('0.0 kg'), findsNWidgets(2));
       expect(find.text('Waste Recycled'), findsOneWidget);
-      expect(find.text('8.2 kg'), findsOneWidget);
-      expect(find.text('CO₂ Saved'), findsOneWidget);
-      expect(find.text('120'), findsOneWidget);
-      expect(find.text('Reward Points'), findsOneWidget);
+      expect(find.text('CO₂ Saved (Est.)'), findsOneWidget);
+      expect(find.text('0'), findsOneWidget);
+      expect(find.text('Completed Pickups'), findsOneWidget);
 
       // 3. Primary Action – AI Scanner
       expect(find.text('Identify Your Waste'), findsOneWidget);
       expect(find.text('Scan an item to identify recyclable materials'), findsOneWidget);
       expect(find.text('Scan Waste'), findsOneWidget);
 
-      // 4. Quick Actions (3 Cards)
+      // 4. Quick Actions
       expect(find.text('Quick Actions'), findsOneWidget);
       expect(find.text('Estimate Scrap Value'), findsOneWidget);
       expect(find.text('Know what your waste is worth'), findsOneWidget);
@@ -118,11 +120,12 @@ void main() {
       expect(find.text('Kabadi AI'), findsOneWidget);
       expect(find.text('Ask anything about recycling'), findsOneWidget);
 
-      // 5. Recent Activity
+      // 5. Recent Activity honest empty state
       expect(find.text('Recent Activity'), findsOneWidget);
-      expect(find.text('Plastic Bottle – 1.2 kg'), findsOneWidget);
-      expect(find.text('Aluminium Can – 0.5 kg'), findsOneWidget);
-      expect(find.text('Paper Waste – 2.0 kg'), findsOneWidget);
+      expect(
+        find.textContaining('No recorded recycling activity yet'),
+        findsOneWidget,
+      );
 
       // 6. Bottom Navigation (4 items)
       expect(find.text('Home'), findsOneWidget);
@@ -139,11 +142,38 @@ void main() {
       await tester.tap(find.byIcon(Icons.storefront_outlined));
       await tester.pumpAndSettle();
       expect(find.text('Verified Recyclers'), findsOneWidget);
+      expect(find.textContaining('Assigned Owner'), findsNothing);
 
       // Switch to Profile tab
       await tester.tap(find.byIcon(Icons.person_outline));
       await tester.pumpAndSettle();
       expect(find.text('My Profile'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Consumer screens do not display internal developer assignment labels',
+        (WidgetTester tester) async {
+      final screens = <Widget>[
+        const RecyclersScreen(),
+        const KabadiAIScreen(),
+        const ValuationScreen(),
+      ];
+
+      for (final screen in screens) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: screen,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Assigned Owner'), findsNothing);
+        expect(find.textContaining('@Aryanivangune3334'), findsNothing);
+        expect(find.textContaining('@sangramm229'), findsNothing);
+        expect(find.textContaining('@NeelMarathe35'), findsNothing);
+        expect(find.textContaining('@pratiknidhalkar2045'), findsNothing);
+      }
     });
   });
 }

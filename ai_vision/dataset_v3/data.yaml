@@ -1,0 +1,14 @@
+# KabadiSetu Phase 3F proposed balanced 6-class dataset
+path: .
+train: images/train
+val: images/val
+test: images/test
+
+nc: 6
+names:
+  0: plastic
+  1: paper
+  2: glass
+  3: metal
+  4: ewaste
+  5: organic

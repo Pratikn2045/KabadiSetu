@@ -1,83 +1,864 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_constants.dart';
+import '../../core/utils/page_transitions.dart';
+import '../../models/ecosystem_models.dart';
+import '../../models/user_model.dart';
+import '../../services/auth_service.dart';
+import '../../services/ecosystem_service.dart';
+import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/responsive_layout.dart';
+import '../listings/waste_listings_screen.dart';
+import '../pickups/pickups_screen.dart';
 
-/// Recyclers and Scrap Collector Directory screen placeholder for Phase 2B.
-class RecyclersScreen extends StatelessWidget {
-  const RecyclersScreen({super.key});
+class _SampleDemoPartner {
+  final String name;
+  final String neighborhood;
+  final String operatingHours;
+  final List<String> acceptedCategories;
+  final bool doorstepPickup;
+
+  const _SampleDemoPartner({
+    required this.name,
+    required this.neighborhood,
+    required this.operatingHours,
+    required this.acceptedCategories,
+    required this.doorstepPickup,
+  });
+}
+
+/// Live Recycler Directory backed by GET /api/v1/recyclers.
+///
+/// Authenticated sessions always display live database state (including honest
+/// empty/error/retry states). An explicitly labelled offline sample directory is
+/// reserved strictly for unauthenticated offline preview.
+class RecyclersScreen extends StatefulWidget {
+  final EcosystemService? ecosystemService;
+
+  const RecyclersScreen({super.key, this.ecosystemService});
+
+  @override
+  State<RecyclersScreen> createState() => _RecyclersScreenState();
+}
+
+class _RecyclersScreenState extends State<RecyclersScreen> {
+  static const List<String> _filters = [
+    'All',
+    'Plastic',
+    'Metal',
+    'Metals',
+    'Paper',
+    'E-Waste',
+    'Glass',
+  ];
+
+  static const List<_SampleDemoPartner> _offlineSamplePartners = [
+    _SampleDemoPartner(
+      name: 'GreenCycle Scrap Hub',
+      neighborhood: 'Kothrud Sector 4',
+      operatingHours: '9:00 AM – 7:30 PM',
+      acceptedCategories: ['Plastic', 'Paper', 'Metals'],
+      doorstepPickup: true,
+    ),
+    _SampleDemoPartner(
+      name: 'Swachh E-Waste & Metals',
+      neighborhood: 'Shivajinagar Industrial Estate',
+      operatingHours: '10:00 AM – 6:30 PM',
+      acceptedCategories: ['E-Waste', 'Metals'],
+      doorstepPickup: true,
+    ),
+    _SampleDemoPartner(
+      name: 'Sahyadri Paper & Glass Co-op',
+      neighborhood: 'Karve Nagar Main Road',
+      operatingHours: '8:30 AM – 6:00 PM',
+      acceptedCategories: ['Paper', 'Glass', 'Plastic'],
+      doorstepPickup: false,
+    ),
+  ];
+
+  EcosystemService get _service =>
+      widget.ecosystemService ?? EcosystemService.instance;
+
+  final TextEditingController _searchController = TextEditingController();
+  String _selectedFilter = 'All';
+  String _searchQuery = '';
+  bool _verifiedOnly = false;
+
+  bool _isLoading = true;
+  bool _isUsingOfflineDemo = false;
+  String? _errorMessage;
+  List<RecyclerProfileModel> _liveRecyclers = [];
+  final Set<String> _requestedDemoPartners = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRecyclers();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadRecyclers() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final items = await _service.fetchRecyclers(verifiedOnly: _verifiedOnly);
+      if (!mounted) return;
+      setState(() {
+        _liveRecyclers = items;
+        _isUsingOfflineDemo = false;
+        _isLoading = false;
+      });
+    } on EcosystemException catch (e) {
+      if (!mounted) return;
+      if (!AuthService.instance.isAuthenticated) {
+        setState(() {
+          _liveRecyclers = [];
+          _isUsingOfflineDemo = true;
+          _errorMessage = e.message;
+          _isLoading = false;
+        });
+      } else {
+        setState(() {
+          _liveRecyclers = [];
+          _isUsingOfflineDemo = false;
+          _errorMessage = e.message;
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  List<RecyclerProfileModel> get _filteredLive {
+    final q = _searchQuery.trim().toLowerCase();
+    return _liveRecyclers.where((r) {
+      final matchesFilter = _selectedFilter == 'All' ||
+          r.acceptedCategories.any(
+            (c) => c.toLowerCase().contains(_selectedFilter.toLowerCase()),
+          );
+      final matchesQuery = q.isEmpty ||
+          r.facilityName.toLowerCase().contains(q) ||
+          (r.city ?? '').toLowerCase().contains(q) ||
+          (r.area ?? '').toLowerCase().contains(q) ||
+          r.acceptedCategories.any((c) => c.toLowerCase().contains(q));
+      return matchesFilter && matchesQuery;
+    }).toList();
+  }
+
+  List<_SampleDemoPartner> get _filteredDemo {
+    final q = _searchQuery.trim().toLowerCase();
+    return _offlineSamplePartners.where((p) {
+      final matchesFilter = _selectedFilter == 'All' ||
+          p.acceptedCategories.any(
+            (c) => c.toLowerCase().contains(_selectedFilter.toLowerCase()),
+          );
+      final matchesQuery = q.isEmpty ||
+          p.name.toLowerCase().contains(q) ||
+          p.neighborhood.toLowerCase().contains(q) ||
+          p.acceptedCategories.any((c) => c.toLowerCase().contains(q));
+      return matchesFilter && matchesQuery;
+    }).toList();
+  }
+
+  Future<void> _openFacilityManagementSheet() async {
+    RecyclerProfileModel? existing;
+    List<RecyclerBatchModel> batches = [];
+    List<PickupRequestModel> linkablePickups = [];
+    try {
+      existing = await _service.fetchMyRecyclerProfile();
+      batches = await _service.fetchRecyclerBatches();
+      try {
+        final pickups = await _service.fetchPickups();
+        final linkedIds =
+            batches.map((b) => b.pickupId).whereType<String>().toSet();
+        linkablePickups = pickups
+            .where(
+              (p) =>
+                  (p.status == 'collected' || p.status == 'completed') &&
+                  !linkedIds.contains(p.id),
+            )
+            .toList();
+      } on EcosystemException {
+        linkablePickups = [];
+      }
+    } on EcosystemException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
+      );
+      return;
+    }
+    if (!mounted) return;
+
+    final nameCtrl = TextEditingController(text: existing?.facilityName ?? '');
+    final cityCtrl = TextEditingController(text: existing?.city ?? '');
+    final areaCtrl = TextEditingController(text: existing?.area ?? '');
+    final hoursCtrl =
+        TextEditingController(text: existing?.operatingHours ?? '9:00 AM - 6:00 PM');
+    final catsCtrl = TextEditingController(
+      text: (existing?.acceptedCategories.isNotEmpty ?? false)
+          ? existing!.acceptedCategories.join(', ')
+          : 'Plastic, Metal',
+    );
+    bool doorstep = existing?.doorstepPickup ?? true;
+    final batchCatCtrl = TextEditingController(text: 'Plastic');
+    final batchWeightCtrl = TextEditingController();
+    String? selectedPickupId;
+    bool saving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) => Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 20,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'My Recycling Facility Profile',
+                    style: Theme.of(ctx).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Facility Name'),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: cityCtrl,
+                          decoration: const InputDecoration(labelText: 'City'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: areaCtrl,
+                          decoration: const InputDecoration(labelText: 'Area'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: catsCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Accepted Categories (comma-separated)',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: hoursCtrl,
+                    decoration: const InputDecoration(labelText: 'Operating Hours'),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Doorstep Pickup Available'),
+                    value: doorstep,
+                    onChanged: (v) => setSheetState(() => doorstep = v),
+                  ),
+                  ElevatedButton(
+                    onPressed: saving
+                        ? null
+                        : () async {
+                            if (nameCtrl.text.trim().length < 2) return;
+                            setSheetState(() => saving = true);
+                            try {
+                              await _service.upsertMyRecyclerProfile(
+                                facilityName: nameCtrl.text.trim(),
+                                city: cityCtrl.text.trim(),
+                                area: areaCtrl.text.trim(),
+                                acceptedCategories: catsCtrl.text
+                                    .split(',')
+                                    .map((s) => s.trim())
+                                    .where((s) => s.isNotEmpty)
+                                    .toList(),
+                                operatingHours: hoursCtrl.text.trim(),
+                                doorstepPickup: doorstep,
+                              );
+                              if (!ctx.mounted) return;
+                              Navigator.of(ctx).pop();
+                              await _loadRecyclers();
+                            } on EcosystemException catch (e) {
+                              setSheetState(() => saving = false);
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(e.message),
+                                  backgroundColor: AppColors.error,
+                                ),
+                              );
+                            }
+                          },
+                    child: Text(saving ? 'Saving...' : 'Save Facility Profile'),
+                  ),
+                  const Divider(height: 24),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          Navigator.of(context).push(
+                            PageTransitions.slideFadeRoute(
+                              const WasteListingsScreen(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.inventory_2_outlined, size: 16),
+                        label: const Text('Eligible Listings'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          Navigator.of(context).push(
+                            PageTransitions.slideFadeRoute(
+                              const PickupsScreen(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.receipt_long_outlined, size: 16),
+                        label: const Text('Pickups & Transactions'),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 24),
+                  Text(
+                    'Facility Batches (${batches.length})',
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  if (linkablePickups.isNotEmpty) ...[
+                    DropdownButtonFormField<String?>(
+                      initialValue: selectedPickupId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Link Verified Pickup (optional)',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Manual intake batch (no pickup link)'),
+                        ),
+                        ...linkablePickups.map(
+                          (p) => DropdownMenuItem<String?>(
+                            value: p.id,
+                            child: Text(
+                              '${p.listingTitle ?? p.listingCategory ?? p.id} • ${(p.actualWeightKg ?? 0).toStringAsFixed(1)} kg (${p.status})',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        setSheetState(() {
+                          selectedPickupId = v;
+                          if (v != null) {
+                            final match =
+                                linkablePickups.firstWhere((p) => p.id == v);
+                            if (match.listingCategory != null &&
+                                match.listingCategory!.isNotEmpty) {
+                              batchCatCtrl.text = match.listingCategory!;
+                            }
+                            if (match.actualWeightKg != null &&
+                                match.actualWeightKg! > 0) {
+                              batchWeightCtrl.text =
+                                  match.actualWeightKg!.toStringAsFixed(1);
+                            }
+                          }
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: batchCatCtrl,
+                          decoration: const InputDecoration(labelText: 'Material'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: batchWeightCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(labelText: 'Kg'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: () async {
+                      final w = double.tryParse(batchWeightCtrl.text.trim());
+                      if (w == null || w <= 0 || batchCatCtrl.text.trim().length < 2) {
+                        return;
+                      }
+                      try {
+                        final created = await _service.createRecyclerBatch(
+                          materialCategory: batchCatCtrl.text.trim(),
+                          intakeWeightKg: w,
+                          pickupId: selectedPickupId,
+                        );
+                        setSheetState(() {
+                          batches = [created, ...batches];
+                          if (selectedPickupId != null) {
+                            linkablePickups = linkablePickups
+                                .where((p) => p.id != selectedPickupId)
+                                .toList();
+                            selectedPickupId = null;
+                          }
+                          batchWeightCtrl.clear();
+                        });
+                      } on EcosystemException catch (e) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(e.message),
+                            backgroundColor: AppColors.error,
+                          ),
+                        );
+                      }
+                    },
+                    child: const Text('Record Intake Batch'),
+                  ),
+                  ...batches.map(
+                    (b) => ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        '${b.materialCategory} • ${b.intakeWeightKg.toStringAsFixed(1)} kg',
+                      ),
+                      subtitle: Text(
+                        b.pickupId != null
+                            ? 'Stage: ${b.processingStage} • Pickup Linked'
+                            : 'Stage: ${b.processingStage}',
+                      ),
+                      trailing: b.processingStage == 'received'
+                          ? TextButton(
+                              onPressed: () async {
+                                final upd = await _service.updateRecyclerBatchStage(
+                                  batchId: b.id,
+                                  stage: 'processed',
+                                );
+                                setSheetState(() {
+                                  batches = batches
+                                      .map((x) => x.id == upd.id ? upd : x)
+                                      .toList();
+                                });
+                              },
+                              child: const Text('Mark Processed'),
+                            )
+                          : null,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final user = AuthService.instance.currentUser;
+    final canManageFacility =
+        user != null &&
+        (user.role == UserRole.recycler || user.role == UserRole.admin);
+    final liveItems = _filteredLive;
+    final demoItems = _filteredDemo;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Verified Recyclers'),
+        actions: [
+          if (canManageFacility)
+            TextButton.icon(
+              onPressed: _openFacilityManagementSheet,
+              icon: const Icon(Icons.factory_outlined, size: 18),
+              label: const Text('My Facility'),
+            ),
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _isLoading ? null : _loadRecyclers,
+            tooltip: 'Refresh Directory',
+          ),
+        ],
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
+        child: ResponsivePageContainer(
+          desktopMaxWidth: 1320,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE3F2FD),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFF1976D2), width: 2),
-                ),
-                child: const Icon(
-                  Icons.storefront_rounded,
-                  size: 64,
-                  color: Color(0xFF1976D2),
-                ),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'Scrap Vendor Marketplace',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Connects households with certified local kabadiwalas for on-demand doorstep scrap collection.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 28),
-              AppCard(
-                backgroundColor: Colors.white,
-                child: Row(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.info_outline, color: Color(0xFF1976D2)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Assigned Owner: Arya Nivangune (@Aryanivangune3334)',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey.shade800,
+                      if (_isUsingOfflineDemo)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.secondaryLight,
+                            borderRadius:
+                                BorderRadius.circular(AppConstants.radiusMd),
+                            border: Border.all(
+                              color: AppColors.accent.withValues(alpha: 0.7),
+                            ),
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(
+                                Icons.info_outline_rounded,
+                                size: 18,
+                                color: AppColors.primary,
+                              ),
+                              SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Sample Recycler Directory (Demo Data) — Live partner geolocation will sync from PostgreSQL.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else if (AuthService.instance.isAuthenticated)
+                        Row(
+                          children: [
+                            FilterChip(
+                              label: const Text('Verified Only'),
+                              selected: _verifiedOnly,
+                              onSelected: (v) {
+                                setState(() => _verifiedOnly = v);
+                                _loadRecyclers();
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Live directory (${_liveRecyclers.length} registered)',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _searchController,
+                        decoration: InputDecoration(
+                          hintText: 'Search by recycler, area, or material...',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          suffixIcon: _searchQuery.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.clear_rounded),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() => _searchQuery = '');
+                                  },
+                                )
+                              : null,
+                        ),
+                        onChanged: (value) {
+                          setState(() => _searchQuery = value);
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 38,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _filters.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          itemBuilder: (context, index) {
+                            final filter = _filters[index];
+                            final selected = filter == _selectedFilter;
+                            return ChoiceChip(
+                              label: Text(filter),
+                              selected: selected,
+                              onSelected: (_) {
+                                setState(() => _selectedFilter = filter);
+                              },
+                              selectedColor: AppColors.primary,
+                              backgroundColor: Colors.white,
+                              labelStyle: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: selected
+                                    ? Colors.white
+                                    : AppColors.textPrimary,
+                              ),
+                            );
+                          },
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: _isLoading
+                      ? const Center(child: CircularProgressIndicator())
+                      : _isUsingOfflineDemo
+                          ? ListView(
+                              padding: const EdgeInsets.fromLTRB(4, 4, 4, 24),
+                              children: [
+                                ResponsiveGrid(
+                                  mobileColumns: 1,
+                                  tabletColumns: 2,
+                                  desktopColumns: 2,
+                                  children: demoItems
+                                      .map((item) => _buildDemoCard(item))
+                                      .toList(),
+                                ),
+                              ],
+                            )
+                          : _errorMessage != null
+                              ? Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(24),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.cloud_off_rounded,
+                                          size: 44,
+                                          color: AppColors.error,
+                                        ),
+                                        const SizedBox(height: 10),
+                                        Text(
+                                          _errorMessage!,
+                                          textAlign: TextAlign.center,
+                                        ),
+                                        const SizedBox(height: 12),
+                                        ElevatedButton(
+                                          style: AdaptiveButtonStyles.inlinePrimary,
+                                          onPressed: _loadRecyclers,
+                                          child: const Text('Retry'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                              : liveItems.isEmpty
+                                  ? Center(
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(24),
+                                        child: Text(
+                                          'No registered recyclers match this filter yet.',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium,
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ),
+                                    )
+                                  : RefreshIndicator(
+                                      onRefresh: _loadRecyclers,
+                                      child: ListView(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          4,
+                                          4,
+                                          4,
+                                          24,
+                                        ),
+                                        children: [
+                                          ResponsiveGrid(
+                                            mobileColumns: 1,
+                                            tabletColumns: 2,
+                                            desktopColumns: 2,
+                                            children: liveItems
+                                                .map((item) => _buildLiveCard(item))
+                                                .toList(),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                ),
             ],
           ),
         ),
       ),
     );
   }
-}
 
+  Widget _buildLiveCard(RecyclerProfileModel recycler) {
+    final location = [recycler.area, recycler.city]
+        .where((s) => s != null && s.isNotEmpty)
+        .join(', ');
+
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      recycler.facilityName,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    if (location.isNotEmpty)
+                      Text(
+                        location,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Chip(
+                label: Text(recycler.isVerified ? 'Verified' : 'Pending Review'),
+                backgroundColor: recycler.isVerified
+                    ? AppColors.successContainer
+                    : AppColors.warningContainer,
+                labelStyle: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: recycler.isVerified
+                      ? AppColors.success
+                      : AppColors.warning,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: recycler.acceptedCategories
+                .map(
+                  (c) => Chip(
+                    label: Text(c),
+                    backgroundColor: AppColors.surfaceVariant,
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            children: [
+              if (recycler.operatingHours != null &&
+                  recycler.operatingHours!.isNotEmpty)
+                Text('Hours: ${recycler.operatingHours}'),
+              Text(
+                recycler.doorstepPickup
+                    ? 'Doorstep Pickup'
+                    : 'Facility Drop-off',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDemoCard(_SampleDemoPartner partner) {
+    final isRequested = _requestedDemoPartners.contains(partner.name);
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            partner.name,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            partner.neighborhood,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: partner.acceptedCategories
+                .map(
+                  (c) => Chip(
+                    label: Text(c),
+                    backgroundColor: AppColors.surfaceVariant,
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 10),
+          AppButton(
+            text: isRequested
+                ? 'Pickup Requested (Demo)'
+                : 'Request Pickup (Demo)',
+            icon: isRequested
+                ? Icons.check_circle_outline_rounded
+                : Icons.local_shipping_outlined,
+            type: isRequested ? AppButtonType.outlined : AppButtonType.primary,
+            onPressed: isRequested
+                ? null
+                : () {
+                    setState(() => _requestedDemoPartners.add(partner.name));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Demo pickup request logged for ${partner.name}. Live booking requires backend integration.',
+                        ),
+                      ),
+                    );
+                  },
+          ),
+        ],
+      ),
+    );
+  }
+}

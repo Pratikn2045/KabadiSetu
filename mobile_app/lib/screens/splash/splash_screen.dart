@@ -4,8 +4,12 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/utils/local_storage.dart';
 import '../../core/utils/page_transitions.dart';
+import '../../models/user_model.dart';
+import '../../services/auth_service.dart';
 import '../../widgets/app_logo.dart';
+import '../admin/admin_dashboard_screen.dart';
 import '../auth/login_screen.dart';
+import '../home/home_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 
 /// Animated splash screen for KabadiSetu.
@@ -52,12 +56,25 @@ class _SplashScreenState extends State<SplashScreen>
     _navigationTimer = Timer(const Duration(milliseconds: 2600), () async {
       if (!mounted) return;
 
-      final hasSeenOnboarding = await LocalStorage.hasSeenOnboarding();
+      final results = await Future.wait([
+        LocalStorage.hasSeenOnboarding(),
+        AuthService.instance.restoreSession(),
+      ]);
+      final hasSeenOnboarding = results[0] as bool;
+      final restoredUser = results[1] as UserModel?;
 
       if (!mounted) return;
 
-      final Widget targetScreen =
-          hasSeenOnboarding ? const LoginScreen() : const OnboardingScreen();
+      final Widget targetScreen;
+      if (restoredUser != null) {
+        targetScreen = restoredUser.role == UserRole.admin
+            ? const AdminDashboardScreen()
+            : const HomeScreen();
+      } else if (hasSeenOnboarding) {
+        targetScreen = const LoginScreen();
+      } else {
+        targetScreen = const OnboardingScreen();
+      }
 
       Navigator.of(context).pushReplacement(
         PageTransitions.fadeRoute(targetScreen),

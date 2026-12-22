@@ -1,0 +1,640 @@
+"""Kabadi AI retrieval and LLM-backed assistant (OpenAI + Gemini) with RAG context and streaming."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Dict, Iterator, List, Optional
+
+try:
+    from openai import OpenAI  # type: ignore
+except ImportError:
+    OpenAI = None  # type: ignore
+
+
+@dataclass
+class KnowledgeChunk:
+    source: str
+    title: str
+    content: str
+    language: str = "en"
+
+
+@dataclass(frozen=True)
+class KabadiAiConfig:
+    """Server-side LLM provider configuration (never exposed to clients)."""
+
+    provider: str = "auto"  # auto | openai | gemini
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4o-mini"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.0-flash"
+    timeout_seconds: float = 15.0
+
+
+_PLACEHOLDER_KEY_TOKENS = (
+    "your_openai",
+    "your_gemini",
+    "your-api-key",
+    "replace_me",
+    "changeme",
+    "example_key",
+    "sk-your",
+    "aiza-your",
+)
+
+
+def is_valid_api_key(raw_key: Optional[str]) -> bool:
+    """Rejects empty, bracketed, or obvious placeholder API keys."""
+    cleaned = (raw_key or "").strip()
+    if len(cleaned) < 8:
+        return False
+    if cleaned.startswith("<") and cleaned.endswith(">"):
+        return False
+    lowered = cleaned.lower()
+    return not any(token in lowered for token in _PLACEHOLDER_KEY_TOKENS)
+
+
+BUILTIN_KNOWLEDGE_CHUNKS: List[KnowledgeChunk] = [
+    KnowledgeChunk(
+        source="kabadisetu/guide/plastic",
+        title="Plastic Preparation & Sorting",
+        content=(
+            "Empty liquids, rinse food-stained PET (#1) and HDPE (#2) containers, "
+            "crush bottles to reduce volume, and store dry separately from wet waste."
+        ),
+        language="en",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/guide/paper",
+        title="Paper & Cardboard Recycling",
+        content=(
+            "Keep newspapers, books, and corrugated cardboard dry and flat. "
+            "Food-soiled or oil-soaked paper cannot be pulped with dry paper scrap."
+        ),
+        language="en",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/guide/metals",
+        title="Metals (Iron, Aluminium, Copper)",
+        content=(
+            "Separate ferrous iron/steel from non-ferrous aluminium cans and copper wire "
+            "because copper and aluminium carry distinct market rates per kilogram."
+        ),
+        language="en",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/guide/ewaste",
+        title="Electronic Waste & Batteries",
+        content=(
+            "Keep phones, chargers, circuit boards, cables, and batteries dry and out of "
+            "general household bins. Hand e-waste only to authorized recyclers."
+        ),
+        language="en",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/guide/glass",
+        title="Glass Safety & Sorting",
+        content=(
+            "Rinse glass bottles cleanly, remove metal caps, keep unshattered when "
+            "possible, and wrap broken pieces in thick newspaper labeled as broken glass."
+        ),
+        language="en",
+    ),
+    # Hindi recycling knowledge chunks
+    KnowledgeChunk(
+        source="kabadisetu/guide/hi/plastic",
+        title="प्लास्टिक की तैयारी और छंटाई (Plastic)",
+        content=(
+            "प्लास्टिक की बोतलों (PET #1) और डिब्बों (HDPE #2) से तरल खाली करके हल्का धो लें, "
+            "दबाकर सूखा रखें और गीले कचरे से अलग रखें।"
+        ),
+        language="hi",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/guide/hi/paper",
+        title="कागज और गत्ता रीसाइक्लिंग (Paper & Cardboard)",
+        content=(
+            "अखबार, किताबें और गत्ते (कार्डबोर्ड) को सूखा और समतल रखें। "
+            "तेल या खाने से सना गीला कागज रीसाइक्लिंग में शामिल न करें।"
+        ),
+        language="hi",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/guide/hi/metals",
+        title="धातु स्क्रैप (लोहा, एल्युमिनियम, तांबा)",
+        content=(
+            "लोहा, स्टील, एल्युमिनियम के डिब्बे और तांबे के तार अलग-अलग रखें क्योंकि हर धातु का प्रति किलो भाव अलग होता है।"
+        ),
+        language="hi",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/guide/hi/ewaste",
+        title="ई-कचरा और बैटरियां (E-Waste)",
+        content=(
+            "पुराने फोन, चार्जर, केबल, सर्किट बोर्ड और बैटरियां कभी सामान्य कूड़ेदान में न डालें; "
+            "इन्हें सूखा रखकर केवल अधिकृत ई-वेस्ट रीसायकलर को दें।"
+        ),
+        language="hi",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/guide/hi/glass",
+        title="कांच की सुरक्षा और छंटाई (Glass)",
+        content=(
+            "कांच की बोतलों को धोकर ढक्कन अलग निकालें; टूटे कांच को मोटे अखबार में लपेटकर स्पष्ट लेबल लगाएं।"
+        ),
+        language="hi",
+    ),
+    # Marathi recycling knowledge chunks
+    KnowledgeChunk(
+        source="kabadisetu/guide/mr/plastic",
+        title="प्लास्टिक स्वच्छता आणि वर्गीकरण (Plastic)",
+        content=(
+            "प्लास्टिक बाटल्या (PET #1) आणि डबे (HDPE #2) रिकामे करून स्वच्छ धुवा, "
+            "चिरडून कोरड्या कचऱ्यात ओल्या कचऱ्यापासून वेगळे ठेवा."
+        ),
+        language="mr",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/guide/mr/paper",
+        title="कागद आणि पुठ्ठा पुनर्वापर (Paper & Cardboard)",
+        content=(
+            "जुनी वर्तमानपत्रे, वह्या आणि पुठ्ठ्याचे खोके कोरडे व सपाट ठेवा. "
+            "ओला किंवा तेलकट कागद स्वच्छ कागदात मिसळू नका."
+        ),
+        language="mr",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/guide/mr/metals",
+        title="धातू भंगार (लोखंड, ॲल्युमिनियम, तांबे)",
+        content=(
+            "लोखंड, स्टील, ॲल्युमिनियम डबे आणि तांब्याच्या तारा वेगळ्या करा कारण प्रत्येक धातूचा दर वेगळा असतो."
+        ),
+        language="mr",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/guide/mr/ewaste",
+        title="ई-कचरा आणि बॅटरी (E-Waste)",
+        content=(
+            "मोबाईल, चार्जर, केबल्स, सर्किट बोर्ड आणि बॅटरी घरगुती कचऱ्यात टाकू नका; "
+            "त्या कोरड्या ठेवून अधिकृत ई-वेस्ट रीसायकलरकडेच द्या."
+        ),
+        language="mr",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/guide/mr/glass",
+        title="काच हाताळणी आणि सुरक्षा (Glass)",
+        content=(
+            "काचेच्या बाटल्या धुवून धातूची झाकणे वेगळी करा; तुटलेली काच जाड वर्तमानपत्रात गुंडाळून स्पष्ट नाव लिहा."
+        ),
+        language="mr",
+    ),
+]
+
+
+SUPPORTED_LANGUAGES = {"en", "hi", "mr"}
+
+_MARATHI_MARKERS = (
+    "आहे",
+    "नाही",
+    "कसे",
+    "कशा",
+    "कशी",
+    "करावे",
+    "कराव्यात",
+    "पुठ्ठा",
+    "बाटल्या",
+    "कचऱ्या",
+    "ठेवा",
+    "वेगळे",
+    "भंगार",
+    "काय",
+    "येते",
+)
+
+
+def detect_question_language(text: str) -> str:
+    """Identifies English ('en'), Hindi ('hi'), or Marathi ('mr') from script and markers."""
+    if not re.search(r"[\u0900-\u097F]", text or ""):
+        return "en"
+    for marker in _MARATHI_MARKERS:
+        if marker in text:
+            return "mr"
+    return "hi"
+
+
+def _normalize_language(language: Optional[str], question: Optional[str] = None) -> str:
+    cleaned = (language or "en").strip().lower()
+    if cleaned == "auto" and question:
+        return detect_question_language(question)
+    if cleaned.startswith("hi"):
+        return "hi"
+    if cleaned.startswith("mr"):
+        return "mr"
+    return cleaned if cleaned in SUPPORTED_LANGUAGES else "en"
+
+
+def _tokenize(text: str) -> set[str]:
+    # Support both ASCII alphanumerics and Devanagari tokens (Hindi / Marathi).
+    return {t for t in re.findall(r"[a-z0-9\u0900-\u097F]+", text.lower()) if len(t) >= 2}
+
+
+class KabadiAiService:
+    """Indexes repository documentation + domain guides and integrates server-side LLMs."""
+
+    def __init__(
+        self,
+        project_root: Optional[Path] = None,
+        config: Optional[KabadiAiConfig] = None,
+    ) -> None:
+        self.project_root = project_root or Path(__file__).resolve().parents[2]
+        self._explicit_config = config
+        self.chunks: List[KnowledgeChunk] = list(BUILTIN_KNOWLEDGE_CHUNKS)
+        self._load_markdown_docs()
+
+    def _effective_config(self) -> KabadiAiConfig:
+        base = self._explicit_config
+        provider = os.getenv("KABADI_AI_PROVIDER", base.provider if base else "auto").strip().lower()
+        openai_key = os.getenv("OPENAI_API_KEY", base.openai_api_key if base else "").strip()
+        openai_model = os.getenv(
+            "KABADI_AI_MODEL",
+            os.getenv("OPENAI_MODEL", base.openai_model if base else "gpt-4o-mini"),
+        ).strip()
+        gemini_key = os.getenv("GEMINI_API_KEY", base.gemini_api_key if base else "").strip()
+        gemini_model = os.getenv(
+            "GEMINI_MODEL", base.gemini_model if base else "gemini-2.0-flash"
+        ).strip()
+        return KabadiAiConfig(
+            provider=provider or "auto",
+            openai_api_key=openai_key,
+            openai_model=openai_model or "gpt-4o-mini",
+            gemini_api_key=gemini_key,
+            gemini_model=gemini_model or "gemini-2.0-flash",
+            timeout_seconds=base.timeout_seconds if base else 15.0,
+        )
+
+    def _load_markdown_docs(self) -> None:
+        doc_candidates: List[Path] = []
+        for rel in ("SYSTEM_ARCHITECTURE.md", "README.md"):
+            p = self.project_root / rel
+            if p.is_file():
+                doc_candidates.append(p)
+        docs_dir = self.project_root / "docs"
+        if docs_dir.is_dir():
+            doc_candidates.extend(sorted(docs_dir.glob("*.md")))
+
+        for doc_path in doc_candidates:
+            try:
+                text = doc_path.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            paragraphs = [p.strip() for p in text.split("\n\n") if len(p.strip()) >= 40]
+            rel_source = str(doc_path.relative_to(self.project_root)).replace("\\", "/")
+            for idx, para in enumerate(paragraphs[:20]):
+                self.chunks.append(
+                    KnowledgeChunk(
+                        source=f"{rel_source}#p{idx + 1}",
+                        title=doc_path.stem,
+                        content=para[:500],
+                    )
+                )
+
+    @property
+    def openai_key_present(self) -> bool:
+        return is_valid_api_key(self._effective_config().openai_api_key)
+
+    @property
+    def gemini_key_present(self) -> bool:
+        return is_valid_api_key(self._effective_config().gemini_api_key)
+
+    @property
+    def openai_package_available(self) -> bool:
+        return OpenAI is not None
+
+    @property
+    def active_provider(self) -> Optional[str]:
+        preferred = self._effective_config().provider
+        openai_ready = self.openai_key_present
+        gemini_ready = self.gemini_key_present
+
+        if preferred == "openai":
+            return "openai" if openai_ready else None
+        if preferred == "gemini":
+            return "gemini" if gemini_ready else None
+        if openai_ready:
+            return "openai"
+        if gemini_ready:
+            return "gemini"
+        return None
+
+    @property
+    def active_model(self) -> Optional[str]:
+        cfg = self._effective_config()
+        provider = self.active_provider
+        if provider == "openai":
+            return cfg.openai_model
+        if provider == "gemini":
+            return cfg.gemini_model
+        return None
+
+    @property
+    def llm_configured(self) -> bool:
+        return self.active_provider is not None
+
+    def get_status(self) -> dict:
+        cfg = self._effective_config()
+        provider = self.active_provider
+        validation_error: Optional[str] = None
+        if cfg.provider == "openai" and not self.openai_key_present:
+            validation_error = "KABADI_AI_PROVIDER=openai requires a valid OPENAI_API_KEY."
+        elif cfg.provider == "gemini" and not self.gemini_key_present:
+            validation_error = "KABADI_AI_PROVIDER=gemini requires a valid GEMINI_API_KEY."
+        elif cfg.openai_api_key and not self.openai_key_present:
+            validation_error = "OPENAI_API_KEY appears malformed or is a placeholder."
+        elif cfg.gemini_api_key and not self.gemini_key_present:
+            validation_error = "GEMINI_API_KEY appears malformed or is a placeholder."
+
+        return {
+            "module": "Kabadi AI & Document Retrieval",
+            "status": "ready" if self.llm_configured else "retrieval_only",
+            "mode": "live_llm_rag" if self.llm_configured else "retrieval_only",
+            "llm_configured": self.llm_configured,
+            "active_provider": provider,
+            "active_model": self.active_model,
+            "configured_provider_preference": cfg.provider,
+            "openai_package_available": self.openai_package_available,
+            "openai_key_configured": self.openai_key_present,
+            "gemini_key_configured": self.gemini_key_present,
+            "provider_validation_error": validation_error,
+            "streaming_supported": True,
+            "retrieval_indexed_chunks": len(self.chunks),
+            "supported_languages": ["en", "hi", "mr"],
+            "message": (
+                f"Live LLM ({provider} / {self.active_model}) + document retrieval ready."
+                if self.llm_configured
+                else validation_error
+                or "Document retrieval ready; set a valid OPENAI_API_KEY or GEMINI_API_KEY on the backend to enable live generative LLM responses."
+            ),
+        }
+
+    def retrieve(self, query: str, top_k: int = 3, language: str = "en") -> List[KnowledgeChunk]:
+        lang = _normalize_language(language)
+        q_tokens = _tokenize(query)
+        lang_chunks = [c for c in self.chunks if c.language == lang]
+        if not q_tokens:
+            return (lang_chunks or self.chunks)[:top_k]
+
+        scored: List[tuple[int, KnowledgeChunk]] = []
+        for chunk in self.chunks:
+            chunk_tokens = _tokenize(f"{chunk.title} {chunk.content}")
+            overlap = len(q_tokens & chunk_tokens)
+            if overlap > 0:
+                lang_bonus = 2 if chunk.language == lang else 0
+                scored.append((overlap * 10 + lang_bonus, chunk))
+
+        if not scored and lang_chunks:
+            return lang_chunks[:top_k]
+
+        scored.sort(key=lambda item: item[0], reverse=True)
+        return [c for _, c in scored[:top_k]]
+
+    @staticmethod
+    def _sanitize_history(history: Optional[List[Dict[str, str]]]) -> List[Dict[str, str]]:
+        if not history:
+            return []
+        cleaned: List[Dict[str, str]] = []
+        for item in history[-6:]:
+            if not isinstance(item, dict):
+                continue
+            role = str(item.get("role", "")).strip().lower()
+            content = str(item.get("content", "")).strip()
+            if role in {"user", "assistant"} and content:
+                cleaned.append({"role": role, "content": content[:500]})
+        return cleaned
+
+    def _generate_with_provider(
+        self,
+        *,
+        provider: str,
+        question: str,
+        language: str,
+        context_block: str,
+        history: Optional[List[Dict[str, str]]] = None,
+    ) -> str:
+        cfg = self._effective_config()
+        lang_label = {"en": "English", "hi": "Hindi", "mr": "Marathi"}.get(language, "English")
+        system_prompt = (
+            f"You are Kabadi AI for KabadiSetu. Answer accurately in {lang_label} "
+            f"('{language}') using the provided context when relevant. "
+            "Never invent scrap market prices."
+        )
+        safe_history = self._sanitize_history(history)
+        user_prompt = f"Context:\n{context_block}\n\nQuestion: {question}"
+
+        if provider == "openai":
+            messages = [{"role": "system", "content": system_prompt}, *safe_history, {"role": "user", "content": user_prompt}]
+            if OpenAI is not None:
+                client = OpenAI(api_key=cfg.openai_api_key, timeout=cfg.timeout_seconds)
+                completion = client.chat.completions.create(
+                    model=cfg.openai_model,
+                    messages=messages,
+                    temperature=0.2,
+                    max_tokens=400,
+                )
+                return (completion.choices[0].message.content or "").strip()
+
+            req = urllib.request.Request(
+                "https://api.openai.com/v1/chat/completions",
+                data=json.dumps(
+                    {
+                        "model": cfg.openai_model,
+                        "messages": messages,
+                        "temperature": 0.2,
+                        "max_tokens": 400,
+                    }
+                ).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {cfg.openai_api_key}",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=cfg.timeout_seconds) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            choices = data.get("choices") or []
+            if not choices:
+                raise RuntimeError("OpenAI API returned no completion choices.")
+            return (choices[0].get("message", {}).get("content") or "").strip()
+
+        if provider == "gemini":
+            contents = [
+                {
+                    "role": "model" if turn["role"] == "assistant" else "user",
+                    "parts": [{"text": turn["content"]}],
+                }
+                for turn in safe_history
+            ]
+            contents.append({"role": "user", "parts": [{"text": user_prompt}]})
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{cfg.gemini_model}:generateContent?key={cfg.gemini_api_key}"
+            )
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(
+                    {
+                        "system_instruction": {"parts": [{"text": system_prompt}]},
+                        "contents": contents,
+                        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 400},
+                    }
+                ).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=cfg.timeout_seconds) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            candidates = data.get("candidates") or []
+            if not candidates:
+                raise RuntimeError("Gemini API returned no candidates.")
+            parts = candidates[0].get("content", {}).get("parts") or []
+            return "".join(p.get("text", "") for p in parts).strip()
+
+        raise RuntimeError(f"Unsupported LLM provider '{provider}'.")
+
+    @staticmethod
+    def _safe_error_summary(exc: Exception) -> str:
+        if isinstance(exc, urllib.error.HTTPError):
+            if exc.code in (401, 403):
+                return f"Upstream provider rejected API credentials (HTTP {exc.code})."
+            if exc.code == 429:
+                return "Upstream LLM rate limit reached (HTTP 429)."
+            return f"Upstream LLM HTTP error ({exc.code})."
+        if isinstance(exc, (TimeoutError, urllib.error.URLError)):
+            return "Upstream LLM network error or request timeout."
+        return "Upstream LLM service error."
+
+    def ask(
+        self,
+        question: str,
+        language: str = "en",
+        history: Optional[List[Dict[str, str]]] = None,
+    ) -> dict:
+        lang = _normalize_language(language, question=question)
+        safe_history = self._sanitize_history(history)
+        matches = self.retrieve(question, top_k=3, language=lang)
+        citations = [
+            {"source": m.source, "title": m.title, "excerpt": m.content}
+            for m in matches
+        ]
+
+        provider = self.active_provider
+        model_name = self.active_model
+        if provider is not None:
+            context_block = "\n\n".join(
+                f"[{m.source}] {m.title}: {m.content}" for m in matches
+            )
+            try:
+                answer_text = self._generate_with_provider(
+                    provider=provider,
+                    question=question,
+                    language=lang,
+                    context_block=context_block,
+                    history=safe_history,
+                )
+                return {
+                    "answer": answer_text,
+                    "mode": "live_llm_rag",
+                    "llm_configured": True,
+                    "provider": provider,
+                    "model": model_name,
+                    "language": lang,
+                    "history_turns_used": len(safe_history),
+                    "citations": citations,
+                }
+            except Exception as exc:
+                err_msg = self._safe_error_summary(exc)
+                return {
+                    "answer": self._format_retrieval_answer(
+                        matches,
+                        language=lang,
+                        note=f"{err_msg} Showing retrieved recycling documentation.",
+                    ),
+                    "mode": "retrieval_fallback",
+                    "llm_configured": False,
+                    "provider": provider,
+                    "model": model_name,
+                    "language": lang,
+                    "history_turns_used": len(safe_history),
+                    "citations": citations,
+                }
+
+        retrieval_notes = {
+            "en": "Live LLM credentials are not configured; returning verified retrieval matches without fabricated AI prose.",
+            "hi": "लाइव LLM API कुंजी कॉन्फ़िगर नहीं है; सत्यापित रीसाइक्लिंग गाइड परिणाम दिखाए जा रहे हैं।",
+            "mr": "लाइव्ह LLM API की कॉन्फिगर केलेली नाही; सत्यापित पुनर्वापर मार्गदर्शक माहिती दाखवत आहे.",
+        }
+        return {
+            "answer": self._format_retrieval_answer(
+                matches,
+                language=lang,
+                note=retrieval_notes[lang],
+            ),
+            "mode": "retrieval_only",
+            "llm_configured": False,
+            "provider": None,
+            "model": None,
+            "language": lang,
+            "history_turns_used": len(safe_history),
+            "citations": citations,
+        }
+
+    def ask_stream(
+        self,
+        question: str,
+        language: str = "en",
+        history: Optional[List[Dict[str, str]]] = None,
+    ) -> Iterator[dict]:
+        """Yields structured response chunks followed by a final metadata event."""
+        result = self.ask(question, language=language, history=history)
+        answer = result["answer"]
+        words = answer.split(" ")
+        chunk_size = 8
+        for idx in range(0, len(words), chunk_size):
+            piece = " ".join(words[idx : idx + chunk_size])
+            if idx + chunk_size < len(words):
+                piece += " "
+            yield {"event": "chunk", "delta": piece}
+        yield {"event": "done", "result": result}
+
+    @staticmethod
+    def _format_retrieval_answer(
+        matches: List[KnowledgeChunk],
+        note: str,
+        language: str = "en",
+    ) -> str:
+        if not matches:
+            empty_msgs = {
+                "en": "No specific recycling documentation snippet matched your query.",
+                "hi": "आपके प्रश्न से संबंधित कोई विशिष्ट दस्तावेज़ नहीं मिला।",
+                "mr": "तुमच्या प्रश्नाशी जुळणारी विशिष्ट माहिती आढळली नाही.",
+            }
+            return f"{note}\n\n{empty_msgs.get(language, empty_msgs['en'])}"
+        lines = [note, ""]
+        for m in matches:
+            lines.append(f"• {m.title} [{m.source}]: {m.content}")
+        return "\n".join(lines)
+
+
+_singleton_service: Optional[KabadiAiService] = None
+
+
+def get_kabadi_ai_service() -> KabadiAiService:
+    global _singleton_service
+    if _singleton_service is None:
+        _singleton_service = KabadiAiService()
+    return _singleton_service

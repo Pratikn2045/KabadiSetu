@@ -32,7 +32,7 @@ class AppStrings {
   static const String next = 'Next';
   static const String getStarted = 'Get Started';
 
-  // Auth Screen (UI Stub)
+  // Auth Screen
   static const String welcomeBack = 'Welcome Back!';
   static const String loginSubtitle = 'Sign in to access your recycling dashboard';
   static const String continueAsCitizen = 'Citizen / Household';
@@ -41,10 +41,8 @@ class AppStrings {
   static const String password = 'Password';
   static const String login = 'Sign In';
   static const String exploreAsGuest = 'Explore as Guest';
-  static const String authDisclaimer =
-      'Note: Phase 2A demo mode. Authentication is currently UI-only.';
 
-  // Home Screen (Phase 2A Placeholder)
+  // Home Screen
   static const String homeGreeting = 'Hello, Eco Warrior!';
   static const String homeSubtitle = 'Every item recycled makes a difference';
 }

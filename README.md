@@ -123,13 +123,24 @@ pip install -r requirements.txt
 copy .env.example .env   # Windows
 # cp .env.example .env   # Linux/macOS
 
-# Run the FastAPI server
-uvicorn app.main:app --reload
+# Run the FastAPI server (local default port 8001 to avoid Windows port 8000 conflicts)
+..\venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
 ```
 
 The interactive API documentation is accessible at:
-- Swagger UI: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-- Health Check: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health)
+- Swagger UI: [http://127.0.0.1:8001/docs](http://127.0.0.1:8001/docs)
+- Health Check: [http://127.0.0.1:8001/health](http://127.0.0.1:8001/health)
+
+### 3. Flutter Web & Mobile Run (`API_BASE_URL`)
+
+All Flutter services (`AuthService`, `ListingService`, `EcosystemService`, `ValuationService`, `WasteDetectionService`, and `KabadiAIScreen`) share `AppConstants.apiBaseUrl`, which defaults to `http://127.0.0.1:8001` and can be overridden at build/run time for custom ports or production domains:
+
+```powershell
+cd mobile_app
+flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8001
+# Production example:
+# flutter build web --dart-define=API_BASE_URL=https://api.kabadisetu.in
+```
 
 ---
 

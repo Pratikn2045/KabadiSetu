@@ -2,14 +2,26 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/page_transitions.dart';
-import '../../models/impact_summary.dart';
-import '../../models/recent_activity_item.dart';
+import '../../models/ecosystem_models.dart';
+import '../../models/user_model.dart';
+import '../../services/auth_service.dart';
+import '../../services/ecosystem_service.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/responsive_layout.dart';
+import '../admin/admin_dashboard_screen.dart';
+import '../auctions/auctions_screen.dart';
+import '../collector_business/collector_business_screen.dart';
+import '../collector_pooling/collector_pooling_screen.dart';
 import '../kabadi_ai/kabadi_ai_screen.dart';
+import '../listings/waste_listings_screen.dart';
+import '../negotiation/negotiation_screen.dart';
+import '../pickups/pickups_screen.dart';
 import '../profile/profile_screen.dart';
 import '../recyclers/recyclers_screen.dart';
 import '../scan/scan_screen.dart';
+import '../scrap_dna/scrap_dna_screen.dart';
 import '../valuation/valuation_screen.dart';
+import '../worker_welfare/worker_hub_screen.dart';
 
 /// Main Dashboard container with Material 3 Bottom Navigation.
 class HomeScreen extends StatefulWidget {
@@ -28,9 +40,158 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  static const List<AdaptiveNavDestination> _destinations = [
+    AdaptiveNavDestination(
+      label: 'Home',
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
+    ),
+    AdaptiveNavDestination(
+      label: 'Scan',
+      icon: Icons.camera_alt_outlined,
+      selectedIcon: Icons.camera_alt_rounded,
+    ),
+    AdaptiveNavDestination(
+      label: 'Recyclers',
+      icon: Icons.storefront_outlined,
+      selectedIcon: Icons.storefront_rounded,
+    ),
+    AdaptiveNavDestination(
+      label: 'Profile',
+      icon: Icons.person_outline,
+      selectedIcon: Icons.person_rounded,
+    ),
+  ];
+
+  static const List<String> _titles = [
+    'Dashboard',
+    'AI Waste Scanner',
+    'Recycling Partners',
+    'Account & Profile',
+  ];
+
+  List<AdaptiveWorkspaceShortcut> _buildShortcuts(BuildContext context) {
+    final user = AuthService.instance.currentUser;
+    final shortcuts = <AdaptiveWorkspaceShortcut>[
+      AdaptiveWorkspaceShortcut(
+        label: 'Scrap Auctions',
+        icon: Icons.gavel_rounded,
+        color: const Color(0xFF2E7D32),
+        onTap: () => Navigator.of(context).push(
+          PageTransitions.slideFadeRoute(const AuctionsScreen()),
+        ),
+      ),
+      AdaptiveWorkspaceShortcut(
+        label: 'Waste Listings',
+        icon: Icons.inventory_2_outlined,
+        color: const Color(0xFF00796B),
+        onTap: () => Navigator.of(context).push(
+          PageTransitions.slideFadeRoute(const WasteListingsScreen()),
+        ),
+      ),
+      AdaptiveWorkspaceShortcut(
+        label: 'Pickups & Settlements',
+        icon: Icons.local_shipping_outlined,
+        color: const Color(0xFF5E35B1),
+        onTap: () => Navigator.of(context).push(
+          PageTransitions.slideFadeRoute(const PickupsScreen()),
+        ),
+      ),
+      AdaptiveWorkspaceShortcut(
+        label: 'ScrapDNA Passport',
+        icon: Icons.qr_code_2_rounded,
+        color: const Color(0xFF00838F),
+        onTap: () => Navigator.of(context).push(
+          PageTransitions.slideFadeRoute(const ScrapDnaScreen()),
+        ),
+      ),
+      AdaptiveWorkspaceShortcut(
+        label: 'Estimate Price',
+        icon: Icons.currency_rupee_rounded,
+        color: const Color(0xFFE65100),
+        onTap: () => Navigator.of(context).push(
+          PageTransitions.slideFadeRoute(const ValuationScreen()),
+        ),
+      ),
+      AdaptiveWorkspaceShortcut(
+        label: 'Smart Negotiation',
+        icon: Icons.trending_up_rounded,
+        color: const Color(0xFF00695C),
+        onTap: () => Navigator.of(context).push(
+          PageTransitions.slideFadeRoute(const NegotiationScreen()),
+        ),
+      ),
+      AdaptiveWorkspaceShortcut(
+        label: 'Kabadi AI',
+        icon: Icons.auto_awesome_rounded,
+        color: AppColors.primary,
+        onTap: () => Navigator.of(context).push(
+          PageTransitions.slideFadeRoute(const KabadiAIScreen()),
+        ),
+      ),
+    ];
+
+    if (user?.role == UserRole.kabadiwala || user?.role == UserRole.admin) {
+      shortcuts.addAll([
+        AdaptiveWorkspaceShortcut(
+          label: 'Collector Business Hub',
+          icon: Icons.account_balance_wallet_outlined,
+          color: const Color(0xFF1B5E20),
+          onTap: () => Navigator.of(context).push(
+            PageTransitions.slideFadeRoute(const CollectorBusinessScreen()),
+          ),
+        ),
+        AdaptiveWorkspaceShortcut(
+          label: 'Collective Scrap Pooling',
+          icon: Icons.workspaces_outline,
+          color: const Color(0xFF00695C),
+          onTap: () => Navigator.of(context).push(
+            PageTransitions.slideFadeRoute(const CollectorPoolingScreen()),
+          ),
+        ),
+        AdaptiveWorkspaceShortcut(
+          label: 'Worker Training & Welfare',
+          icon: Icons.health_and_safety_outlined,
+          color: const Color(0xFF2E7D32),
+          onTap: () => Navigator.of(context).push(
+            PageTransitions.slideFadeRoute(const WorkerHubScreen()),
+          ),
+        ),
+      ]);
+    }
+
+    if (user?.role == UserRole.recycler) {
+      shortcuts.add(
+        AdaptiveWorkspaceShortcut(
+          label: 'Safety & Training Resources',
+          icon: Icons.health_and_safety_outlined,
+          color: const Color(0xFF2E7D32),
+          onTap: () => Navigator.of(context).push(
+            PageTransitions.slideFadeRoute(const WorkerHubScreen(initialTab: 1)),
+          ),
+        ),
+      );
+    }
+
+    if (user?.role == UserRole.admin) {
+      shortcuts.add(
+        AdaptiveWorkspaceShortcut(
+          label: 'Admin Workspace',
+          icon: Icons.admin_panel_settings_outlined,
+          color: const Color(0xFFB71C1C),
+          onTap: () => Navigator.of(context).push(
+            PageTransitions.slideFadeRoute(const AdminDashboardScreen()),
+          ),
+        ),
+      );
+    }
+
+    return shortcuts;
+  }
+
   @override
   Widget build(BuildContext context) {
-    // 4 Primary Destination Screens for Bottom Navigation
+    final user = AuthService.instance.currentUser;
     final pages = [
       _HomeDashboardTab(onSelectTab: switchTab),
       const ScanScreen(),
@@ -38,51 +199,66 @@ class _HomeScreenState extends State<HomeScreen> {
       const ProfileScreen(),
     ];
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
+    return AdaptiveAppShell(
+      destinations: _destinations,
+      selectedIndex: _currentIndex,
+      onDestinationSelected: switchTab,
+      currentTitle: _titles[_currentIndex],
+      userName: user?.name,
+      userRoleLabel: user?.role.displayLabel,
+      shortcuts: _buildShortcuts(context),
       body: IndexedStack(
         index: _currentIndex,
         children: pages,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: switchTab,
-        backgroundColor: Colors.white,
-        elevation: 6,
-        shadowColor: Colors.black.withValues(alpha: 0.1),
-        indicatorColor: AppColors.secondaryLight,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded, color: AppColors.primary),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.camera_alt_outlined),
-            selectedIcon: Icon(Icons.camera_alt_rounded, color: AppColors.primary),
-            label: 'Scan',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.storefront_outlined),
-            selectedIcon: Icon(Icons.storefront_rounded, color: AppColors.primary),
-            label: 'Recyclers',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person_rounded, color: AppColors.primary),
-            label: 'Profile',
-          ),
-        ],
       ),
     );
   }
 }
 
-/// The main dashboard view featuring impact metrics, AI scanner CTA, quick actions, and recent activity.
-class _HomeDashboardTab extends StatelessWidget {
+/// The main dashboard view featuring live DB analytics, AI scanner CTA, quick actions, and real activity.
+class _HomeDashboardTab extends StatefulWidget {
   final ValueChanged<int> onSelectTab;
 
   const _HomeDashboardTab({required this.onSelectTab});
+
+  @override
+  State<_HomeDashboardTab> createState() => _HomeDashboardTabState();
+}
+
+class _HomeDashboardTabState extends State<_HomeDashboardTab> {
+  AnalyticsSummaryModel? _analytics;
+  bool _isLoadingAnalytics = false;
+  String? _analyticsError;
+
+  @override
+  void initState() {
+    super.initState();
+    if (AuthService.instance.isAuthenticated) {
+      _loadAnalytics();
+    }
+  }
+
+  Future<void> _loadAnalytics() async {
+    if (!AuthService.instance.isAuthenticated) return;
+    setState(() {
+      _isLoadingAnalytics = true;
+      _analyticsError = null;
+    });
+    try {
+      final summary = await EcosystemService.instance.fetchAnalyticsSummary();
+      if (!mounted) return;
+      setState(() {
+        _analytics = summary;
+        _isLoadingAnalytics = false;
+      });
+    } on EcosystemException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _analyticsError = e.message;
+        _isLoadingAnalytics = false;
+      });
+    }
+  }
 
   String _getTimeGreeting() {
     final hour = DateTime.now().hour;
@@ -95,38 +271,43 @@ class _HomeDashboardTab extends StatelessWidget {
     }
   }
 
+  ValueChanged<int> get onSelectTab => widget.onSelectTab;
+
   @override
   Widget build(BuildContext context) {
-    // Structured demo metrics ready for future API replacement
-    const impactData = ImpactSummary.demo;
-    const activities = RecentActivityItem.demoActivities;
+    final isAuthenticated = AuthService.instance.isAuthenticated;
 
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1. TOP HEADER
-            _buildTopHeader(context),
-            const SizedBox(height: 20),
-
-            // 2. IMPACT DASHBOARD CARD
-            _buildImpactCard(impactData),
-            const SizedBox(height: 22),
-
-            // 3. PRIMARY ACTION – AI WASTE SCANNER
-            _buildPrimaryScannerAction(context),
-            const SizedBox(height: 24),
-
-            // 4. QUICK ACTIONS
-            _buildQuickActionsSection(context),
-            const SizedBox(height: 26),
-
-            // 5. RECENT ACTIVITY
-            _buildRecentActivitySection(activities),
-            const SizedBox(height: 16),
-          ],
+      child: RefreshIndicator(
+        onRefresh: _loadAnalytics,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(vertical: 16.0),
+          child: ResponsivePageContainer(
+            desktopMaxWidth: 1320,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildTopHeader(context),
+                const SizedBox(height: 20),
+                ResponsiveSplitView(
+                  primaryFlex: 3,
+                  secondaryFlex: 2,
+                  splitMinWidth: 880,
+                  primary: _buildImpactCard(
+                    context,
+                    isAuthenticated: isAuthenticated,
+                  ),
+                  secondary: _buildPrimaryScannerAction(context),
+                ),
+                const SizedBox(height: 24),
+                _buildQuickActionsSection(context),
+                const SizedBox(height: 26),
+                _buildRecentActivitySection(isAuthenticated: isAuthenticated),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -134,40 +315,47 @@ class _HomeDashboardTab extends StatelessWidget {
 
   /// 1. TOP HEADER WIDGET
   Widget _buildTopHeader(BuildContext context) {
+    final activeUser = AuthService.instance.currentUser;
+    final displayName = activeUser?.name ?? 'Recycler';
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _getTimeGreeting(),
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textSecondary,
-                letterSpacing: 0.2,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _getTimeGreeting(),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                  letterSpacing: 0.2,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            const Text(
-              'Recycler',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-                letterSpacing: -0.2,
+              const SizedBox(height: 2),
+              Text(
+                displayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                  letterSpacing: -0.2,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            const Text(
-              "Let's make a difference today 🌱",
-              style: TextStyle(
-                fontSize: 12.5,
-                color: AppColors.textSecondary,
+              const SizedBox(height: 2),
+              const Text(
+                "Let's make a difference today 🌱",
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         Row(
           children: [
@@ -239,8 +427,22 @@ class _HomeDashboardTab extends StatelessWidget {
     );
   }
 
-  /// 2. IMPACT DASHBOARD CARD
-  Widget _buildImpactCard(ImpactSummary impact) {
+  /// 2. IMPACT DASHBOARD CARD (Live Analytics / Zeroed Honest Fallback)
+  Widget _buildImpactCard(
+    BuildContext context, {
+    required bool isAuthenticated,
+  }) {
+    final weightKg = _analytics?.totalVerifiedWeightKg ?? 0.0;
+    final co2Kg = _analytics?.estimatedCo2SavedKg ?? 0.0;
+    final completedPickups = _analytics?.completedPickups ?? 0;
+    final statusBadge = !isAuthenticated
+        ? 'Sign In'
+        : _isLoadingAnalytics
+            ? 'Syncing...'
+            : _analyticsError != null
+                ? 'Offline'
+                : 'Live Analytics';
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
@@ -258,45 +460,51 @@ class _HomeDashboardTab extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header row with demo disclaimer chip
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      shape: BoxShape.circle,
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.eco_rounded,
+                        size: 16,
+                        color: AppColors.accent,
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.eco_rounded,
-                      size: 16,
-                      color: AppColors.accent,
+                    const SizedBox(width: 8),
+                    const Flexible(
+                      child: Text(
+                        'My Eco Impact',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'My Eco Impact',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Text(
-                  'Sample Data',
-                  style: TextStyle(
+                child: Text(
+                  statusBadge,
+                  style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
                     color: AppColors.accent,
@@ -306,43 +514,57 @@ class _HomeDashboardTab extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 18),
-
-          // 3 Metric Columns with dividers
           Row(
             children: [
-              // Metric 1: Waste Recycled
               Expanded(
                 child: _buildMetricItem(
                   icon: Icons.recycling_rounded,
-                  value: '${impact.wasteRecycledKg.toStringAsFixed(1)} kg',
+                  value: '${weightKg.toStringAsFixed(1)} kg',
                   label: 'Waste Recycled',
                   iconColor: AppColors.accent,
                 ),
               ),
               _buildMetricDivider(),
-
-              // Metric 2: CO2 Saved
               Expanded(
                 child: _buildMetricItem(
                   icon: Icons.cloud_done_rounded,
-                  value: '${impact.co2SavedKg.toStringAsFixed(1)} kg',
-                  label: 'CO₂ Saved',
+                  value: '${co2Kg.toStringAsFixed(1)} kg',
+                  label: 'CO₂ Saved (Est.)',
                   iconColor: Colors.white,
                 ),
               ),
               _buildMetricDivider(),
-
-              // Metric 3: Reward Points
               Expanded(
                 child: _buildMetricItem(
-                  icon: Icons.stars_rounded,
-                  value: '${impact.rewardPoints}',
-                  label: 'Reward Points',
+                  icon: Icons.local_shipping_rounded,
+                  value: '$completedPickups',
+                  label: 'Completed Pickups',
                   iconColor: AppColors.accent,
                 ),
               ),
             ],
           ),
+          if (_analytics != null &&
+              _analytics!.co2MethodologyNote.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              _analytics!.co2MethodologyNote,
+              style: TextStyle(
+                fontSize: 10.5,
+                color: Colors.white.withValues(alpha: 0.8),
+              ),
+            ),
+          ] else if (_analyticsError != null) ...[
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: _loadAnalytics,
+              icon: const Icon(Icons.refresh_rounded, color: Colors.white, size: 16),
+              label: Text(
+                'Retry analytics sync ($_analyticsError)',
+                style: const TextStyle(color: Colors.white, fontSize: 11.5),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -503,8 +725,168 @@ class _HomeDashboardTab extends StatelessWidget {
     );
   }
 
-  /// 4. QUICK ACTIONS SECTION (3 Cards)
+  /// 4. QUICK ACTIONS SECTION (Responsive Grid across Mobile / Tablet / Desktop)
   Widget _buildQuickActionsSection(BuildContext context) {
+    final actions = <Widget>[
+      _buildActionTile(
+        context: context,
+        title: 'Estimate Scrap Value',
+        description: 'Know what your waste is worth',
+        icon: Icons.currency_rupee_rounded,
+        color: const Color(0xFFE65100),
+        onTap: () {
+          Navigator.of(context).push(
+            PageTransitions.slideFadeRoute(const ValuationScreen()),
+          );
+        },
+      ),
+      _buildActionTile(
+        context: context,
+        title: 'Smart Negotiation',
+        description: 'Compare buyer quotes, pooling & auction net returns',
+        icon: Icons.trending_up_rounded,
+        color: const Color(0xFF00695C),
+        onTap: () {
+          Navigator.of(context).push(
+            PageTransitions.slideFadeRoute(const NegotiationScreen()),
+          );
+        },
+      ),
+      _buildActionTile(
+        context: context,
+        title: 'Find Recyclers',
+        description: 'Connect with recycling partners',
+        icon: Icons.location_on_rounded,
+        color: const Color(0xFF1976D2),
+        onTap: () => onSelectTab(2),
+      ),
+      _buildActionTile(
+        context: context,
+        title: 'Kabadi AI',
+        description: 'Ask anything about recycling',
+        icon: Icons.auto_awesome_rounded,
+        color: AppColors.primary,
+        onTap: () {
+          Navigator.of(context).push(
+            PageTransitions.slideFadeRoute(const KabadiAIScreen()),
+          );
+        },
+      ),
+      _buildActionTile(
+        context: context,
+        title: 'Scrap Auctions',
+        description: 'Individual & collective sealed-bid marketplace for recyclers',
+        icon: Icons.gavel_rounded,
+        color: const Color(0xFF2E7D32),
+        onTap: () {
+          Navigator.of(context).push(
+            PageTransitions.slideFadeRoute(const AuctionsScreen()),
+          );
+        },
+      ),
+      _buildActionTile(
+        context: context,
+        title: 'Waste Listings',
+        description: 'Post scrap bundles or view open listings',
+        icon: Icons.inventory_2_outlined,
+        color: const Color(0xFF00796B),
+        onTap: () {
+          Navigator.of(context).push(
+            PageTransitions.slideFadeRoute(const WasteListingsScreen()),
+          );
+        },
+      ),
+      _buildActionTile(
+        context: context,
+        title: 'Pickups & Settlements',
+        description: 'Schedule pickups and view verified payouts',
+        icon: Icons.local_shipping_outlined,
+        color: const Color(0xFF5E35B1),
+        onTap: () {
+          Navigator.of(context).push(
+            PageTransitions.slideFadeRoute(const PickupsScreen()),
+          );
+        },
+      ),
+      _buildActionTile(
+        context: context,
+        title: 'ScrapDNA Passport',
+        description: 'Issue and verify QR traceability codes',
+        icon: Icons.qr_code_2_rounded,
+        color: const Color(0xFF00838F),
+        onTap: () {
+          Navigator.of(context).push(
+            PageTransitions.slideFadeRoute(const ScrapDnaScreen()),
+          );
+        },
+      ),
+      if (AuthService.instance.currentUser?.role == UserRole.kabadiwala ||
+          AuthService.instance.currentUser?.role == UserRole.admin) ...[
+        _buildActionTile(
+          context: context,
+          title: 'Collector Business Hub',
+          description: 'Manage customers, inventory, sales ledger & daily cashbook',
+          icon: Icons.account_balance_wallet_outlined,
+          color: const Color(0xFF1B5E20),
+          onTap: () {
+            Navigator.of(context).push(
+              PageTransitions.slideFadeRoute(const CollectorBusinessScreen()),
+            );
+          },
+        ),
+        _buildActionTile(
+          context: context,
+          title: 'Collective Scrap Pooling',
+          description: 'Join collector groups, pool compatible scrap & match pools',
+          icon: Icons.workspaces_outline,
+          color: const Color(0xFF00695C),
+          onTap: () {
+            Navigator.of(context).push(
+              PageTransitions.slideFadeRoute(const CollectorPoolingScreen()),
+            );
+          },
+        ),
+        _buildActionTile(
+          context: context,
+          title: 'Worker Training & Welfare',
+          description: 'Multilingual training, PPE safety, verified welfare & support',
+          icon: Icons.health_and_safety_outlined,
+          color: const Color(0xFF2E7D32),
+          onTap: () {
+            Navigator.of(context).push(
+              PageTransitions.slideFadeRoute(const WorkerHubScreen()),
+            );
+          },
+        ),
+      ],
+      if (AuthService.instance.currentUser?.role == UserRole.recycler)
+        _buildActionTile(
+          context: context,
+          title: 'Safety & Training Resources',
+          description: 'Safe material handling guides, PPE checklists & worker support',
+          icon: Icons.health_and_safety_outlined,
+          color: const Color(0xFF2E7D32),
+          onTap: () {
+            Navigator.of(context).push(
+              PageTransitions.slideFadeRoute(const WorkerHubScreen(initialTab: 1)),
+            );
+          },
+        ),
+      if (AuthService.instance.currentUser?.role == UserRole.admin)
+        _buildActionTile(
+          context: context,
+          title: 'Admin Workspace',
+          description: 'Manage users, verify recyclers, and set rates',
+          icon: Icons.admin_panel_settings_outlined,
+          color: const Color(0xFFB71C1C),
+          onTap: () {
+            Navigator.of(context).push(
+              PageTransitions.slideFadeRoute(const AdminDashboardScreen()),
+            );
+          },
+        ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -517,45 +899,13 @@ class _HomeDashboardTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-
-        // Action A: Estimate Scrap Value
-        _buildActionTile(
-          context: context,
-          title: 'Estimate Scrap Value',
-          description: 'Know what your waste is worth',
-          icon: Icons.currency_rupee_rounded,
-          color: const Color(0xFFE65100),
-          onTap: () {
-            Navigator.of(context).push(
-              PageTransitions.slideFadeRoute(const ValuationScreen()),
-            );
-          },
-        ),
-        const SizedBox(height: 10),
-
-        // Action B: Find Recyclers
-        _buildActionTile(
-          context: context,
-          title: 'Find Recyclers',
-          description: 'Connect with recycling partners',
-          icon: Icons.location_on_rounded,
-          color: const Color(0xFF1976D2),
-          onTap: () => onSelectTab(2), // Switches to Recyclers tab
-        ),
-        const SizedBox(height: 10),
-
-        // Action C: Kabadi AI
-        _buildActionTile(
-          context: context,
-          title: 'Kabadi AI',
-          description: 'Ask anything about recycling',
-          icon: Icons.auto_awesome_rounded,
-          color: AppColors.primary,
-          onTap: () {
-            Navigator.of(context).push(
-              PageTransitions.slideFadeRoute(const KabadiAIScreen()),
-            );
-          },
+        ResponsiveGrid(
+          mobileColumns: 1,
+          tabletColumns: 2,
+          desktopColumns: 3,
+          spacing: 12,
+          runSpacing: 12,
+          children: actions,
         ),
       ],
     );
@@ -616,22 +966,29 @@ class _HomeDashboardTab extends StatelessWidget {
     );
   }
 
-  /// 5. RECENT ACTIVITY SECTION
-  Widget _buildRecentActivitySection(List<RecentActivityItem> items) {
+  /// 5. RECENT ACTIVITY SECTION (Live DB Activity / Empty State)
+  Widget _buildRecentActivitySection({required bool isAuthenticated}) {
+    final activities = _analytics?.recentActivities ?? const [];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Recent Activity',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
+            const Expanded(
+              child: Text(
+                'Recent Activity',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
@@ -639,9 +996,9 @@ class _HomeDashboardTab extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: AppColors.borderLight),
               ),
-              child: const Text(
-                'Demonstration',
-                style: TextStyle(
+              child: Text(
+                isAuthenticated ? 'Database' : 'Sign In Required',
+                style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
                   color: AppColors.textSecondary,
@@ -651,106 +1008,93 @@ class _HomeDashboardTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-
-        // Activity List Items
-        ...items.map(
-          (activity) => Padding(
-            padding: const EdgeInsets.only(bottom: 10.0),
-            child: AppCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  // Category Icon
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: activity.categoryColor.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      activity.icon,
-                      color: activity.categoryColor,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-
-                  // Title and timestamp
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${activity.title} – ${activity.weightKg.toStringAsFixed(1)} kg',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          activity.timeAgo,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Status / Eco Points Chip
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.secondaryLight,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '+${activity.pointsEarned} pts',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
-                          ),
-                        ),
+        if (!isAuthenticated)
+          AppCard(
+            padding: const EdgeInsets.all(14),
+            child: const Text(
+              'No recorded recycling activity yet. Sign in to view persisted listings and verified settlements.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          )
+        else if (activities.isEmpty)
+          AppCard(
+            padding: const EdgeInsets.all(14),
+            child: const Text(
+              'No recorded recycling activity yet. Post a scrap listing or complete a pickup to track impact.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          )
+        else
+          ...activities.map(
+            (activity) => Padding(
+              padding: const EdgeInsets.only(bottom: 10.0),
+              child: AppCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
                       ),
-                      const SizedBox(height: 3),
+                      child: Icon(
+                        activity.kind == 'transaction'
+                            ? Icons.payments_outlined
+                            : Icons.inventory_2_outlined,
+                        color: AppColors.primary,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            activity.weightKg != null
+                                ? '${activity.title} (${activity.weightKg!.toStringAsFixed(1)} kg)'
+                                : activity.title,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Status: ${activity.status}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (activity.amountInr != null)
                       Text(
-                        activity.status,
+                        'INR ${activity.amountInr!.toStringAsFixed(2)}',
                         style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textSecondary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
                         ),
                       ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-
-        // Sample notice caption
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 6.0),
-          child: Text(
-            'Activity history shown above is mock data for layout preview.',
-            style: TextStyle(
-              fontSize: 11,
-              fontStyle: FontStyle.italic,
-              color: AppColors.textTertiary,
-            ),
-          ),
-        ),
       ],
     );
   }

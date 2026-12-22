@@ -1,0 +1,60 @@
+{
+  "version": "v3_proposed",
+  "seed": 42,
+  "licenses": {
+    "taco_ccby4": "CC BY 4.0 (Zenodo 3354286)",
+    "gc3_ccby4": "CC BY 4.0 (keremberke/garbage-object-detection)",
+    "giz_ewaste_ccby4": "CC BY 4.0 (GIZ/e-waste-dataset-yolo-labels)",
+    "bd_rw_ccby4": "CC BY 4.0 (Zenodo 22043339)"
+  },
+  "sources": {
+    "taco_ccby4": 646,
+    "giz_ewaste_ccby4": 559,
+    "bd_rw_train_ccby4": 1000,
+    "gc3_train_ccby4": 2550,
+    "bd_rw_val_ccby4": 250,
+    "gc3_valid_ccby4": 615,
+    "gc3_test_ccby4": 28
+  },
+  "duplicates_removed": 214,
+  "split_counts": {
+    "train": 4514,
+    "val": 1134,
+    "test": 180,
+    "holdout_real": 263
+  },
+  "split_class_counts": {
+    "train": {
+      "plastic": 3697,
+      "paper": 1570,
+      "glass": 2546,
+      "metal": 3134,
+      "ewaste": 1381,
+      "organic": 1414
+    },
+    "val": {
+      "plastic": 893,
+      "paper": 461,
+      "glass": 705,
+      "metal": 919,
+      "ewaste": 338,
+      "organic": 670
+    },
+    "test": {
+      "plastic": 90,
+      "paper": 98,
+      "glass": 230,
+      "metal": 100,
+      "ewaste": 52,
+      "organic": 473
+    },
+    "holdout_real": {
+      "plastic": 367,
+      "paper": 138,
+      "glass": 0,
+      "metal": 0,
+      "ewaste": 0,
+      "organic": 0
+    }
+  }
+}

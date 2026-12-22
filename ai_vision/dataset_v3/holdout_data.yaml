@@ -1,0 +1,13 @@
+path: .
+train: images/train
+val: images/val
+test: images/holdout_real
+
+nc: 6
+names:
+  0: plastic
+  1: paper
+  2: glass
+  3: metal
+  4: ewaste
+  5: organic

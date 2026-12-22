@@ -1,0 +1,41 @@
+# KabadiSetu Phase 3F — Reproducible YOLOv8 v3 GPU Training Configuration
+# Run via:
+#   python -m ai_vision.src.train --dataset ai_vision/dataset_v3 --weights ai_vision/models/yolov8n_base.pt --output-weights ai_vision/models/best.gpu_v3.pt --epochs 50 --imgsz 640 --batch 16 --patience 10 --device 0 --close-mosaic 10 --copy-paste 0.15 --mixup 0.05 --scale 0.5 --run-name kabadisetu_waste_v3_640
+
+task: detect
+mode: train
+dataset: ai_vision/dataset_v3
+weights: ai_vision/models/yolov8n_base.pt
+output_weights: ai_vision/models/best.gpu_v3.pt
+run_name: kabadisetu_waste_v3_640
+
+# Compute & schedule
+device: "0"
+imgsz: 640
+epochs: 50
+batch: 16
+patience: 10
+workers: 4
+seed: 42
+deterministic: true
+
+# Optimizer & LR schedule
+optimizer: AdamW
+lr0: 0.001
+lrf: 0.01
+cos_lr: true
+
+# Small-object & real-world augmentation (plastic/paper focus)
+mosaic: 1.0
+close_mosaic: 10
+copy_paste: 0.15
+mixup: 0.05
+scale: 0.5
+fliplr: 0.5
+hsv_h: 0.015
+hsv_s: 0.7
+hsv_v: 0.4
+
+# Promotion rule:
+# Do NOT overwrite ai_vision/models/best.pt until best.gpu_v3.pt beats best.v1_baseline.pt
+# on BOTH test (180 images) and holdout_real (263 images) at imgsz=640 without class regression.

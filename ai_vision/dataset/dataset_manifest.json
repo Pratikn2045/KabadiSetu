@@ -1,0 +1,54 @@
+{
+  "sources": {
+    "taco_ccby4": 536,
+    "gc3_valid_ccby4": 246,
+    "gc3_train_ccby4": 660,
+    "gc3_test_ccby4": 59,
+    "giz_ewaste_ccby4": 299
+  },
+  "total_images": 1800,
+  "total_annotations": 10207,
+  "duplicates_removed": 0,
+  "images_skipped": 174,
+  "unmapped_annotations_excluded": 558,
+  "unmapped_top_labels": {
+    "Cigarette": 325,
+    "Unlabeled litter": 191,
+    "unsure": 19,
+    "Rope & strings": 13,
+    "Squeezable tube": 5,
+    "Shoe": 5
+  },
+  "split_counts": {
+    "train": 1260,
+    "val": 360,
+    "test": 180
+  },
+  "split_class_counts": {
+    "train": {
+      "plastic": 479,
+      "paper": 587,
+      "glass": 751,
+      "metal": 541,
+      "ewaste": 594,
+      "organic": 3646
+    },
+    "val": {
+      "plastic": 139,
+      "paper": 172,
+      "glass": 174,
+      "metal": 101,
+      "ewaste": 182,
+      "organic": 1798
+    },
+    "test": {
+      "plastic": 90,
+      "paper": 98,
+      "glass": 230,
+      "metal": 100,
+      "ewaste": 52,
+      "organic": 473
+    }
+  },
+  "leakage_detected": false
+}
