@@ -11,6 +11,7 @@ import '../../services/ecosystem_service.dart';
 import '../../services/listing_service.dart';
 import '../../services/waste_image_picker_service.dart';
 import '../../widgets/responsive_layout.dart';
+import '../auctions/auctions_screen.dart';
 import '../auth/login_screen.dart';
 import '../pickups/pickups_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
@@ -1148,78 +1149,160 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
     }
     if (!mounted) return;
 
+    String? busyOfferId;
     await showModalBottomSheet<void>(
       context: context,
       builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Kabadiwala Offers • ${item.title}',
-                style: Theme.of(ctx).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 12),
-              if (errorMsg != null)
-                Text(errorMsg, style: const TextStyle(color: AppColors.error))
-              else if (offers.isEmpty)
-                const Text('No offers received for this listing yet.')
-              else
-                ...offers.map(
-                  (offer) => Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'INR ${offer.offeredRatePerKg.toStringAsFixed(2)}/kg • Est. INR ${offer.estimatedTotalInr.toStringAsFixed(2)}',
-                            style: Theme.of(ctx).textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${offer.kabadiwalaName ?? 'Kabadiwala'} • ${offer.status}',
-                          ),
-                          if (offer.status == 'pending') ...[
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              children: [
-                                TextButton(
-                                  onPressed: () async {
-                                    await EcosystemService.instance.rejectOffer(
-                                      offer.id,
-                                    );
-                                    if (!ctx.mounted) return;
-                                    Navigator.of(ctx).pop();
-                                  },
-                                  child: const Text('Reject'),
-                                ),
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    minimumSize: const Size(100, 40),
-                                  ),
-                                  onPressed: () async {
-                                    await EcosystemService.instance.acceptOffer(
-                                      offer.id,
-                                    );
-                                    if (!ctx.mounted) return;
-                                    Navigator.of(ctx).pop();
-                                    await _loadListings();
-                                  },
-                                  child: const Text('Accept'),
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) => Padding(
+            padding: const EdgeInsets.all(20),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Kabadiwala Offers • ${item.title}',
+                    style: Theme.of(ctx).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  if (errorMsg != null)
+                    Text(
+                      errorMsg,
+                      style: const TextStyle(color: AppColors.error),
+                    )
+                  else if (offers.isEmpty)
+                    const Text('No offers received for this listing yet.')
+                  else
+                    ...offers.map(
+                      (offer) => Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'INR ${offer.offeredRatePerKg.toStringAsFixed(2)}/kg • Est. INR ${offer.estimatedTotalInr.toStringAsFixed(2)}',
+                                style: Theme.of(ctx).textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${offer.kabadiwalaName ?? 'Kabadiwala'} • ${offer.status}',
+                              ),
+                              if (offer.status == 'pending') ...[
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  children: [
+                                    TextButton(
+                                      onPressed: busyOfferId != null
+                                          ? null
+                                          : () async {
+                                              setSheetState(
+                                                () => busyOfferId = offer.id,
+                                              );
+                                              try {
+                                                await EcosystemService.instance
+                                                    .rejectOffer(offer.id);
+                                                if (!ctx.mounted) return;
+                                                Navigator.of(ctx).pop();
+                                                if (mounted) {
+                                                  ScaffoldMessenger.of(context)
+                                                      .showSnackBar(
+                                                        const SnackBar(
+                                                          content: Text(
+                                                            'Offer rejected.',
+                                                          ),
+                                                        ),
+                                                      );
+                                                }
+                                              } on EcosystemException catch (
+                                                e
+                                              ) {
+                                                if (ctx.mounted) {
+                                                  setSheetState(
+                                                    () => busyOfferId = null,
+                                                  );
+                                                }
+                                                if (mounted) {
+                                                  ScaffoldMessenger.of(
+                                                    context,
+                                                  ).showSnackBar(
+                                                    SnackBar(
+                                                      content: Text(e.message),
+                                                      backgroundColor:
+                                                          AppColors.error,
+                                                    ),
+                                                  );
+                                                }
+                                              }
+                                            },
+                                      child: const Text('Reject'),
+                                    ),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        minimumSize: const Size(100, 40),
+                                      ),
+                                      onPressed: busyOfferId != null
+                                          ? null
+                                          : () async {
+                                              setSheetState(
+                                                () => busyOfferId = offer.id,
+                                              );
+                                              try {
+                                                await EcosystemService.instance
+                                                    .acceptOffer(offer.id);
+                                                if (!ctx.mounted) return;
+                                                Navigator.of(ctx).pop();
+                                                await _loadListings();
+                                                if (mounted) {
+                                                  ScaffoldMessenger.of(context)
+                                                      .showSnackBar(
+                                                        const SnackBar(
+                                                          content: Text(
+                                                            'Offer accepted! Pickup assigned.',
+                                                          ),
+                                                        ),
+                                                      );
+                                                }
+                                              } on EcosystemException catch (
+                                                e
+                                              ) {
+                                                if (ctx.mounted) {
+                                                  setSheetState(
+                                                    () => busyOfferId = null,
+                                                  );
+                                                }
+                                                if (mounted) {
+                                                  ScaffoldMessenger.of(
+                                                    context,
+                                                  ).showSnackBar(
+                                                    SnackBar(
+                                                      content: Text(e.message),
+                                                      backgroundColor:
+                                                          AppColors.error,
+                                                    ),
+                                                  );
+                                                }
+                                              }
+                                            },
+                                      child: Text(
+                                        busyOfferId == offer.id
+                                            ? 'Accepting...'
+                                            : 'Accept',
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
-                            ),
-                          ],
-                        ],
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-            ],
+                ],
+              ),
+            ),
           ),
         );
       },
@@ -1478,6 +1561,16 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                   icon: const Icon(Icons.qr_code_2_rounded, size: 18),
                   label: const Text('ScrapDNA'),
                 ),
+                if (item.status == ListingStatus.open)
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      PageTransitions.slideFadeRoute(
+                        AuctionsScreen(prefillListingId: item.id),
+                      ),
+                    ),
+                    icon: const Icon(Icons.gavel_rounded, size: 18),
+                    label: const Text('Auction Lot'),
+                  ),
                 TextButton.icon(
                   onPressed: () => _cancelListing(item),
                   icon: const Icon(Icons.cancel_outlined, size: 18),

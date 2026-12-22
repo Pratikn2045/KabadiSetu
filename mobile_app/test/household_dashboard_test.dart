@@ -12,6 +12,7 @@ import 'package:mobile_app/screens/kabadi_ai/kabadi_ai_screen.dart';
 import 'package:mobile_app/screens/listings/waste_listings_screen.dart';
 import 'package:mobile_app/screens/negotiation/negotiation_screen.dart';
 import 'package:mobile_app/screens/pickups/pickups_screen.dart';
+import 'package:mobile_app/screens/recyclers/recyclers_screen.dart';
 import 'package:mobile_app/screens/scrap_dna/scrap_dna_screen.dart';
 import 'package:mobile_app/screens/valuation/valuation_screen.dart';
 import 'package:mobile_app/services/auth_service.dart';
@@ -336,6 +337,59 @@ void main() {
         await tester.ensureVisible(find.text('Manage Account & Profile'));
         await tester.tap(find.text('Manage Account & Profile'));
         await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'AuctionsScreen enforces guest prompt and RecyclersScreen / WasteListingsScreen cross-link cleanly',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues({});
+        await tester.pumpWidget(
+          MaterialApp(theme: AppTheme.lightTheme, home: const AuctionsScreen()),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Sign In to Access Scrap Auctions'), findsOneWidget);
+
+        await _signInHousehold();
+        _mockLiveHouseholdApis();
+        EcosystemService.instance.setHttpClientForTest(
+          MockClient((req) async {
+            if (req.url.path.endsWith('/recyclers')) {
+              return http.Response(
+                jsonEncode([
+                  {
+                    'id': 'rec-1',
+                    'user_id': 'u-rec-1',
+                    'facility_name': 'GreenCycle Pune',
+                    'city': 'Pune',
+                    'area': 'Kothrud',
+                    'accepted_categories': ['Metal', 'Plastic'],
+                    'is_verified': true,
+                    'doorstep_pickup': true,
+                  },
+                ]),
+                200,
+              );
+            }
+            return http.Response('[]', 200);
+          }),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const RecyclersScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('GreenCycle Pune'), findsOneWidget);
+        expect(find.text('Post Scrap Listing'), findsOneWidget);
+        await tester.tap(find.text('Post Scrap Listing'));
+        await tester.pumpAndSettle();
+        expect(find.byType(WasteListingsScreen), findsOneWidget);
 
         expect(tester.takeException(), isNull);
       },

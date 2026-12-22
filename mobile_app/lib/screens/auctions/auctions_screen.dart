@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../models/auction_models.dart';
@@ -7,11 +8,14 @@ import '../../services/auction_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
 import '../../widgets/responsive_layout.dart';
+import '../auth/login_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
 
 /// Role-aware Scrap Auctions Marketplace supporting Individual & Collective Sealed Auctions (Phase 3).
 class AuctionsScreen extends StatefulWidget {
-  const AuctionsScreen({super.key});
+  final String? prefillListingId;
+
+  const AuctionsScreen({super.key, this.prefillListingId});
 
   @override
   State<AuctionsScreen> createState() => _AuctionsScreenState();
@@ -42,7 +46,11 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
     if (AuthService.instance.isAuthenticated) {
-      _loadAll();
+      _loadAll().then((_) {
+        if (mounted && widget.prefillListingId != null) {
+          _openCreateAuctionDialog(prefillListingId: widget.prefillListingId);
+        }
+      });
     }
   }
 
@@ -91,7 +99,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
       final awards = results[2] as MyAwardsSummaryModel;
 
       ScrapAuctionModel? detail;
-      final targetId = keepSelectedId ??
+      final targetId =
+          keepSelectedId ??
           _selectedDetail?.id ??
           (market.isNotEmpty
               ? market.first.id
@@ -127,10 +136,15 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     }
   }
 
-  Future<void> _selectAuction(ScrapAuctionModel auction, {bool openSheetOnNarrow = false}) async {
+  Future<void> _selectAuction(
+    ScrapAuctionModel auction, {
+    bool openSheetOnNarrow = false,
+  }) async {
     setState(() => _isLoadingDetail = true);
     try {
-      final detail = await AuctionService.instance.fetchAuctionDetail(auction.id);
+      final detail = await AuctionService.instance.fetchAuctionDetail(
+        auction.id,
+      );
       if (!mounted) return;
       setState(() {
         _selectedDetail = detail;
@@ -156,7 +170,7 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     );
   }
 
-  Future<void> _openCreateAuctionDialog() async {
+  Future<void> _openCreateAuctionDialog({String? prefillListingId}) async {
     AuctionEligibleSourcesModel sources;
     try {
       sources = await AuctionService.instance.fetchEligibleSources();
@@ -167,28 +181,48 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     if (!mounted) return;
 
     String auctionKind = 'individual';
-    String sourceMode = sources.completedPools.isNotEmpty && _currentUser?.role == UserRole.kabadiwala
-        ? 'pool'
-        : (sources.listings.isNotEmpty
-            ? 'listing'
-            : (sources.inventoryItems.isNotEmpty ? 'inventory' : 'standalone'));
+    final bool hasPrefillListing =
+        prefillListingId != null &&
+        sources.listings.any((l) => l.id == prefillListingId);
+    String sourceMode = hasPrefillListing
+        ? 'listing'
+        : (sources.completedPools.isNotEmpty &&
+                  _currentUser?.role == UserRole.kabadiwala
+              ? 'pool'
+              : (sources.listings.isNotEmpty
+                    ? 'listing'
+                    : (sources.inventoryItems.isNotEmpty
+                          ? 'inventory'
+                          : 'standalone')));
     if (sourceMode == 'pool') auctionKind = 'collective';
 
-    String? selectedListingId =
-        sources.listings.isNotEmpty ? sources.listings.first.id : null;
-    String? selectedInvId =
-        sources.inventoryItems.isNotEmpty ? sources.inventoryItems.first.id : null;
-    String? selectedPoolId =
-        sources.completedPools.isNotEmpty ? sources.completedPools.first.id : null;
+    String? selectedListingId = hasPrefillListing
+        ? prefillListingId
+        : (sources.listings.isNotEmpty ? sources.listings.first.id : null);
+    String? selectedInvId = sources.inventoryItems.isNotEmpty
+        ? sources.inventoryItems.first.id
+        : null;
+    String? selectedPoolId = sources.completedPools.isNotEmpty
+        ? sources.completedPools.first.id
+        : null;
 
-    final titleCtrl = TextEditingController();
+    final prefilledListing = hasPrefillListing
+        ? sources.listings.firstWhere((l) => l.id == prefillListingId)
+        : null;
+    final titleCtrl = TextEditingController(
+      text: prefilledListing != null ? '${prefilledListing.title} Auction' : '',
+    );
     final descCtrl = TextEditingController();
     String materialCat = 'plastic';
     String quality = 'clean';
-    final qtyCtrl = TextEditingController(text: '25.000');
+    final qtyCtrl = TextEditingController(
+      text: prefilledListing?.estimatedWeightKg.toString() ?? '25.000',
+    );
     String unit = 'kg';
     final reserveCtrl = TextEditingController(text: '500.00');
-    final cityCtrl = TextEditingController(text: _currentUser?.city ?? 'Pune');
+    final cityCtrl = TextEditingController(
+      text: prefilledListing?.city ?? _currentUser?.city ?? 'Pune',
+    );
     final allowedCitiesCtrl = TextEditingController();
     final durationHoursCtrl = TextEditingController(text: '24');
     bool allowRevision = true;
@@ -211,7 +245,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                       DropdownButtonFormField<String>(
                         initialValue: auctionKind,
                         isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Auction Kind'),
+                        decoration: const InputDecoration(
+                          labelText: 'Auction Kind',
+                        ),
                         items: [
                           const DropdownMenuItem(
                             value: 'individual',
@@ -234,8 +270,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                               sourceMode = sources.listings.isNotEmpty
                                   ? 'listing'
                                   : (sources.inventoryItems.isNotEmpty
-                                      ? 'inventory'
-                                      : 'standalone');
+                                        ? 'inventory'
+                                        : 'standalone');
                             }
                           });
                         },
@@ -245,7 +281,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                         DropdownButtonFormField<String>(
                           initialValue: sourceMode,
                           isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'Material Source'),
+                          decoration: const InputDecoration(
+                            labelText: 'Material Source',
+                          ),
                           items: [
                             if (sources.listings.isNotEmpty)
                               const DropdownMenuItem(
@@ -275,7 +313,10 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                             padding: EdgeInsets.symmetric(vertical: 8),
                             child: Text(
                               'No completed pools with 100% contributor approvals are currently available.',
-                              style: TextStyle(color: AppColors.error, fontSize: 13),
+                              style: TextStyle(
+                                color: AppColors.error,
+                                fontSize: 13,
+                              ),
                             ),
                           )
                         else
@@ -296,7 +337,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                                   ),
                                 )
                                 .toList(),
-                            onChanged: (v) => setDialogState(() => selectedPoolId = v),
+                            onChanged: (v) =>
+                                setDialogState(() => selectedPoolId = v),
                           ),
                         const SizedBox(height: 8),
                         CheckboxListTile(
@@ -311,11 +353,14 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                           ),
                         ),
                       ],
-                      if (auctionKind == 'individual' && sourceMode == 'listing')
+                      if (auctionKind == 'individual' &&
+                          sourceMode == 'listing')
                         DropdownButtonFormField<String>(
                           initialValue: selectedListingId,
                           isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'Select Listing'),
+                          decoration: const InputDecoration(
+                            labelText: 'Select Listing',
+                          ),
                           items: sources.listings
                               .map(
                                 (l) => DropdownMenuItem(
@@ -327,13 +372,17 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                                 ),
                               )
                               .toList(),
-                          onChanged: (v) => setDialogState(() => selectedListingId = v),
+                          onChanged: (v) =>
+                              setDialogState(() => selectedListingId = v),
                         ),
-                      if (auctionKind == 'individual' && sourceMode == 'inventory') ...[
+                      if (auctionKind == 'individual' &&
+                          sourceMode == 'inventory') ...[
                         DropdownButtonFormField<String>(
                           initialValue: selectedInvId,
                           isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'Select Inventory Lot'),
+                          decoration: const InputDecoration(
+                            labelText: 'Select Inventory Lot',
+                          ),
                           items: sources.inventoryItems
                               .map(
                                 (i) => DropdownMenuItem(
@@ -345,21 +394,27 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                                 ),
                               )
                               .toList(),
-                          onChanged: (v) => setDialogState(() => selectedInvId = v),
+                          onChanged: (v) =>
+                              setDialogState(() => selectedInvId = v),
                         ),
                         const SizedBox(height: 12),
                         TextField(
                           controller: qtyCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
                           decoration: const InputDecoration(
                             labelText: 'Quantity to Lock for Auction',
                           ),
                         ),
                       ],
-                      if (auctionKind == 'individual' && sourceMode == 'standalone') ...[
+                      if (auctionKind == 'individual' &&
+                          sourceMode == 'standalone') ...[
                         TextField(
                           controller: titleCtrl,
-                          decoration: const InputDecoration(labelText: 'Auction Title'),
+                          decoration: const InputDecoration(
+                            labelText: 'Auction Title',
+                          ),
                         ),
                         const SizedBox(height: 12),
                         Row(
@@ -368,17 +423,38 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                               child: DropdownButtonFormField<String>(
                                 initialValue: materialCat,
                                 isExpanded: true,
-                                decoration: const InputDecoration(labelText: 'Material'),
+                                decoration: const InputDecoration(
+                                  labelText: 'Material',
+                                ),
                                 items: const [
-                                  DropdownMenuItem(value: 'plastic', child: Text('Plastic')),
-                                  DropdownMenuItem(value: 'paper', child: Text('Paper')),
-                                  DropdownMenuItem(value: 'metal', child: Text('Metal')),
-                                  DropdownMenuItem(value: 'glass', child: Text('Glass')),
-                                  DropdownMenuItem(value: 'e_waste', child: Text('E-Waste')),
-                                  DropdownMenuItem(value: 'organic', child: Text('Organic')),
+                                  DropdownMenuItem(
+                                    value: 'plastic',
+                                    child: Text('Plastic'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'paper',
+                                    child: Text('Paper'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'metal',
+                                    child: Text('Metal'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'glass',
+                                    child: Text('Glass'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'e_waste',
+                                    child: Text('E-Waste'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'organic',
+                                    child: Text('Organic'),
+                                  ),
                                 ],
                                 onChanged: (v) {
-                                  if (v != null) setDialogState(() => materialCat = v);
+                                  if (v != null)
+                                    setDialogState(() => materialCat = v);
                                 },
                               ),
                             ),
@@ -387,14 +463,26 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                               child: DropdownButtonFormField<String>(
                                 initialValue: quality,
                                 isExpanded: true,
-                                decoration: const InputDecoration(labelText: 'Quality'),
+                                decoration: const InputDecoration(
+                                  labelText: 'Quality',
+                                ),
                                 items: const [
-                                  DropdownMenuItem(value: 'clean', child: Text('Clean')),
-                                  DropdownMenuItem(value: 'mixed', child: Text('Mixed')),
-                                  DropdownMenuItem(value: 'graded', child: Text('Graded')),
+                                  DropdownMenuItem(
+                                    value: 'clean',
+                                    child: Text('Clean'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'mixed',
+                                    child: Text('Mixed'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'graded',
+                                    child: Text('Graded'),
+                                  ),
                                 ],
                                 onChanged: (v) {
-                                  if (v != null) setDialogState(() => quality = v);
+                                  if (v != null)
+                                    setDialogState(() => quality = v);
                                 },
                               ),
                             ),
@@ -407,8 +495,13 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                               flex: 2,
                               child: TextField(
                                 controller: qtyCtrl,
-                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                decoration: const InputDecoration(labelText: 'Quantity'),
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Quantity',
+                                ),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -416,10 +509,18 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                               child: DropdownButtonFormField<String>(
                                 initialValue: unit,
                                 isExpanded: true,
-                                decoration: const InputDecoration(labelText: 'Unit'),
+                                decoration: const InputDecoration(
+                                  labelText: 'Unit',
+                                ),
                                 items: const [
-                                  DropdownMenuItem(value: 'kg', child: Text('kg')),
-                                  DropdownMenuItem(value: 'ton', child: Text('ton')),
+                                  DropdownMenuItem(
+                                    value: 'kg',
+                                    child: Text('kg'),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'ton',
+                                    child: Text('ton'),
+                                  ),
                                 ],
                                 onChanged: (v) {
                                   if (v != null) setDialogState(() => unit = v);
@@ -435,7 +536,10 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                           Expanded(
                             child: TextField(
                               controller: reserveCtrl,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
                               decoration: const InputDecoration(
                                 labelText: 'Reserve Price Total (₹)',
                               ),
@@ -459,7 +563,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                           Expanded(
                             child: TextField(
                               controller: cityCtrl,
-                              decoration: const InputDecoration(labelText: 'City'),
+                              decoration: const InputDecoration(
+                                labelText: 'City',
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -484,7 +590,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         value: allowRevision,
-                        onChanged: (v) => setDialogState(() => allowRevision = v),
+                        onChanged: (v) =>
+                            setDialogState(() => allowRevision = v),
                         title: const Text(
                           'Allow recyclers to revise sealed bids before close',
                           style: TextStyle(fontSize: 13),
@@ -502,7 +609,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                 ElevatedButton(
                   style: AdaptiveButtonStyles.inlinePrimary,
                   onPressed: () async {
-                    final hours = int.tryParse(durationHoursCtrl.text.trim()) ?? 24;
+                    final hours =
+                        int.tryParse(durationHoursCtrl.text.trim()) ?? 24;
                     final closesAt = DateTime.now()
                         .toUtc()
                         .add(Duration(hours: hours < 1 ? 1 : hours))
@@ -516,10 +624,13 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                     final payload = <String, dynamic>{
                       'auction_kind': auctionKind,
                       'reserve_price_total': reserveCtrl.text.trim(),
-                      'city': cityCtrl.text.trim().isEmpty ? null : cityCtrl.text.trim(),
+                      'city': cityCtrl.text.trim().isEmpty
+                          ? null
+                          : cityCtrl.text.trim(),
                       'allowed_cities': allowedCities,
-                      'description':
-                          descCtrl.text.trim().isEmpty ? null : descCtrl.text.trim(),
+                      'description': descCtrl.text.trim().isEmpty
+                          ? null
+                          : descCtrl.text.trim(),
                       'closes_at': closesAt,
                       'allow_bid_revision': allowRevision,
                       'authorization_confirmed': authorizationConfirmed,
@@ -528,13 +639,18 @@ class _AuctionsScreenState extends State<AuctionsScreen>
 
                     if (auctionKind == 'collective') {
                       if (selectedPoolId == null) {
-                        _showSnack('Select a completed scrap pool first.', isError: true);
+                        _showSnack(
+                          'Select a completed scrap pool first.',
+                          isError: true,
+                        );
                         return;
                       }
                       payload['scrap_pool_id'] = selectedPoolId;
-                    } else if (sourceMode == 'listing' && selectedListingId != null) {
+                    } else if (sourceMode == 'listing' &&
+                        selectedListingId != null) {
                       payload['waste_listing_id'] = selectedListingId;
-                    } else if (sourceMode == 'inventory' && selectedInvId != null) {
+                    } else if (sourceMode == 'inventory' &&
+                        selectedInvId != null) {
                       payload['collector_inventory_item_id'] = selectedInvId;
                       payload['quantity'] = qtyCtrl.text.trim();
                     } else {
@@ -548,8 +664,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                     }
 
                     try {
-                      final createdAuc =
-                          await AuctionService.instance.createAuction(payload);
+                      final createdAuc = await AuctionService.instance
+                          .createAuction(payload);
                       if (ctx.mounted) Navigator.of(ctx).pop(true);
                       await _loadAll(keepSelectedId: createdAuc.id);
                       _showSnack('Auction ${createdAuc.auctionCode} launched.');
@@ -593,7 +709,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
-          auction.myBid == null ? 'Submit Confidential Sealed Bid' : 'Revise Sealed Bid',
+          auction.myBid == null
+              ? 'Submit Confidential Sealed Bid'
+              : 'Revise Sealed Bid',
         ),
         content: SizedBox(
           width: 440,
@@ -604,12 +722,17 @@ class _AuctionsScreenState extends State<AuctionsScreen>
               children: [
                 Text(
                   '${auction.title} • ${auction.quantity} ${auction.unit} • Reserve ₹${auction.reservePriceTotal}',
-                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: amountCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Total Bid Amount (₹)',
                     helperText: 'Sealed confidentially until auction closes.',
@@ -666,7 +789,10 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     condCtrl.dispose();
   }
 
-  Future<void> _openAwardDialog(ScrapAuctionModel auction, AuctionBidModel bid) async {
+  Future<void> _openAwardDialog(
+    ScrapAuctionModel auction,
+    AuctionBidModel bid,
+  ) async {
     final noteCtrl = TextEditingController();
     await showDialog<void>(
       context: context,
@@ -741,21 +867,35 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                 children: [
                   TextField(
                     controller: amtCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: InputDecoration(
                       labelText: 'Payment Amount (₹)',
-                      helperText: 'Remaining balance: ₹${award.outstandingAmount}',
+                      helperText:
+                          'Remaining balance: ₹${award.outstandingAmount}',
                     ),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: channel,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Payment Channel'),
+                    decoration: const InputDecoration(
+                      labelText: 'Payment Channel',
+                    ),
                     items: const [
-                      DropdownMenuItem(value: 'manual_cash', child: Text('Manual Cash Confirmation')),
-                      DropdownMenuItem(value: 'manual_upi', child: Text('Manual UPI Confirmation')),
-                      DropdownMenuItem(value: 'manual_bank_transfer', child: Text('Manual Bank Transfer')),
+                      DropdownMenuItem(
+                        value: 'manual_cash',
+                        child: Text('Manual Cash Confirmation'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'manual_upi',
+                        child: Text('Manual UPI Confirmation'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'manual_bank_transfer',
+                        child: Text('Manual Bank Transfer'),
+                      ),
                       DropdownMenuItem(
                         value: 'verified_gateway_reference',
                         child: Text('Verified Gateway Reference'),
@@ -772,12 +912,16 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                   const SizedBox(height: 12),
                   TextField(
                     controller: refCtrl,
-                    decoration: const InputDecoration(labelText: 'Transaction / UTR Reference'),
+                    decoration: const InputDecoration(
+                      labelText: 'Transaction / UTR Reference',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: noteCtrl,
-                    decoration: const InputDecoration(labelText: 'Notes (optional)'),
+                    decoration: const InputDecoration(
+                      labelText: 'Notes (optional)',
+                    ),
                   ),
                 ],
               ),
@@ -818,7 +962,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     noteCtrl.dispose();
   }
 
-  Future<void> _openConfirmPayoutDialog(AuctionContributorPayoutModel payout) async {
+  Future<void> _openConfirmPayoutDialog(
+    AuctionContributorPayoutModel payout,
+  ) async {
     final amtCtrl = TextEditingController(text: payout.outstandingAmount);
     final refCtrl = TextEditingController();
     String channel = 'manual_upi';
@@ -841,10 +987,13 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                 const SizedBox(height: 12),
                 TextField(
                   controller: amtCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: InputDecoration(
                     labelText: 'Distribution Amount (₹)',
-                    helperText: 'Remaining allocation: ₹${payout.outstandingAmount}',
+                    helperText:
+                        'Remaining allocation: ₹${payout.outstandingAmount}',
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -853,9 +1002,18 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Channel'),
                   items: const [
-                    DropdownMenuItem(value: 'manual_cash', child: Text('Manual Cash')),
-                    DropdownMenuItem(value: 'manual_upi', child: Text('Manual UPI')),
-                    DropdownMenuItem(value: 'manual_bank_transfer', child: Text('Bank Transfer')),
+                    DropdownMenuItem(
+                      value: 'manual_cash',
+                      child: Text('Manual Cash'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'manual_upi',
+                      child: Text('Manual UPI'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'manual_bank_transfer',
+                      child: Text('Bank Transfer'),
+                    ),
                   ],
                   onChanged: (v) {
                     if (v != null) setDialogState(() => channel = v);
@@ -864,7 +1022,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                 const SizedBox(height: 12),
                 TextField(
                   controller: refCtrl,
-                  decoration: const InputDecoration(labelText: 'Payout Reference (optional)'),
+                  decoration: const InputDecoration(
+                    labelText: 'Payout Reference (optional)',
+                  ),
                 ),
               ],
             ),
@@ -1017,8 +1177,14 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                   ),
                   items: const [
                     DropdownMenuItem(value: '', child: Text('All Kinds')),
-                    DropdownMenuItem(value: 'individual', child: Text('Individual')),
-                    DropdownMenuItem(value: 'collective', child: Text('Collective Pool')),
+                    DropdownMenuItem(
+                      value: 'individual',
+                      child: Text('Individual'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'collective',
+                      child: Text('Collective Pool'),
+                    ),
                   ],
                   onChanged: (v) {
                     setState(() => _filterKind = v ?? '');
@@ -1063,7 +1229,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                 width: isWide ? 120 : double.infinity,
                 child: TextField(
                   controller: _filterMinQtyCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Min Qty',
                     isDense: true,
@@ -1084,7 +1252,10 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     );
   }
 
-  Widget _buildAuctionListOrTable(List<ScrapAuctionModel> auctions, bool isWide) {
+  Widget _buildAuctionListOrTable(
+    List<ScrapAuctionModel> auctions,
+    bool isWide,
+  ) {
     if (auctions.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(24),
@@ -1137,12 +1308,19 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                     ),
                     Text(
                       '${a.auctionCode} • ${a.auctionKind.toUpperCase()}',
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ],
                 ),
               ),
-              DataCell(Text('${a.materialCategory.toUpperCase()} (${a.quantity} ${a.unit})')),
+              DataCell(
+                Text(
+                  '${a.materialCategory.toUpperCase()} (${a.quantity} ${a.unit})',
+                ),
+              ),
               DataCell(Text('₹${a.reservePriceTotal}')),
               DataCell(Text('${a.bidCount}')),
               DataCell(_statusPill(a.status, _statusColor(a.status))),
@@ -1195,7 +1373,10 @@ class _AuctionsScreenState extends State<AuctionsScreen>
               const SizedBox(height: 6),
               Text(
                 '${a.auctionCode} • ${a.auctionKind.toUpperCase()} • ${a.materialCategory.toUpperCase()} (${a.quantity} ${a.unit})',
-                style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -1205,11 +1386,17 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                 children: [
                   Text(
                     'Reserve ₹${a.reservePriceTotal} (₹${a.reservePricePerUnit}/${a.unit})',
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
                   ),
                   Text(
                     'Sealed Bids: ${a.bidCount}',
-                    style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -1227,7 +1414,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                     ElevatedButton(
                       style: AdaptiveButtonStyles.inlinePrimary,
                       onPressed: () => _openSubmitBidDialog(a),
-                      child: Text(a.myBid == null ? 'Submit Sealed Bid' : 'Revise Bid'),
+                      child: Text(
+                        a.myBid == null ? 'Submit Sealed Bid' : 'Revise Bid',
+                      ),
                     ),
                 ],
               ),
@@ -1239,7 +1428,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
   }
 
   Widget _buildDetailInspector(ScrapAuctionModel detail) {
-    final isOwnerOrAdmin = detail.sellerUserId == _currentUser?.id ||
+    final isOwnerOrAdmin =
+        detail.sellerUserId == _currentUser?.id ||
         _currentUser?.role == UserRole.admin;
     final award = detail.award;
 
@@ -1258,7 +1448,10 @@ class _AuctionsScreenState extends State<AuctionsScreen>
               Expanded(
                 child: Text(
                   detail.title,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               _statusPill(detail.status, _statusColor(detail.status)),
@@ -1267,13 +1460,19 @@ class _AuctionsScreenState extends State<AuctionsScreen>
           const SizedBox(height: 6),
           Text(
             '${detail.auctionCode} • ${detail.auctionKind.toUpperCase()} • ${detail.materialCategory.toUpperCase()} (${detail.quantity} ${detail.unit})',
-            style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.textSecondary,
+            ),
           ),
           if (detail.groupName != null) ...[
             const SizedBox(height: 4),
             Text(
               'Collective Group: ${detail.groupName}',
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
           const SizedBox(height: 10),
@@ -1281,7 +1480,10 @@ class _AuctionsScreenState extends State<AuctionsScreen>
             spacing: 10,
             runSpacing: 8,
             children: [
-              _infoChip('Reserve', '₹${detail.reservePriceTotal} (₹${detail.reservePricePerUnit}/${detail.unit})'),
+              _infoChip(
+                'Reserve',
+                '₹${detail.reservePriceTotal} (₹${detail.reservePricePerUnit}/${detail.unit})',
+              ),
               _infoChip('City', detail.city ?? 'Open'),
               _infoChip('Lot Locked', detail.lotLocked ? 'Yes' : 'No'),
               _infoChip('Bids', '${detail.bidCount}'),
@@ -1317,7 +1519,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                 ElevatedButton(
                   style: AdaptiveButtonStyles.inlinePrimary,
                   onPressed: () => _openSubmitBidDialog(detail),
-                  child: Text(detail.myBid == null ? 'Submit Sealed Bid' : 'Revise Bid'),
+                  child: Text(
+                    detail.myBid == null ? 'Submit Sealed Bid' : 'Revise Bid',
+                  ),
                 ),
                 if (detail.myBid != null && detail.myBid!.status == 'submitted')
                   OutlinedButton(
@@ -1372,7 +1576,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                     try {
                       await AuctionService.instance.markNoAward(detail.id);
                       await _loadAll(keepSelectedId: detail.id);
-                      _showSnack('Closed without award; material lot released.');
+                      _showSnack(
+                        'Closed without award; material lot released.',
+                      );
                     } on EcosystemException catch (e) {
                       _showSnack(e.message, isError: true);
                     }
@@ -1453,9 +1659,13 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                     const SizedBox(height: 4),
                     Text(
                       '${b.facilityCity ?? '-'} • Verified: ${b.facilityVerified == true ? "Yes" : "No"} • Rev #${b.revisionNumber} • Status: ${b.status.toUpperCase()}${b.isTiedTop ? " • TIED" : ""}',
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
-                    if (b.conditionsNote != null && b.conditionsNote!.isNotEmpty)
+                    if (b.conditionsNote != null &&
+                        b.conditionsNote!.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
@@ -1492,7 +1702,10 @@ class _AuctionsScreenState extends State<AuctionsScreen>
             const SizedBox(height: 4),
             Text(
               'Fulfillment: ${award.fulfillmentStatus.toUpperCase()} • Payment: ${award.paymentStatus.toUpperCase()} (Paid ₹${award.totalPaidAmount}, Due ₹${award.outstandingAmount})',
-              style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -1517,7 +1730,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                           fulfillmentStatus: 'weighed_and_received',
                         );
                         await _loadAll(keepSelectedId: detail.id);
-                        _showSnack('Confirmed receipt & created recycler intake batch.');
+                        _showSnack(
+                          'Confirmed receipt & created recycler intake batch.',
+                        );
                       } on EcosystemException catch (e) {
                         _showSnack(e.message, isError: true);
                       }
@@ -1534,7 +1749,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
               ),
               const SizedBox(height: 6),
               ...award.contributorPayouts.map((p) {
-                final canDistribute = isOwnerOrAdmin &&
+                final canDistribute =
+                    isOwnerOrAdmin &&
                     award.totalPaidAmount != '0.00' &&
                     p.payoutStatus != 'paid';
                 return Container(
@@ -1552,11 +1768,17 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                           children: [
                             Text(
                               '${p.collectorName ?? p.collectorUserId} (${p.sharePercentage}%)',
-                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12.5,
+                              ),
                             ),
                             Text(
                               'Qty ${p.contributedQuantity} • Allocated ₹${p.grossAllocatedAmount} • Paid ₹${p.paidAmount} • ${p.payoutStatus.toUpperCase().replaceAll('_', ' ')}',
-                              style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textSecondary,
+                              ),
                             ),
                           ],
                         ),
@@ -1611,11 +1833,16 @@ class _AuctionsScreenState extends State<AuctionsScreen>
             (p) => Card(
               margin: const EdgeInsets.only(bottom: 10),
               child: ListTile(
-                title: Text('Share ${p.sharePercentage}% • Allocated ₹${p.grossAllocatedAmount}'),
+                title: Text(
+                  'Share ${p.sharePercentage}% • Allocated ₹${p.grossAllocatedAmount}',
+                ),
                 subtitle: Text(
                   'Contributed ${p.contributedQuantity} • Paid ₹${p.paidAmount} • Due ₹${p.outstandingAmount}',
                 ),
-                trailing: _statusPill(p.payoutStatus, _statusColor(p.payoutStatus)),
+                trailing: _statusPill(
+                  p.payoutStatus,
+                  _statusColor(p.payoutStatus),
+                ),
               ),
             ),
           ),
@@ -1659,11 +1886,16 @@ class _AuctionsScreenState extends State<AuctionsScreen>
             (a) => Card(
               margin: const EdgeInsets.only(bottom: 10),
               child: ListTile(
-                title: Text('Seller ${a.sellerName ?? a.sellerUserId} • ₹${a.agreedAmountTotal}'),
+                title: Text(
+                  'Seller ${a.sellerName ?? a.sellerUserId} • ₹${a.agreedAmountTotal}',
+                ),
                 subtitle: Text(
                   '${a.awardedQuantity} ${a.unit} • Fulfillment: ${a.fulfillmentStatus} • Payment: ${a.paymentStatus}',
                 ),
-                trailing: _statusPill(a.paymentStatus, _statusColor(a.paymentStatus)),
+                trailing: _statusPill(
+                  a.paymentStatus,
+                  _statusColor(a.paymentStatus),
+                ),
               ),
             ),
           ),
@@ -1684,7 +1916,10 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     );
   }
 
-  Widget _buildAuctionsTabBody(List<ScrapAuctionModel> auctions, {required bool showFilters}) {
+  Widget _buildAuctionsTabBody(
+    List<ScrapAuctionModel> auctions, {
+    required bool showFilters,
+  }) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= 980;
@@ -1714,8 +1949,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                   secondary: _isLoadingDetail
                       ? const Center(child: CircularProgressIndicator())
                       : (_selectedDetail != null
-                          ? _buildDetailInspector(_selectedDetail!)
-                          : const SizedBox.shrink()),
+                            ? _buildDetailInspector(_selectedDetail!)
+                            : const SizedBox.shrink()),
                 )
               else
                 _buildAuctionListOrTable(auctions, false),
@@ -1728,6 +1963,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final isAuthenticated = AuthService.instance.isAuthenticated;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -1736,7 +1973,7 @@ class _AuctionsScreenState extends State<AuctionsScreen>
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          if (_canCreateAuction)
+          if (isAuthenticated && _canCreateAuction)
             Padding(
               padding: const EdgeInsets.only(right: 4),
               child: ElevatedButton.icon(
@@ -1746,34 +1983,82 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                 label: const Text('New Auction'),
               ),
             ),
-          IconButton(
-            onPressed: () => _loadAll(),
-            icon: const Icon(Icons.refresh_rounded),
-            tooltip: 'Refresh',
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabs: [
-            Tab(text: 'Marketplace (${_marketplaceAuctions.length})'),
-            Tab(
-              text: _isRecycler
-                  ? 'My Bids (${_myAuctions.length})'
-                  : 'My Auctions (${_myAuctions.length})',
+          if (isAuthenticated)
+            IconButton(
+              onPressed: () => _loadAll(),
+              icon: const Icon(Icons.refresh_rounded),
+              tooltip: 'Refresh',
             ),
-            const Tab(text: 'Awards & Payouts'),
-          ],
-        ),
+        ],
+        bottom: isAuthenticated
+            ? TabBar(
+                controller: _tabController,
+                isScrollable: true,
+                tabs: [
+                  Tab(text: 'Marketplace (${_marketplaceAuctions.length})'),
+                  Tab(
+                    text: _isRecycler
+                        ? 'My Bids (${_myAuctions.length})'
+                        : 'My Auctions (${_myAuctions.length})',
+                  ),
+                  const Tab(text: 'Awards & Payouts'),
+                ],
+              )
+            : null,
       ),
       body: ResponsivePageContainer(
         desktopMaxWidth: 1400,
-        child: _isLoading
+        child: !isAuthenticated
+            ? Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.gavel_rounded,
+                          size: 48,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Sign In to Access Scrap Auctions',
+                          style: Theme.of(context).textTheme.titleMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Create sealed-bid auctions from your verified listings, compare recycler offers, and manage settlements after signing in.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton.icon(
+                          onPressed: () => Navigator.of(context)
+                              .pushReplacement(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const LoginScreen(),
+                                ),
+                              ),
+                          icon: const Icon(Icons.login_rounded),
+                          label: const Text('Go to Sign In'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            : _isLoading
             ? const Center(child: CircularProgressIndicator())
             : TabBarView(
                 controller: _tabController,
                 children: [
-                  _buildAuctionsTabBody(_marketplaceAuctions, showFilters: true),
+                  _buildAuctionsTabBody(
+                    _marketplaceAuctions,
+                    showFilters: true,
+                  ),
                   _buildAuctionsTabBody(_myAuctions, showFilters: false),
                   _buildAwardsAndPayoutsTab(),
                 ],
