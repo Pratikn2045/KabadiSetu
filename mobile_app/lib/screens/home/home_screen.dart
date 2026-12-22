@@ -23,6 +23,7 @@ import '../scan/scan_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
 import '../valuation/valuation_screen.dart';
 import '../worker_welfare/worker_hub_screen.dart';
+import 'collector_dashboard_view.dart';
 import 'household_dashboard_view.dart';
 import 'household_history_screen.dart';
 
@@ -286,6 +287,9 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
     final currentUser = AuthService.instance.currentUser;
     if (currentUser == null || currentUser.role == UserRole.household) {
       return HouseholdDashboardView(onSelectTab: onSelectTab);
+    }
+    if (currentUser.role == UserRole.kabadiwala) {
+      return CollectorDashboardView(onSelectTab: onSelectTab);
     }
     final isAuthenticated = AuthService.instance.isAuthenticated;
 

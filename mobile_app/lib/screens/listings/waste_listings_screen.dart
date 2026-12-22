@@ -716,7 +716,7 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
           if (Navigator.of(context).canPop())
             IconButton(
               icon: const Icon(Icons.home_outlined),
-              tooltip: 'Back to Household Dashboard',
+              tooltip: 'Back to Dashboard',
               onPressed: () =>
                   Navigator.of(context).popUntil((route) => route.isFirst),
             ),
