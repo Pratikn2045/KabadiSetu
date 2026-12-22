@@ -23,6 +23,7 @@ import '../scan/scan_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
 import '../valuation/valuation_screen.dart';
 import '../worker_welfare/worker_hub_screen.dart';
+import 'admin_dashboard_view.dart';
 import 'collector_dashboard_view.dart';
 import 'household_dashboard_view.dart';
 import 'recycler_dashboard_view.dart';
@@ -294,6 +295,9 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
     }
     if (currentUser.role == UserRole.recycler) {
       return RecyclerDashboardView(onSelectTab: onSelectTab);
+    }
+    if (currentUser.role == UserRole.admin) {
+      return AdminDashboardView(onSelectTab: onSelectTab);
     }
     final isAuthenticated = AuthService.instance.isAuthenticated;
 
