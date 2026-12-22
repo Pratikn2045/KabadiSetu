@@ -18,6 +18,7 @@ import '../negotiation/negotiation_screen.dart';
 import '../pickups/pickups_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
 import '../valuation/valuation_screen.dart';
+import 'household_history_screen.dart';
 
 /// Responsive, live-data-driven Household Dashboard (Chunk 1).
 ///
@@ -925,6 +926,13 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
               color: AppColors.primary,
               onTap: () => _pushAndRefresh(const KabadiAIScreen()),
             ),
+            _HouseholdActionTile(
+              title: 'Recycling History & Impact',
+              description: 'Chronological activity, verified weights, payouts & ScrapDNA',
+              icon: Icons.timeline_rounded,
+              color: const Color(0xFF1B5E20),
+              onTap: () => _pushAndRefresh(const HouseholdHistoryScreen()),
+            ),
           ],
         ),
       ],
@@ -1041,19 +1049,18 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
                 children: [
-                  const Expanded(
-                    child: Text(
-                      'Recent Activity',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                      ),
+                  const Text(
+                    'Recent Activity',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   Container(
@@ -1073,6 +1080,19 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                         color: AppColors.textSecondary,
                       ),
                     ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () =>
+                        _pushAndRefresh(const HouseholdHistoryScreen()),
+                    child: const Text('Full History'),
                   ),
                 ],
               ),

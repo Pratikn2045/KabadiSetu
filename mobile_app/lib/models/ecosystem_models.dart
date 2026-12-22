@@ -91,6 +91,10 @@ class PickupRequestModel {
   final double? totalPayoutInr;
   final bool householdHandoverConfirmed;
   final bool collectorHandoverConfirmed;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final DateTime? collectedAt;
+  final DateTime? completedAt;
   final TransactionModel? transaction;
   final List<PickupStatusHistoryModel> statusHistory;
 
@@ -110,6 +114,10 @@ class PickupRequestModel {
     this.totalPayoutInr,
     this.householdHandoverConfirmed = false,
     this.collectorHandoverConfirmed = false,
+    this.createdAt,
+    this.updatedAt,
+    this.collectedAt,
+    this.completedAt,
     this.transaction,
     this.statusHistory = const [],
   });
@@ -135,14 +143,26 @@ class PickupRequestModel {
           (json['household_handover_confirmed'] as bool?) ?? false,
       collectorHandoverConfirmed:
           (json['collector_handover_confirmed'] as bool?) ?? false,
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString())
+          : null,
+      updatedAt: json['updated_at'] != null
+          ? DateTime.tryParse(json['updated_at'].toString())
+          : null,
+      collectedAt: json['collected_at'] != null
+          ? DateTime.tryParse(json['collected_at'].toString())
+          : null,
+      completedAt: json['completed_at'] != null
+          ? DateTime.tryParse(json['completed_at'].toString())
+          : null,
       transaction: txJson is Map<String, dynamic>
           ? TransactionModel.fromJson(txJson)
           : null,
       statusHistory: histJson is List
           ? histJson
-              .whereType<Map<String, dynamic>>()
-              .map(PickupStatusHistoryModel.fromJson)
-              .toList()
+                .whereType<Map<String, dynamic>>()
+                .map(PickupStatusHistoryModel.fromJson)
+                .toList()
           : const [],
     );
   }
@@ -228,7 +248,8 @@ class ScrapDnaEventModel {
       actorRole: json['actor_role']?.toString(),
       stage: (json['stage'] ?? '').toString(),
       recordedQuantity: json['recorded_quantity']?.toString(),
-      verificationStatus: (json['verification_status'] ?? 'verified').toString(),
+      verificationStatus: (json['verification_status'] ?? 'verified')
+          .toString(),
       location: json['location'] as String?,
       notes: json['notes'] as String?,
       eventHash: json['event_hash']?.toString(),
@@ -327,6 +348,8 @@ class ScrapDnaPassportModel {
   final String passportCode;
   final String qrPayload;
   final String sourceType;
+  final String? listingId;
+  final String? pickupId;
   final String materialCategory;
   final String? materialGrade;
   final String quality;
@@ -346,6 +369,7 @@ class ScrapDnaPassportModel {
   final int evidenceCount;
   final int contributorCount;
   final DateTime? expiresAt;
+  final DateTime? createdAt;
   final bool isExpired;
   final bool signatureValid;
   final bool eventChainValid;
@@ -358,6 +382,8 @@ class ScrapDnaPassportModel {
     required this.passportCode,
     required this.qrPayload,
     this.sourceType = 'manual',
+    this.listingId,
+    this.pickupId,
     required this.materialCategory,
     this.materialGrade,
     this.quality = 'clean',
@@ -377,6 +403,7 @@ class ScrapDnaPassportModel {
     this.evidenceCount = 0,
     this.contributorCount = 0,
     this.expiresAt,
+    this.createdAt,
     this.isExpired = false,
     this.signatureValid = true,
     this.eventChainValid = true,
@@ -391,21 +418,23 @@ class ScrapDnaPassportModel {
     final rawEvs = json['evidences'];
     final provList = rawProv is List
         ? rawProv
-            .whereType<Map<String, dynamic>>()
-            .map(ScrapDnaProvenanceLinkModel.fromJson)
-            .toList()
+              .whereType<Map<String, dynamic>>()
+              .map(ScrapDnaProvenanceLinkModel.fromJson)
+              .toList()
         : const <ScrapDnaProvenanceLinkModel>[];
     final evList = rawEvs is List
         ? rawEvs
-            .whereType<Map<String, dynamic>>()
-            .map(ScrapDnaEvidenceModel.fromJson)
-            .toList()
+              .whereType<Map<String, dynamic>>()
+              .map(ScrapDnaEvidenceModel.fromJson)
+              .toList()
         : const <ScrapDnaEvidenceModel>[];
     return ScrapDnaPassportModel(
       id: (json['id'] ?? '').toString(),
       passportCode: (json['passport_code'] ?? '').toString(),
       qrPayload: (json['qr_payload'] ?? '').toString(),
       sourceType: (json['source_type'] ?? 'manual').toString(),
+      listingId: json['listing_id']?.toString(),
+      pickupId: json['pickup_id']?.toString(),
       materialCategory: (json['material_category'] ?? '').toString(),
       materialGrade: json['material_grade']?.toString(),
       quality: (json['quality'] ?? 'clean').toString(),
@@ -416,25 +445,32 @@ class ScrapDnaPassportModel {
       originCity: json['origin_city'] as String?,
       currentCustodianName: json['current_custodian_name']?.toString(),
       currentStage: (json['current_stage'] ?? 'listed').toString(),
-      verificationStatus: (json['verification_status'] ?? 'unverified').toString(),
+      verificationStatus: (json['verification_status'] ?? 'unverified')
+          .toString(),
       processingStatus: (json['processing_status'] ?? 'not_started').toString(),
-      processingClaimLevel: (json['processing_claim_level'] ?? 'none').toString(),
+      processingClaimLevel: (json['processing_claim_level'] ?? 'none')
+          .toString(),
       auctionCode: json['auction_code']?.toString(),
       auctionPaymentStatus: json['auction_payment_status']?.toString(),
-      declaredVsReceivedDiffKg: json['declared_vs_received_diff_kg']?.toString(),
+      declaredVsReceivedDiffKg: json['declared_vs_received_diff_kg']
+          ?.toString(),
       evidenceCount: (json['evidence_count'] as num?)?.toInt() ?? evList.length,
-      contributorCount: (json['contributor_count'] as num?)?.toInt() ?? provList.length,
+      contributorCount:
+          (json['contributor_count'] as num?)?.toInt() ?? provList.length,
       expiresAt: json['expires_at'] != null
           ? DateTime.tryParse(json['expires_at'].toString())
+          : null,
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString())
           : null,
       isExpired: (json['is_expired'] as bool?) ?? false,
       signatureValid: (json['signature_valid'] as bool?) ?? true,
       eventChainValid: (json['event_chain_valid'] as bool?) ?? true,
       events: rawEvents is List
           ? rawEvents
-              .whereType<Map<String, dynamic>>()
-              .map(ScrapDnaEventModel.fromJson)
-              .toList()
+                .whereType<Map<String, dynamic>>()
+                .map(ScrapDnaEventModel.fromJson)
+                .toList()
           : const [],
       provenanceLinks: provList,
       evidences: evList,
@@ -485,7 +521,8 @@ class AnalyticsSummaryModel {
   final double totalVerifiedWeightKg;
   final double totalTransactionAmountInr;
   final double estimatedCo2SavedKg;
-  final double co2FactorKgPerKg;
+  final bool hasReportedCo2Saved;
+  final double? co2FactorKgPerKg;
   final String co2MethodologyNote;
   final int totalVisionScans;
   final int totalScrapDnaPassports;
@@ -501,7 +538,8 @@ class AnalyticsSummaryModel {
     required this.totalVerifiedWeightKg,
     required this.totalTransactionAmountInr,
     this.estimatedCo2SavedKg = 0.0,
-    this.co2FactorKgPerKg = 0.65,
+    this.hasReportedCo2Saved = false,
+    this.co2FactorKgPerKg,
     this.co2MethodologyNote = '',
     required this.totalVisionScans,
     required this.totalScrapDnaPassports,
@@ -511,19 +549,20 @@ class AnalyticsSummaryModel {
   });
 
   factory AnalyticsSummaryModel.fromJson(Map<String, dynamic> json) {
+    final rawCo2 = (json['estimated_co2_saved_kg'] as num?)?.toDouble();
+    final rawFactor = (json['co2_factor_kg_per_kg'] as num?)?.toDouble();
     return AnalyticsSummaryModel(
       scope: (json['scope'] ?? 'user').toString(),
       totalListings: (json['total_listings'] as num?)?.toInt() ?? 0,
       openListings: (json['open_listings'] as num?)?.toInt() ?? 0,
       completedPickups: (json['completed_pickups'] as num?)?.toInt() ?? 0,
-      totalVerifiedWeightKg:
-          ((json['total_verified_weight_kg'] as num?) ?? 0).toDouble(),
+      totalVerifiedWeightKg: ((json['total_verified_weight_kg'] as num?) ?? 0)
+          .toDouble(),
       totalTransactionAmountInr:
           ((json['total_transaction_amount_inr'] as num?) ?? 0).toDouble(),
-      estimatedCo2SavedKg:
-          ((json['estimated_co2_saved_kg'] as num?) ?? 0).toDouble(),
-      co2FactorKgPerKg:
-          ((json['co2_factor_kg_per_kg'] as num?) ?? 0.65).toDouble(),
+      estimatedCo2SavedKg: rawCo2 ?? 0.0,
+      hasReportedCo2Saved: rawCo2 != null && rawFactor != null,
+      co2FactorKgPerKg: rawFactor,
       co2MethodologyNote: (json['co2_methodology_note'] ?? '').toString(),
       totalVisionScans: (json['total_vision_scans'] as num?)?.toInt() ?? 0,
       totalScrapDnaPassports:
@@ -532,7 +571,8 @@ class AnalyticsSummaryModel {
           (json['verified_recyclers_count'] as num?)?.toInt() ?? 0,
       totalRecyclerBatches:
           (json['total_recycler_batches'] as num?)?.toInt() ?? 0,
-      recentActivities: (json['recent_activities'] as List?)
+      recentActivities:
+          (json['recent_activities'] as List?)
               ?.whereType<Map<String, dynamic>>()
               .map(RecentActivityRecordModel.fromJson)
               .toList() ??
@@ -576,10 +616,9 @@ class PickupOfferModel {
       kabadiwalaId: (json['kabadiwala_id'] ?? '').toString(),
       kabadiwalaName: json['kabadiwala_name'] as String?,
       listingTitle: json['listing_title'] as String?,
-      offeredRatePerKg:
-          ((json['offered_rate_per_kg'] as num?) ?? 0).toDouble(),
-      estimatedTotalInr:
-          ((json['estimated_total_inr'] as num?) ?? 0).toDouble(),
+      offeredRatePerKg: ((json['offered_rate_per_kg'] as num?) ?? 0).toDouble(),
+      estimatedTotalInr: ((json['estimated_total_inr'] as num?) ?? 0)
+          .toDouble(),
       proposedPickupWindow: json['proposed_pickup_window'] as String?,
       message: json['message'] as String?,
       status: (json['status'] ?? 'pending').toString(),
@@ -658,7 +697,8 @@ class MatchedRecyclerModel {
       facilityName: (json['facility_name'] ?? '').toString(),
       city: json['city'] as String?,
       area: json['area'] as String?,
-      acceptedCategories: (json['accepted_categories'] as List?)
+      acceptedCategories:
+          (json['accepted_categories'] as List?)
               ?.map((e) => e.toString())
               .toList() ??
           const [],
@@ -667,9 +707,8 @@ class MatchedRecyclerModel {
       isVerified: (json['is_verified'] as bool?) ?? false,
       suitabilityScore: (json['suitability_score'] as num?)?.toInt() ?? 0,
       eligible: (json['eligible'] as bool?) ?? false,
-      matchReasons: (json['match_reasons'] as List?)
-              ?.map((e) => e.toString())
-              .toList() ??
+      matchReasons:
+          (json['match_reasons'] as List?)?.map((e) => e.toString()).toList() ??
           const [],
     );
   }
@@ -699,7 +738,8 @@ class MatchingResultModel {
       listingCity: json['listing_city'] as String?,
       geolocationAvailable: (json['geolocation_available'] as bool?) ?? false,
       distanceNote: (json['distance_note'] ?? '').toString(),
-      matches: (json['matches'] as List?)
+      matches:
+          (json['matches'] as List?)
               ?.whereType<Map<String, dynamic>>()
               .map(MatchedRecyclerModel.fromJson)
               .toList() ??

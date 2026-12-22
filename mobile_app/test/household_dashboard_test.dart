@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:mobile_app/core/theme/app_theme.dart';
 import 'package:mobile_app/screens/auctions/auctions_screen.dart';
 import 'package:mobile_app/screens/home/home_screen.dart';
+import 'package:mobile_app/screens/home/household_history_screen.dart';
 import 'package:mobile_app/screens/kabadi_ai/kabadi_ai_screen.dart';
 import 'package:mobile_app/screens/listings/waste_listings_screen.dart';
 import 'package:mobile_app/screens/negotiation/negotiation_screen.dart';
@@ -309,6 +310,10 @@ void main() {
           ScrapDnaScreen,
         );
         await verifyPushedScreen(find.text('Kabadi AI'), KabadiAIScreen);
+        await verifyPushedScreen(
+          find.text('Recycling History & Impact'),
+          HouseholdHistoryScreen,
+        );
         await verifyPushedScreen(
           find.textContaining('Settlement: Plastic'),
           PickupsScreen,

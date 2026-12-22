@@ -24,6 +24,7 @@ import '../scrap_dna/scrap_dna_screen.dart';
 import '../valuation/valuation_screen.dart';
 import '../worker_welfare/worker_hub_screen.dart';
 import 'household_dashboard_view.dart';
+import 'household_history_screen.dart';
 
 /// Main Dashboard container with Material 3 Bottom Navigation.
 class HomeScreen extends StatefulWidget {
@@ -98,6 +99,15 @@ class _HomeScreenState extends State<HomeScreen> {
             Navigator.of(context)
                 .push(PageTransitions.slideFadeRoute(const PickupsScreen())),
       ),
+      if (user == null || user.role == UserRole.household)
+        AdaptiveWorkspaceShortcut(
+          label: 'Recycling History',
+          icon: Icons.timeline_rounded,
+          color: const Color(0xFF1B5E20),
+          onTap: () => Navigator.of(context).push(
+            PageTransitions.slideFadeRoute(const HouseholdHistoryScreen()),
+          ),
+        ),
       AdaptiveWorkspaceShortcut(
         label: 'ScrapDNA Passport',
         icon: Icons.qr_code_2_rounded,
