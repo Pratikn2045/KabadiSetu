@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../models/valuation_models.dart';
@@ -8,11 +9,13 @@ import '../../../widgets/app_card.dart';
 /// Displays verified backend scrap valuation calculation details and disclaimer.
 class ValuationResultCard extends StatelessWidget {
   final ValuationEstimate estimate;
+  final List<QualityConditionOption> qualityOptions;
   final VoidCallback onCalculateAnother;
 
   const ValuationResultCard({
     super.key,
     required this.estimate,
+    this.qualityOptions = const [],
     required this.onCalculateAnother,
   });
 
@@ -47,7 +50,11 @@ class ValuationResultCard extends StatelessWidget {
               ),
               child: const Row(
                 children: [
-                  Icon(Icons.science_outlined, size: 17, color: AppColors.warning),
+                  Icon(
+                    Icons.science_outlined,
+                    size: 17,
+                    color: AppColors.warning,
+                  ),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -77,7 +84,11 @@ class ValuationResultCard extends StatelessWidget {
               ),
               child: const Row(
                 children: [
-                  Icon(Icons.edit_note_rounded, size: 18, color: AppColors.warning),
+                  Icon(
+                    Icons.edit_note_rounded,
+                    size: 18,
+                    color: AppColors.warning,
+                  ),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -158,14 +169,16 @@ class ValuationResultCard extends StatelessWidget {
           const Divider(color: AppColors.divider, height: 18),
           _ResultRow(
             label: 'Price per kg',
-            value: '${estimate.currency} ${estimate.ratePerKg.toStringAsFixed(2)} / kg',
+            value:
+                '${estimate.currency} ${estimate.ratePerKg.toStringAsFixed(2)} / kg',
             icon: Icons.currency_rupee_rounded,
           ),
           if (estimate.grossMaterialValue != null) ...[
             const Divider(color: AppColors.divider, height: 18),
             _ResultRow(
               label: 'Gross Material Value',
-              value: '${estimate.currency} ${estimate.grossMaterialValue!.toStringAsFixed(2)}',
+              value:
+                  '${estimate.currency} ${estimate.grossMaterialValue!.toStringAsFixed(2)}',
               icon: Icons.payments_outlined,
             ),
           ],
@@ -184,7 +197,8 @@ class ValuationResultCard extends StatelessWidget {
             const Divider(color: AppColors.divider, height: 18),
             _ResultRow(
               label: 'Contamination Deduction',
-              value: '-${estimate.currency} ${estimate.contaminationDeduction!.toStringAsFixed(2)}',
+              value:
+                  '-${estimate.currency} ${estimate.contaminationDeduction!.toStringAsFixed(2)}',
               icon: Icons.cleaning_services_outlined,
             ),
           ],
@@ -193,7 +207,8 @@ class ValuationResultCard extends StatelessWidget {
             const Divider(color: AppColors.divider, height: 18),
             _ResultRow(
               label: 'Total Expenses (Transport/Labor/Sorting)',
-              value: '-${estimate.currency} ${estimate.totalExpenses!.toStringAsFixed(2)}',
+              value:
+                  '-${estimate.currency} ${estimate.totalExpenses!.toStringAsFixed(2)}',
               icon: Icons.local_shipping_outlined,
             ),
           ],
@@ -201,7 +216,8 @@ class ValuationResultCard extends StatelessWidget {
             const Divider(color: AppColors.divider, height: 18),
             _ResultRow(
               label: 'Estimated Net Return',
-              value: '${estimate.currency} ${estimate.estimatedNetReturn!.toStringAsFixed(2)}',
+              value:
+                  '${estimate.currency} ${estimate.estimatedNetReturn!.toStringAsFixed(2)}',
               icon: Icons.savings_outlined,
             ),
           ],
@@ -209,7 +225,8 @@ class ValuationResultCard extends StatelessWidget {
             const Divider(color: AppColors.divider, height: 18),
             _ResultRow(
               label: 'Net Return per kg',
-              value: '${estimate.currency} ${estimate.netReturnPerKg!.toStringAsFixed(2)} / kg',
+              value:
+                  '${estimate.currency} ${estimate.netReturnPerKg!.toStringAsFixed(2)} / kg',
               icon: Icons.trending_up_rounded,
             ),
           ],
@@ -247,7 +264,68 @@ class ValuationResultCard extends StatelessWidget {
               icon: Icons.schedule_rounded,
             ),
           ],
+          if (qualityOptions.length > 1) ...[
+            () {
+              final mults = qualityOptions.map((q) => q.multiplier).toList()
+                ..sort();
+              final minVal = ValuationEstimate.computeTotal(
+                quantityKg: estimate.quantityKg,
+                ratePerKg: estimate.ratePerKg,
+                qualityMultiplier: mults.first,
+              );
+              final maxVal = ValuationEstimate.computeTotal(
+                quantityKg: estimate.quantityKg,
+                ratePerKg: estimate.ratePerKg,
+                qualityMultiplier: mults.last,
+              );
+              return Column(
+                children: [
+                  const Divider(color: AppColors.divider, height: 18),
+                  _ResultRow(
+                    label: 'Indicative Range (By Condition)',
+                    value:
+                        '${estimate.currency} ${minVal.toStringAsFixed(2)} – ${estimate.currency} ${maxVal.toStringAsFixed(2)}',
+                    icon: Icons.compare_arrows_rounded,
+                  ),
+                ],
+              );
+            }(),
+          ],
           const SizedBox(height: 16),
+
+          // Estimate vs Verified Weighing Notice
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.secondaryLight.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.2),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.scale_outlined,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Estimate Only — Not Final Settlement: Calculated from entered weight (${estimate.quantityKg.toStringAsFixed(2)} kg) and backend/indicative rates. Final payout depends on verified physical scale weighing and inspection at pickup.',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: AppColors.textPrimary,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
 
           // Required Disclaimer
           Container(
@@ -267,8 +345,7 @@ class ValuationResultCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    estimate.disclaimer ??
-                        'Disclaimer: Actual scrap rates vary by location, material quality, sorting condition, and local recycler.',
+                    estimate.disclaimer ?? 'Disclaimer: Actual scrap rates vary by location, material quality, sorting condition, and local recycler.',
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: AppColors.textSecondary,

@@ -1,5 +1,8 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/page_transitions.dart';
@@ -77,8 +80,8 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   Future<void> _handleAnalyzeMaterial() async {
-    final WasteDetectionResult? result =
-        await _controller.scanSelectedMaterial();
+    final WasteDetectionResult? result = await _controller
+        .scanSelectedMaterial();
     if (!mounted || result == null) return;
 
     final shouldReset = await Navigator.of(context).push<bool>(
@@ -125,9 +128,7 @@ class _ScanScreenState extends State<ScanScreen> {
                     _buildHeaderBanner(),
                     if (_controller.visionStatus != null) ...[
                       const SizedBox(height: 12),
-                      _buildModelAvailabilityStrip(
-                        _controller.visionStatus!,
-                      ),
+                      _buildModelAvailabilityStrip(_controller.visionStatus!),
                     ],
                     const SizedBox(height: 16),
                     ResponsiveSplitView(
@@ -221,11 +222,14 @@ class _ScanScreenState extends State<ScanScreen> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: isReady ? AppColors.successContainer : AppColors.warningContainer,
+        color: isReady
+            ? AppColors.successContainer
+            : AppColors.warningContainer,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: (isReady ? AppColors.success : AppColors.warning)
-              .withValues(alpha: 0.4),
+          color: (isReady ? AppColors.success : AppColors.warning).withValues(
+            alpha: 0.4,
+          ),
         ),
       ),
       child: Row(
@@ -285,7 +289,13 @@ class _ScanScreenState extends State<ScanScreen> {
     }
   }
 
+  bool get _isDesktopOrWebHost =>
+      kIsWeb ||
+      (defaultTargetPlatform != TargetPlatform.android &&
+          defaultTargetPlatform != TargetPlatform.iOS);
+
   Widget _buildEntryCaptureCard() {
+    final isDesktopOrWeb = _isDesktopOrWebHost;
     return AppCard(
       padding: const EdgeInsets.all(22),
       child: Column(
@@ -318,8 +328,10 @@ class _ScanScreenState extends State<ScanScreen> {
                       ),
                     ],
                   ),
-                  child: const Icon(
-                    Icons.camera_enhance_rounded,
+                  child: Icon(
+                    isDesktopOrWeb
+                        ? Icons.upload_file_rounded
+                        : Icons.camera_enhance_rounded,
                     size: 36,
                     color: AppColors.primary,
                   ),
@@ -335,10 +347,12 @@ class _ScanScreenState extends State<ScanScreen> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'Supported formats: ${WasteImageConstraints.supportedFormatsLabel} • Max ${WasteImageConstraints.maxSizeLabel}',
+                Text(
+                  isDesktopOrWeb
+                      ? 'Upload a photo from your computer, or capture with a connected webcam if allowed. Supported: ${WasteImageConstraints.supportedFormatsLabel} • Max ${WasteImageConstraints.maxSizeLabel}'
+                      : 'Supported formats: ${WasteImageConstraints.supportedFormatsLabel} • Max ${WasteImageConstraints.maxSizeLabel}',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,
                     color: AppColors.textSecondary,
@@ -349,21 +363,39 @@ class _ScanScreenState extends State<ScanScreen> {
             ),
           ),
           const SizedBox(height: 18),
-          AppButton(
-            text: 'Scan with Camera',
-            icon: Icons.camera_alt_rounded,
-            onPressed: _controller.openCamera,
-          ),
-          const SizedBox(height: 12),
-          AppButton(
-            text: _controller.isPickingImage
-                ? 'Opening Gallery...'
-                : 'Select Image from Gallery',
-            icon: Icons.photo_library_rounded,
-            type: AppButtonType.outlined,
-            isLoading: _controller.isPickingImage,
-            onPressed: _handleGalleryPick,
-          ),
+          if (isDesktopOrWeb) ...[
+            AppButton(
+              text: _controller.isPickingImage
+                  ? 'Opening Gallery...'
+                  : 'Select Image from Gallery',
+              icon: Icons.photo_library_rounded,
+              isLoading: _controller.isPickingImage,
+              onPressed: _handleGalleryPick,
+            ),
+            const SizedBox(height: 12),
+            AppButton(
+              text: 'Scan with Camera',
+              icon: Icons.camera_alt_rounded,
+              type: AppButtonType.outlined,
+              onPressed: _controller.openCamera,
+            ),
+          ] else ...[
+            AppButton(
+              text: 'Scan with Camera',
+              icon: Icons.camera_alt_rounded,
+              onPressed: _controller.openCamera,
+            ),
+            const SizedBox(height: 12),
+            AppButton(
+              text: _controller.isPickingImage
+                  ? 'Opening Gallery...'
+                  : 'Select Image from Gallery',
+              icon: Icons.photo_library_rounded,
+              type: AppButtonType.outlined,
+              isLoading: _controller.isPickingImage,
+              onPressed: _handleGalleryPick,
+            ),
+          ],
         ],
       ),
     );
@@ -391,25 +423,42 @@ class _ScanScreenState extends State<ScanScreen> {
                     else
                       Container(color: AppColors.primaryDark),
                     const ScanningOverlay(
-                      statusText: 'Submitting image to backend...',
+                      statusText: 'Uploading photo & running YOLOv8...',
                     ),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 14),
+            const ClipRRect(
+              borderRadius: BorderRadius.all(Radius.circular(6)),
+              child: LinearProgressIndicator(minHeight: 5),
+            ),
+            const SizedBox(height: 12),
             const Text(
               'Analyzing Material...',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
               ),
             ),
+            if (image != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Uploading ${image.fileName} (${image.format} • ${image.formattedSize})',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
             const SizedBox(height: 4),
             Text(
-              'Waiting for ${_controller.backendBaseUrl}${AppConstants.apiV1Prefix}/vision/detect',
+              'Sending to ${_controller.backendBaseUrl}${AppConstants.apiV1Prefix}/vision/detect',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 11.5,
@@ -475,8 +524,7 @@ class _ScanScreenState extends State<ScanScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        response?.message ??
-                            'Trained YOLOv8 waste detection weights are missing on the backend.',
+                        response?.message ?? 'Trained YOLOv8 waste detection weights are missing on the backend.',
                         style: const TextStyle(
                           fontSize: 12.5,
                           color: AppColors.textPrimary,
@@ -562,8 +610,7 @@ class _ScanScreenState extends State<ScanScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        response?.message ??
-                            'AI waste recognition backend is currently unavailable.',
+                        response?.message ?? 'AI waste recognition backend is currently unavailable.',
                         style: const TextStyle(
                           fontSize: 12.5,
                           color: AppColors.textPrimary,
@@ -772,10 +819,7 @@ class _ScanScreenState extends State<ScanScreen> {
           const SizedBox(height: 4),
           const Text(
             'Aligned with backend taxonomy:',
-            style: TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
-            ),
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -783,8 +827,10 @@ class _ScanScreenState extends State<ScanScreen> {
             runSpacing: 8,
             children: _controller.categories.map((category) {
               return Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: category.recyclable
                       ? AppColors.secondaryLight

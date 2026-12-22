@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/page_transitions.dart';
@@ -11,10 +12,13 @@ import '../../services/listing_service.dart';
 import '../../services/waste_image_picker_service.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
+import '../pickups/pickups_screen.dart';
+import '../scrap_dna/scrap_dna_screen.dart';
 
 /// Household & Collector waste listings screen backed by /api/v1/listings.
 class WasteListingsScreen extends StatefulWidget {
   final ListingService? listingService;
+  final EcosystemService? ecosystemService;
   final WasteImagePickerService? imagePickerService;
   final String? prefillTitle;
   final String? prefillCategory;
@@ -24,6 +28,7 @@ class WasteListingsScreen extends StatefulWidget {
   const WasteListingsScreen({
     super.key,
     this.listingService,
+    this.ecosystemService,
     this.imagePickerService,
     this.prefillTitle,
     this.prefillCategory,
@@ -49,6 +54,8 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
 
   ListingService get _service =>
       widget.listingService ?? ListingService.instance;
+  EcosystemService get _ecosystem =>
+      widget.ecosystemService ?? EcosystemService.instance;
 
   final TextEditingController _searchCtrl = TextEditingController();
   String _searchQuery = '';
@@ -56,6 +63,10 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
   bool _openOnly = false;
 
   List<WasteListingModel> _listings = [];
+  Set<String> _activePickupListingIds = {};
+  final Set<String> _requestingPickupIds = {};
+  WasteListingModel? _recentlyCreatedListing;
+  String? _duplicateScanNotice;
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -66,22 +77,38 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
       setState(() => _searchQuery = _searchCtrl.text.trim().toLowerCase());
     });
     if (AuthService.instance.isAuthenticated) {
-      _loadListings();
-      if (widget.prefillTitle != null ||
-          widget.prefillCategory != null ||
-          widget.prefillWeightKg != null ||
-          widget.prefillScanId != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            _openListingEditorSheet(
-              prefillTitle: widget.prefillTitle,
-              prefillCategory: widget.prefillCategory,
-              prefillWeightKg: widget.prefillWeightKg,
-              prefillScanId: widget.prefillScanId,
-            );
-          }
+      _loadInitialAndPrefill();
+    }
+  }
+
+  Future<void> _loadInitialAndPrefill() async {
+    await _loadListings();
+    if (!mounted) return;
+    if (widget.prefillTitle != null ||
+        widget.prefillCategory != null ||
+        widget.prefillWeightKg != null ||
+        widget.prefillScanId != null) {
+      final scanId = widget.prefillScanId;
+      final hasExistingForScan =
+          scanId != null &&
+          _listings.any(
+            (item) =>
+                item.aiScanId == scanId &&
+                item.status != ListingStatus.cancelled,
+          );
+      if (hasExistingForScan) {
+        setState(() {
+          _duplicateScanNotice =
+              'A listing is already active for this AI scan ($scanId). Manage it below instead of creating a duplicate.';
         });
+        return;
       }
+      _openListingEditorSheet(
+        prefillTitle: widget.prefillTitle,
+        prefillCategory: widget.prefillCategory,
+        prefillWeightKg: widget.prefillWeightKg,
+        prefillScanId: widget.prefillScanId,
+      );
     }
   }
 
@@ -95,7 +122,9 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
     return _listings.where((item) {
       if (_openOnly && item.status != ListingStatus.open) return false;
       if (_selectedCategory != 'All' &&
-          !item.category.toLowerCase().contains(_selectedCategory.toLowerCase())) {
+          !item.category.toLowerCase().contains(
+            _selectedCategory.toLowerCase(),
+          )) {
         return false;
       }
       if (_searchQuery.isEmpty) return true;
@@ -114,9 +143,20 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
     });
     try {
       final items = await _service.fetchListings();
+      Set<String> activePickupIds = {};
+      try {
+        final pickups = await _ecosystem.fetchPickups();
+        activePickupIds = pickups
+            .where((p) => p.status != 'cancelled' && p.status != 'rejected')
+            .map((p) => p.listingId)
+            .toSet();
+      } catch (_) {
+        // Keep listings usable if pickup sync fails or is unmocked in unit tests.
+      }
       if (!mounted) return;
       setState(() {
         _listings = items;
+        _activePickupListingIds = activePickupIds;
         _isLoading = false;
       });
     } on ListingException catch (e) {
@@ -137,7 +177,9 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
         lower.contains('battery')) {
       return 'E-Waste';
     }
-    if (lower.contains('pet') || lower.contains('hdpe') || lower.contains('plastic')) {
+    if (lower.contains('pet') ||
+        lower.contains('hdpe') ||
+        lower.contains('plastic')) {
       return 'Plastic';
     }
     if (lower.contains('copper') ||
@@ -185,7 +227,8 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
     String selectedCategory = isEdit
         ? _resolvePrefillCategory(existing.category)
         : _resolvePrefillCategory(prefillCategory);
-    String selectedCondition = isEdit && _conditions.contains(existing.condition)
+    String selectedCondition =
+        isEdit && _conditions.contains(existing.condition)
         ? existing.condition
         : _conditions.first;
     bool submitting = false;
@@ -215,7 +258,7 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
             }
 
             Future<void> submitWithStatus(String targetStatus) async {
-              if (!formKey.currentState!.validate()) return;
+              if (submitting || !formKey.currentState!.validate()) return;
               setSheetState(() {
                 submitting = true;
                 sheetError = null;
@@ -286,9 +329,8 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                         const SizedBox(height: 6),
                         Text(
                           'Linked to verified AI Scan ($prefillScanId)',
-                          style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                                color: AppColors.primary,
-                              ),
+                          style: Theme.of(ctx).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.primary),
                         ),
                       ],
                       const SizedBox(height: 12),
@@ -305,19 +347,25 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                           labelText: 'Listing Title',
                           hintText: 'e.g. Clean PET Bottles & Cartons',
                         ),
-                        validator: (val) => (val == null || val.trim().length < 3)
+                        validator: (val) =>
+                            (val == null || val.trim().length < 3)
                             ? 'Enter at least 3 characters'
                             : null,
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
                         initialValue: selectedCategory,
-                        decoration: const InputDecoration(labelText: 'Category'),
+                        decoration: const InputDecoration(
+                          labelText: 'Category',
+                        ),
                         items: _categories
-                            .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                            .map(
+                              (c) => DropdownMenuItem(value: c, child: Text(c)),
+                            )
                             .toList(),
                         onChanged: (v) {
-                          if (v != null) setSheetState(() => selectedCategory = v);
+                          if (v != null)
+                            setSheetState(() => selectedCategory = v);
                         },
                       ),
                       const SizedBox(height: 12),
@@ -328,14 +376,16 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                               controller: weightCtrl,
                               keyboardType:
                                   const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
+                                    decimal: true,
+                                  ),
                               decoration: const InputDecoration(
                                 labelText: 'Est. Weight (kg)',
                                 hintText: '5.0',
                               ),
                               validator: (val) {
-                                final parsed = double.tryParse(val?.trim() ?? '');
+                                final parsed = double.tryParse(
+                                  val?.trim() ?? '',
+                                );
                                 if (parsed == null || parsed <= 0) {
                                   return 'Enter weight > 0';
                                 }
@@ -347,8 +397,9 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                           Expanded(
                             child: DropdownButtonFormField<String>(
                               initialValue: selectedCondition,
-                              decoration:
-                                  const InputDecoration(labelText: 'Condition'),
+                              decoration: const InputDecoration(
+                                labelText: 'Condition',
+                              ),
                               items: _conditions
                                   .map(
                                     (c) => DropdownMenuItem(
@@ -391,14 +442,16 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                           attachedPhoto != null
                               ? 'Photo Ready: ${attachedPhoto!.fileName}'
                               : ((existing?.imageUrl != null)
-                                  ? 'Replace Waste Photo'
-                                  : 'Attach Waste Photo (optional)'),
+                                    ? 'Replace Waste Photo'
+                                    : 'Attach Waste Photo (optional)'),
                         ),
                       ),
                       if (attachedPhoto != null) ...[
                         const SizedBox(height: 8),
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+                          borderRadius: BorderRadius.circular(
+                            AppConstants.radiusSm,
+                          ),
                           child: Image.memory(
                             attachedPhoto!.bytes,
                             height: 100,
@@ -445,10 +498,14 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
     if (saved != null && mounted) {
       setState(() {
         if (isEdit) {
-          _listings =
-              _listings.map((e) => e.id == saved.id ? saved : e).toList();
+          _listings = _listings
+              .map((e) => e.id == saved.id ? saved : e)
+              .toList();
         } else {
           _listings = [saved, ..._listings];
+          if (saved.status == ListingStatus.open) {
+            _recentlyCreatedListing = saved;
+          }
         }
       });
       ScaffoldMessenger.of(context).showSnackBar(
@@ -471,8 +528,9 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
       );
       if (!mounted) return;
       setState(() {
-        _listings =
-            _listings.map((e) => e.id == updated.id ? updated : e).toList();
+        _listings = _listings
+            .map((e) => e.id == updated.id ? updated : e)
+            .toList();
       });
     } on ListingException catch (e) {
       if (!mounted) return;
@@ -499,6 +557,142 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
     }
   }
 
+  Future<void> _requestPickupForListing(WasteListingModel item) async {
+    if (_requestingPickupIds.contains(item.id) ||
+        _activePickupListingIds.contains(item.id)) {
+      return;
+    }
+    setState(() => _requestingPickupIds.add(item.id));
+    try {
+      await _ecosystem.requestPickup(
+        listingId: item.id,
+        scheduledWindow: item.preferredTimeSlot,
+      );
+      if (!mounted) return;
+      setState(() {
+        _activePickupListingIds = {..._activePickupListingIds, item.id};
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Pickup requested for this listing.'),
+          action: SnackBarAction(
+            label: 'Track',
+            onPressed: () {
+              Navigator.of(context)
+                  .push(PageTransitions.slideFadeRoute(const PickupsScreen()));
+            },
+          ),
+        ),
+      );
+    } on EcosystemException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _requestingPickupIds.remove(item.id));
+      }
+    }
+  }
+
+  Widget _buildPostCreateNextStepsBanner(WasteListingModel item) {
+    final hasPickup = _activePickupListingIds.contains(item.id);
+    final isRequesting = _requestingPickupIds.contains(item.id);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.secondaryLight.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+        border: Border.all(color: AppColors.accent),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.check_circle_rounded,
+                color: AppColors.primary,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Listing Published: ${item.title}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13.5,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.close_rounded, size: 18),
+                tooltip: 'Dismiss',
+                onPressed: () => setState(() => _recentlyCreatedListing = null),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Choose your next household recycling action:',
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (hasPickup)
+                ElevatedButton.icon(
+                  style: AdaptiveButtonStyles.inlinePrimary,
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).push(PageTransitions.slideFadeRoute(const PickupsScreen())),
+                  icon: const Icon(Icons.local_shipping_outlined, size: 16),
+                  label: const Text('View Pickup Status'),
+                )
+              else
+                ElevatedButton.icon(
+                  style: AdaptiveButtonStyles.inlinePrimary,
+                  onPressed: isRequesting
+                      ? null
+                      : () => _requestPickupForListing(item),
+                  icon: const Icon(Icons.local_shipping_outlined, size: 16),
+                  label: Text(
+                    isRequesting ? 'Requesting...' : 'Request Pickup Now',
+                  ),
+                ),
+              OutlinedButton.icon(
+                style: AdaptiveButtonStyles.inlineOutlined,
+                onPressed: () => Navigator.of(context).push(
+                  PageTransitions.slideFadeRoute(
+                    ScrapDnaScreen(
+                      initialSourceType: 'listing',
+                      initialSourceId: item.id,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.qr_code_2_rounded, size: 16),
+                label: const Text('ScrapDNA Passport'),
+              ),
+              if (Navigator.of(context).canPop())
+                TextButton.icon(
+                  onPressed: () =>
+                      Navigator.of(context).popUntil((route) => route.isFirst),
+                  icon: const Icon(Icons.home_outlined, size: 16),
+                  label: const Text('Back to Dashboard'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = AuthService.instance.currentUser;
@@ -517,6 +711,13 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
               onPressed: _openMyOffersSheet,
               icon: const Icon(Icons.local_offer_outlined, size: 18),
               label: const Text('My Offers'),
+            ),
+          if (Navigator.of(context).canPop())
+            IconButton(
+              icon: const Icon(Icons.home_outlined),
+              tooltip: 'Back to Household Dashboard',
+              onPressed: () =>
+                  Navigator.of(context).popUntil((route) => route.isFirst),
             ),
           if (isAuthenticated)
             IconButton(
@@ -539,107 +740,128 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
         child: !isAuthenticated
             ? _buildUnauthenticatedState(context)
             : _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _errorMessage != null
-                    ? _buildErrorState(context)
-                    : _listings.isEmpty
-                        ? _buildEmptyState(context, canCreate: canCreate)
-                        : ResponsivePageContainer(
-                            desktopMaxWidth: 1320,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Column(
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    0,
-                                    12,
-                                    0,
-                                    4,
-                                  ),
-                                  child: TextField(
-                                    controller: _searchCtrl,
-                                    decoration: const InputDecoration(
-                                      hintText:
-                                          'Search by material, city, area, or title...',
-                                      prefixIcon: Icon(Icons.search_rounded),
-                                      isDense: true,
-                                    ),
-                                  ),
+            ? const Center(child: CircularProgressIndicator())
+            : _errorMessage != null
+            ? _buildErrorState(context)
+            : _listings.isEmpty
+            ? _buildEmptyState(context, canCreate: canCreate)
+            : ResponsivePageContainer(
+                desktopMaxWidth: 1320,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  children: [
+                    if (_duplicateScanNotice != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.warningContainer,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AppColors.warning.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.info_outline_rounded,
+                              color: AppColors.warning,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _duplicateScanNotice!,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
                                 ),
-                                SizedBox(
-                                  height: 46,
-                                  child: ListView(
-                                    scrollDirection: Axis.horizontal,
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.only(right: 6),
-                                        child: FilterChip(
-                                          label: const Text('Open Only'),
-                                          selected: _openOnly,
-                                          onSelected: (v) =>
-                                              setState(() => _openOnly = v),
-                                        ),
-                                      ),
-                                      ...['All', ..._categories].map(
-                                        (cat) => Padding(
-                                          padding: const EdgeInsets.only(
-                                            right: 6,
-                                          ),
-                                          child: ChoiceChip(
-                                            label: Text(cat),
-                                            selected: _selectedCategory == cat,
-                                            onSelected: (_) => setState(
-                                              () => _selectedCategory = cat,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Expanded(
-                                  child: _filteredListings.isEmpty
-                                      ? Center(
-                                          child: Text(
-                                            'No listings match current filters.',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodyMedium
-                                                ?.copyWith(
-                                                  color:
-                                                      AppColors.textSecondary,
-                                                ),
-                                          ),
-                                        )
-                                      : RefreshIndicator(
-                                          onRefresh: _loadListings,
-                                          child: ListView(
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: AppConstants.spacingMd,
-                                            ),
-                                            children: [
-                                              ResponsiveGrid(
-                                                mobileColumns: 1,
-                                                tabletColumns: 2,
-                                                desktopColumns: 2,
-                                                children: _filteredListings
-                                                    .map(
-                                                      (item) =>
-                                                          _buildListingCard(
-                                                        context,
-                                                        item,
-                                                        currentUser: user,
-                                                      ),
-                                                    )
-                                                    .toList(),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                ),
-                              ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (_recentlyCreatedListing != null) ...[
+                      const SizedBox(height: 10),
+                      _buildPostCreateNextStepsBanner(_recentlyCreatedListing!),
+                    ],
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(0, 12, 0, 4),
+                      child: TextField(
+                        controller: _searchCtrl,
+                        decoration: const InputDecoration(
+                          hintText:
+                              'Search by material, city, area, or title...',
+                          prefixIcon: Icon(Icons.search_rounded),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      height: 46,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: FilterChip(
+                              label: const Text('Open Only'),
+                              selected: _openOnly,
+                              onSelected: (v) => setState(() => _openOnly = v),
                             ),
                           ),
+                          ...['All', ..._categories].map(
+                            (cat) => Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ChoiceChip(
+                                label: Text(cat),
+                                selected: _selectedCategory == cat,
+                                onSelected: (_) =>
+                                    setState(() => _selectedCategory = cat),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: _filteredListings.isEmpty
+                          ? Center(
+                              child: Text(
+                                'No listings match current filters.',
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: AppColors.textSecondary),
+                              ),
+                            )
+                          : RefreshIndicator(
+                              onRefresh: _loadListings,
+                              child: ListView(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: AppConstants.spacingMd,
+                                ),
+                                children: [
+                                  ResponsiveGrid(
+                                    mobileColumns: 1,
+                                    tabletColumns: 2,
+                                    desktopColumns: 2,
+                                    children: _filteredListings
+                                        .map(
+                                          (item) => _buildListingCard(
+                                            context,
+                                            item,
+                                            currentUser: user,
+                                          ),
+                                        )
+                                        .toList(),
+                                  ),
+                                ],
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
       ),
     );
   }
@@ -664,9 +886,8 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
             const SizedBox(height: 8),
             Text(
               'Sign in with a Household, Kabadiwala, or Recycler account to view and manage live scrap listings.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: AppColors.textSecondary),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -692,7 +913,11 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_rounded, size: 48, color: AppColors.error),
+            const Icon(
+              Icons.cloud_off_rounded,
+              size: 48,
+              color: AppColors.error,
+            ),
             const SizedBox(height: 12),
             Text(
               _errorMessage ?? 'Unable to load listings.',
@@ -733,9 +958,8 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                   ? 'Tap "Post Scrap" to create a real recyclable scrap listing for nearby Kabadiwalas.'
                   : 'No open household waste listings are currently available in the database.',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -759,8 +983,9 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
             children: [
               TextField(
                 controller: rateCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'Offered Rate (INR/kg)',
                 ),
@@ -879,7 +1104,11 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                                         .withdrawOffer(offer.id);
                                     setSheetState(() {
                                       offers = offers
-                                          .map((o) => o.id == updated.id ? updated : o)
+                                          .map(
+                                            (o) => o.id == updated.id
+                                                ? updated
+                                                : o,
+                                          )
                                           .toList();
                                     });
                                   } on EcosystemException catch (e) {
@@ -960,8 +1189,9 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                               children: [
                                 TextButton(
                                   onPressed: () async {
-                                    await EcosystemService.instance
-                                        .rejectOffer(offer.id);
+                                    await EcosystemService.instance.rejectOffer(
+                                      offer.id,
+                                    );
                                     if (!ctx.mounted) return;
                                     Navigator.of(ctx).pop();
                                   },
@@ -972,8 +1202,9 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                                     minimumSize: const Size(100, 40),
                                   ),
                                   onPressed: () async {
-                                    await EcosystemService.instance
-                                        .acceptOffer(offer.id);
+                                    await EcosystemService.instance.acceptOffer(
+                                      offer.id,
+                                    );
                                     if (!ctx.mounted) return;
                                     Navigator.of(ctx).pop();
                                     await _loadListings();
@@ -999,7 +1230,9 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
     MatchingResultModel? result;
     String? err;
     try {
-      result = await EcosystemService.instance.matchRecyclersForListing(item.id);
+      result = await EcosystemService.instance.matchRecyclersForListing(
+        item.id,
+      );
     } on EcosystemException catch (e) {
       err = e.message;
     }
@@ -1023,9 +1256,8 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                 const SizedBox(height: 6),
                 Text(
                   result.distanceNote,
-                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
+                  style: Theme.of(ctx).textTheme.bodySmall
+                      ?.copyWith(color: AppColors.textSecondary),
                 ),
               ],
               const SizedBox(height: 12),
@@ -1122,13 +1354,16 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
             spacing: 12,
             runSpacing: 6,
             children: [
-              Text('${item.category} • ${item.estimatedWeightKg.toStringAsFixed(1)} kg'),
+              Text(
+                '${item.category} • ${item.estimatedWeightKg.toStringAsFixed(1)} kg',
+              ),
               Text('Condition: ${item.condition}'),
               if (item.area != null || item.city != null)
                 Text(
-                  [item.area, item.city]
-                      .where((s) => s != null && s.isNotEmpty)
-                      .join(', '),
+                  [
+                    item.area,
+                    item.city,
+                  ].where((s) => s != null && s.isNotEmpty).join(', '),
                 ),
             ],
           ),
@@ -1137,9 +1372,8 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
             const SizedBox(height: 6),
             Text(
               'Preferred window: ${item.preferredTimeSlot}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: AppColors.textSecondary),
             ),
           ],
           if (item.imageUrl != null && item.imageUrl!.isNotEmpty) ...[
@@ -1153,7 +1387,11 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => const Row(
                   children: [
-                    Icon(Icons.image_outlined, size: 16, color: AppColors.primary),
+                    Icon(
+                      Icons.image_outlined,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
                     SizedBox(width: 6),
                     Text('Waste photo attached'),
                   ],
@@ -1207,33 +1445,39 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                     icon: const Icon(Icons.local_offer_outlined, size: 18),
                     label: const Text('View Offers'),
                   ),
-                if (item.status == ListingStatus.open)
+                if (item.status == ListingStatus.open &&
+                    _activePickupListingIds.contains(item.id))
                   ElevatedButton.icon(
-                    onPressed: () async {
-                      try {
-                        await EcosystemService.instance.requestPickup(
-                          listingId: item.id,
-                          scheduledWindow: item.preferredTimeSlot,
-                        );
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Pickup requested for this listing.'),
-                          ),
-                        );
-                      } on EcosystemException catch (e) {
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(e.message),
-                            backgroundColor: AppColors.error,
-                          ),
-                        );
-                      }
-                    },
+                    onPressed: () => Navigator.of(context).push(
+                      PageTransitions.slideFadeRoute(const PickupsScreen()),
+                    ),
                     icon: const Icon(Icons.local_shipping_outlined, size: 18),
-                    label: const Text('Request Pickup'),
+                    label: const Text('Track Pickup'),
+                  )
+                else if (item.status == ListingStatus.open)
+                  ElevatedButton.icon(
+                    onPressed: _requestingPickupIds.contains(item.id)
+                        ? null
+                        : () => _requestPickupForListing(item),
+                    icon: const Icon(Icons.local_shipping_outlined, size: 18),
+                    label: Text(
+                      _requestingPickupIds.contains(item.id)
+                          ? 'Requesting...'
+                          : 'Request Pickup',
+                    ),
                   ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    PageTransitions.slideFadeRoute(
+                      ScrapDnaScreen(
+                        initialSourceType: 'listing',
+                        initialSourceId: item.id,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                  label: const Text('ScrapDNA'),
+                ),
                 TextButton.icon(
                   onPressed: () => _cancelListing(item),
                   icon: const Icon(Icons.cancel_outlined, size: 18),

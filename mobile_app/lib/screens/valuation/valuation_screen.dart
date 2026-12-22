@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../models/valuation_models.dart';
@@ -46,7 +47,8 @@ class _ValuationScreenState extends State<ValuationScreen> {
   final TextEditingController _transportController = TextEditingController();
   final TextEditingController _laborController = TextEditingController();
   final TextEditingController _handlingController = TextEditingController();
-  final TextEditingController _contaminationController = TextEditingController();
+  final TextEditingController _contaminationController =
+      TextEditingController();
   final TextEditingController _gradeController = TextEditingController();
   bool _showAdvancedInputs = false;
 
@@ -109,9 +111,7 @@ class _ValuationScreenState extends State<ValuationScreen> {
       builder: (context, _) {
         return Scaffold(
           backgroundColor: AppColors.background,
-          appBar: AppBar(
-            title: const Text('Scrap Valuation'),
-          ),
+          appBar: AppBar(title: const Text('Scrap Valuation')),
           body: SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(vertical: 20.0),
@@ -348,8 +348,7 @@ class _ValuationScreenState extends State<ValuationScreen> {
           TextFormField(
             controller: _quantityController,
             enabled: !_controller.isCalculating,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               hintText: 'Enter weight in kg (e.g., 2.5)',
               prefixIcon: const Icon(Icons.scale_outlined),
@@ -395,15 +394,14 @@ class _ValuationScreenState extends State<ValuationScreen> {
 
           const SizedBox(height: 14),
           InkWell(
-            onTap: () => setState(() => _showAdvancedInputs = !_showAdvancedInputs),
+            onTap: () =>
+                setState(() => _showAdvancedInputs = !_showAdvancedInputs),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
                 children: [
                   Icon(
-                    _showAdvancedInputs
-                        ? Icons.expand_less
-                        : Icons.expand_more,
+                    _showAdvancedInputs ? Icons.expand_less : Icons.expand_more,
                     color: AppColors.primary,
                   ),
                   const SizedBox(width: 6),
@@ -428,8 +426,9 @@ class _ValuationScreenState extends State<ValuationScreen> {
                 Expanded(
                   child: TextField(
                     controller: _transportController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'Transport (INR)',
                     ),
@@ -440,11 +439,10 @@ class _ValuationScreenState extends State<ValuationScreen> {
                 Expanded(
                   child: TextField(
                     controller: _laborController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'Labor (INR)',
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
+                    decoration: const InputDecoration(labelText: 'Labor (INR)'),
                     onChanged: _controller.updateLaborCost,
                   ),
                 ),
@@ -456,8 +454,9 @@ class _ValuationScreenState extends State<ValuationScreen> {
                 Expanded(
                   child: TextField(
                     controller: _handlingController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'Sorting/Handling (INR)',
                     ),
@@ -468,8 +467,9 @@ class _ValuationScreenState extends State<ValuationScreen> {
                 Expanded(
                   child: TextField(
                     controller: _contaminationController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'Contamination (%)',
                     ),
@@ -495,8 +495,9 @@ class _ValuationScreenState extends State<ValuationScreen> {
                 Expanded(
                   child: TextField(
                     controller: _manualRateController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(
                       labelText: 'Manual Rate (INR/kg)',
                       hintText: 'Indicative only',
@@ -532,7 +533,9 @@ class _ValuationScreenState extends State<ValuationScreen> {
                       icon: Icons.clear_rounded,
                       type: AppButtonType.outlined,
                       height: 48,
-                      onPressed: _controller.isCalculating ? null : _handleClear,
+                      onPressed: _controller.isCalculating
+                          ? null
+                          : _handleClear,
                     ),
                   ],
                 );
@@ -560,7 +563,9 @@ class _ValuationScreenState extends State<ValuationScreen> {
                       text: 'Clear',
                       type: AppButtonType.outlined,
                       height: 50,
-                      onPressed: _controller.isCalculating ? null : _handleClear,
+                      onPressed: _controller.isCalculating
+                          ? null
+                          : _handleClear,
                     ),
                   ),
                 ],
@@ -591,7 +596,9 @@ class _ValuationScreenState extends State<ValuationScreen> {
                   height: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.5,
-                    valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      AppColors.primary,
+                    ),
                   ),
                 ),
                 SizedBox(width: 14),
@@ -617,6 +624,8 @@ class _ValuationScreenState extends State<ValuationScreen> {
           children: [
             ValuationResultCard(
               estimate: estimate,
+              qualityOptions:
+                  _controller.selectedMaterial?.qualityOptions ?? const [],
               onCalculateAnother: _handleCalculateAnother,
             ),
             const SizedBox(height: 12),
@@ -630,15 +639,18 @@ class _ValuationScreenState extends State<ValuationScreen> {
                     builder: (_) => NegotiationScreen(
                       initialCategory:
                           _controller.selectedMaterial?.categoryId ??
-                              widget.initialCategory,
+                          widget.initialCategory,
                       initialQuantityKg: estimate.quantityKg,
                       initialGrade: estimate.grade,
-                      initialTransportCost:
-                          double.tryParse(_transportController.text.trim()),
-                      initialLaborCost:
-                          double.tryParse(_laborController.text.trim()),
-                      initialHandlingCost:
-                          double.tryParse(_handlingController.text.trim()),
+                      initialTransportCost: double.tryParse(
+                        _transportController.text.trim(),
+                      ),
+                      initialLaborCost: double.tryParse(
+                        _laborController.text.trim(),
+                      ),
+                      initialHandlingCost: double.tryParse(
+                        _handlingController.text.trim(),
+                      ),
                       initialManualRate: estimate.isIndicativeManual
                           ? estimate.ratePerKg
                           : null,
@@ -664,12 +676,25 @@ class _ValuationScreenState extends State<ValuationScreen> {
                 );
               },
             ),
+            if (Navigator.of(context).canPop()) ...[
+              const SizedBox(height: 8),
+              AppButton(
+                text: 'Back to Household Dashboard',
+                icon: Icons.home_outlined,
+                type: AppButtonType.text,
+                onPressed: () {
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+                },
+              ),
+            ],
           ],
         );
 
       case ValuationStage.pricingUnavailable:
         return AppCard(
-          borderSide: BorderSide(color: AppColors.warning.withValues(alpha: 0.45)),
+          borderSide: BorderSide(
+            color: AppColors.warning.withValues(alpha: 0.45),
+          ),
           padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

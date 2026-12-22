@@ -1,5 +1,7 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../models/waste_detection_result.dart';
@@ -34,6 +36,7 @@ class ScanResultScreen extends StatefulWidget {
 class _ScanResultScreenState extends State<ScanResultScreen> {
   int _selectedIndex = 0;
   String? _overrideCategoryId;
+  bool _explicitlyConfirmed = false;
   bool _showOverridePicker = false;
   bool _showConfirmDetailsForm = false;
   String _declaredQuality = 'clean';
@@ -61,6 +64,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
     if (oldWidget.result != widget.result) {
       _selectedIndex = 0;
       _overrideCategoryId = null;
+      _explicitlyConfirmed = false;
       _showOverridePicker = false;
       _savedConfirmation = null;
       _confirmationMessage = null;
@@ -119,6 +123,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
       setState(() {
         _savedConfirmation = saved;
         _overrideCategoryId = saved.confirmedCategory ?? activeCategoryId;
+        _explicitlyConfirmed = true;
         _savingConfirmation = false;
         _confirmationMessage = saved.isManuallyCorrected
             ? 'Manual correction saved (${saved.confirmedCategory}) — AI original prediction preserved.'
@@ -135,7 +140,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
 
   String get _aiMaterialName {
     final detections = widget.result.detections;
-    final selectedDetection = detections.isNotEmpty && _selectedIndex < detections.length
+    final selectedDetection =
+        detections.isNotEmpty && _selectedIndex < detections.length
         ? detections[_selectedIndex]
         : null;
     return selectedDetection?.displayLabel ?? widget.result.detectedMaterial;
@@ -143,10 +149,12 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
 
   String get _aiCategoryId {
     final detections = widget.result.detections;
-    final selectedDetection = detections.isNotEmpty && _selectedIndex < detections.length
+    final selectedDetection =
+        detections.isNotEmpty && _selectedIndex < detections.length
         ? detections[_selectedIndex]
         : null;
-    return selectedDetection?.className.toLowerCase() ?? widget.result.categoryId;
+    return selectedDetection?.className.toLowerCase() ??
+        widget.result.categoryId;
   }
 
   @override
@@ -156,8 +164,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
     final detections = result.detections;
     final DetectedWasteObject? selectedDetection =
         detections.isNotEmpty && _selectedIndex < detections.length
-            ? detections[_selectedIndex]
-            : null;
+        ? detections[_selectedIndex]
+        : null;
 
     final String aiMaterialName = _aiMaterialName;
     final String aiCategoryId = _aiCategoryId;
@@ -165,29 +173,40 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
     final String activeMaterialName = _overrideCategoryId != null
         ? WasteDetectionResult.formatCategoryName(_overrideCategoryId!)
         : aiMaterialName;
-    final bool hasConfirmedMaterial = hasDetections || _overrideCategoryId != null;
-    final bool? activeIsRecyclable = _overrideCategoryId != null
-        ? WasteCategoryInfo.supportedCategories
-            .firstWhere(
-              (c) => c.id == _overrideCategoryId,
-              orElse: () => const WasteCategoryInfo(
-                id: 'unknown',
-                name: 'Unknown',
-                recyclable: true,
-              ),
-            )
-            .recyclable
-        : result.isRecyclable;
     final double? activeConfidence =
         selectedDetection?.confidence ?? result.confidence;
-    final String activeConfidenceText = selectedDetection?.formattedConfidence ??
-        result.formattedConfidence;
+    final String activeConfidenceText =
+        selectedDetection?.formattedConfidence ?? result.formattedConfidence;
+    final bool hasLowConfidence =
+        activeConfidence == null ||
+        activeConfidence < 0.70 ||
+        result.confidenceTier.toLowerCase() == 'low';
+    final bool backendFlaggedUncertain =
+        result.recognitionStatus == 'manual_confirmation_required' &&
+        result.confidenceTier.toLowerCase() != 'none';
+    final bool isUncertainPrediction =
+        !hasDetections || hasLowConfidence || backendFlaggedUncertain;
+    final bool isMaterialConfirmed =
+        _explicitlyConfirmed ||
+        _overrideCategoryId != null ||
+        _savedConfirmation != null ||
+        (hasDetections && !isUncertainPrediction);
+    final bool? activeIsRecyclable = _overrideCategoryId != null
+        ? WasteCategoryInfo.supportedCategories
+              .firstWhere(
+                (c) => c.id == _overrideCategoryId,
+                orElse: () => const WasteCategoryInfo(
+                  id: 'unknown',
+                  name: 'Unknown',
+                  recyclable: true,
+                ),
+              )
+              .recyclable
+        : result.isRecyclable;
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Detection Results'),
-      ),
+      appBar: AppBar(title: const Text('Detection Results')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 20),
@@ -256,6 +275,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                                   setState(() {
                                     _selectedIndex = idx;
                                     _overrideCategoryId = null;
+                                    _explicitlyConfirmed = false;
                                   });
                                 },
                               ),
@@ -274,7 +294,9 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                         )
                       : const AppCard(
                           padding: EdgeInsets.all(20),
-                          child: Text('No image preview available for this scan.'),
+                          child: Text(
+                            'No image preview available for this scan.',
+                          ),
                         ),
                   secondary: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -293,7 +315,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                           aiMaterialName: aiMaterialName,
                           aiCategoryId: aiCategoryId,
                           activeCategoryId: activeCategoryId,
-                          isOverridden: _overrideCategoryId != null &&
+                          isOverridden:
+                              _overrideCategoryId != null &&
                               _overrideCategoryId != aiCategoryId,
                           isRecyclable: activeIsRecyclable,
                           confidence: activeConfidence,
@@ -335,8 +358,9 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                           const SizedBox(height: 16),
                           AppCard(
                             backgroundColor: AppColors.secondaryLight,
-                            borderSide:
-                                const BorderSide(color: AppColors.accent),
+                            borderSide: const BorderSide(
+                              color: AppColors.accent,
+                            ),
                             child: Row(
                               children: [
                                 const Icon(
@@ -381,8 +405,19 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                       ],
                       const SizedBox(height: 16),
                       _buildVerificationDetailsCard(activeCategoryId),
+                      if (hasDetections &&
+                          isUncertainPrediction &&
+                          !isMaterialConfirmed) ...[
+                        const SizedBox(height: 16),
+                        _buildMaterialConfirmationCard(
+                          hasDetections: true,
+                          activeCategoryId: activeCategoryId,
+                          aiMaterialName: aiMaterialName,
+                          confidenceText: activeConfidenceText,
+                        ),
+                      ],
                       const SizedBox(height: 20),
-                      if (hasConfirmedMaterial) ...[
+                      if (isMaterialConfirmed) ...[
                         AppButton(
                           text: 'Confirm Material & Estimate Value',
                           icon: Icons.calculate_outlined,
@@ -418,8 +453,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                                   initialQuantityKg: enteredWeight,
                                   initialGrade:
                                       _gradeController.text.trim().isEmpty
-                                          ? null
-                                          : _gradeController.text.trim(),
+                                      ? null
+                                      : _gradeController.text.trim(),
                                   initialQuality: _declaredQuality,
                                 ),
                               ),
@@ -452,13 +487,25 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                       AppButton(
                         text: 'Scan Another Item',
                         icon: Icons.qr_code_scanner_rounded,
-                        type: hasConfirmedMaterial
+                        type: isMaterialConfirmed
                             ? AppButtonType.outlined
                             : AppButtonType.primary,
                         onPressed: () {
                           Navigator.of(context).pop(true);
                         },
                       ),
+                      if (Navigator.of(context).canPop()) ...[
+                        const SizedBox(height: 8),
+                        AppButton(
+                          text: 'Back to Household Dashboard',
+                          icon: Icons.home_outlined,
+                          type: AppButtonType.text,
+                          onPressed: () {
+                            Navigator.of(context)
+                                .popUntil((route) => route.isFirst);
+                          },
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -473,10 +520,12 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
 
   Widget _buildStatusBanner(bool hasDetections) {
     final color = hasDetections ? AppColors.success : AppColors.info;
-    final bgColor =
-        hasDetections ? AppColors.successContainer : AppColors.surfaceVariant;
-    final icon =
-        hasDetections ? Icons.auto_awesome_rounded : Icons.search_off_rounded;
+    final bgColor = hasDetections
+        ? AppColors.successContainer
+        : AppColors.surfaceVariant;
+    final icon = hasDetections
+        ? Icons.auto_awesome_rounded
+        : Icons.search_off_rounded;
     final title = hasDetections
         ? 'Waste Detection Complete'
         : 'Scan Complete — No Waste Objects Detected';
@@ -681,9 +730,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
               children: WasteCategoryInfo.supportedCategories.map((cat) {
                 final selected = activeCategoryId == cat.id;
                 return ChoiceChip(
-                  label: Text(
-                    WasteDetectionResult.formatCategoryName(cat.id),
-                  ),
+                  label: Text(WasteDetectionResult.formatCategoryName(cat.id)),
                   selected: selected,
                   onSelected: (isSel) {
                     if (!isSel) return;
@@ -698,19 +745,23 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
           ],
           const SizedBox(height: 14),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'AI Confidence (Estimate)',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+              const Expanded(
+                child: Text(
+                  'AI Confidence (Estimate)',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: hasConfidence
                       ? AppColors.secondaryLight
@@ -862,8 +913,9 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: _weightController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(
                 labelText: 'Weight (kg, Optional)',
                 hintText: 'Enter physically weighed kg',
@@ -970,25 +1022,39 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
     required bool hasDetections,
     required String activeCategoryId,
     required String aiMaterialName,
+    String? confidenceText,
   }) {
     return AppCard(
+      borderSide: BorderSide(color: AppColors.warning.withValues(alpha: 0.5)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            hasDetections
-                ? 'Confirm or Correct Material Category'
-                : 'Select Material Manually',
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
-            ),
+          Row(
+            children: [
+              const Icon(
+                Icons.fact_check_outlined,
+                color: AppColors.warning,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  hasDetections
+                      ? 'Confirm or Correct Uncertain Material'
+                      : 'Select Material Manually',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             hasDetections
-                ? 'AI predicted $aiMaterialName. Tap any category below if you need to correct the classification.'
+                ? 'AI predicted $aiMaterialName (${confidenceText ?? 'uncertain confidence'}). Confirm this AI suggestion or choose the actual material below before valuing or listing.'
                 : 'Choose the actual material category to continue to valuation or create a scrap listing.',
             style: const TextStyle(
               fontSize: 12,
@@ -996,26 +1062,43 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
               height: 1.35,
             ),
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: WasteCategoryInfo.supportedCategories.map((cat) {
-              final selected = activeCategoryId == cat.id;
-              return ChoiceChip(
-                label: Text(
-                  WasteDetectionResult.formatCategoryName(cat.id),
-                ),
-                selected: selected,
-                onSelected: (isSel) {
-                  if (!isSel) return;
-                  setState(() {
-                    _overrideCategoryId = cat.id;
-                  });
-                },
-              );
-            }).toList(),
-          ),
+          if (hasDetections) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: AdaptiveButtonStyles.inlinePrimary,
+                icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                label: Text('Confirm $aiMaterialName Suggestion'),
+                onPressed: () => setState(() {
+                  _explicitlyConfirmed = true;
+                }),
+              ),
+            ),
+          ],
+          if (!_showOverridePicker) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: WasteCategoryInfo.supportedCategories.map((cat) {
+                final selected =
+                    _overrideCategoryId == cat.id ||
+                    (_explicitlyConfirmed && activeCategoryId == cat.id);
+                return ChoiceChip(
+                  label: Text(WasteDetectionResult.formatCategoryName(cat.id)),
+                  selected: selected,
+                  onSelected: (isSel) {
+                    if (!isSel) return;
+                    setState(() {
+                      _overrideCategoryId = cat.id;
+                      _explicitlyConfirmed = true;
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+          ],
         ],
       ),
     );
@@ -1045,6 +1128,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                 onTap: () => setState(() {
                   _selectedIndex = index;
                   _overrideCategoryId = null;
+                  _explicitlyConfirmed = false;
                 }),
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
@@ -1189,7 +1273,9 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            isRecyclable ? Icons.recycling_rounded : Icons.warning_amber_rounded,
+            isRecyclable
+                ? Icons.recycling_rounded
+                : Icons.warning_amber_rounded,
             size: 15,
             color: isRecyclable ? AppColors.success : AppColors.error,
           ),
