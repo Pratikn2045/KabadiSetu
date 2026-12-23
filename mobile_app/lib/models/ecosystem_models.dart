@@ -179,6 +179,10 @@ class RecyclerProfileModel {
   final String? operatingHours;
   final bool doorstepPickup;
   final bool isVerified;
+  final String verificationStatus;
+  final String? adminRemarks;
+  final bool hasEvidence;
+  final String? licenseNumber;
 
   const RecyclerProfileModel({
     required this.id,
@@ -190,10 +194,15 @@ class RecyclerProfileModel {
     this.operatingHours,
     this.doorstepPickup = true,
     this.isVerified = false,
+    this.verificationStatus = 'submitted',
+    this.adminRemarks,
+    this.hasEvidence = false,
+    this.licenseNumber,
   });
 
   factory RecyclerProfileModel.fromJson(Map<String, dynamic> json) {
     final rawCats = json['accepted_categories'];
+    final isVer = (json['is_verified'] as bool?) ?? false;
     return RecyclerProfileModel(
       id: (json['id'] ?? '').toString(),
       userId: (json['user_id'] ?? '').toString(),
@@ -205,7 +214,13 @@ class RecyclerProfileModel {
           : const [],
       operatingHours: json['operating_hours'] as String?,
       doorstepPickup: (json['doorstep_pickup'] as bool?) ?? true,
-      isVerified: (json['is_verified'] as bool?) ?? false,
+      isVerified: isVer,
+      verificationStatus:
+          (json['verification_status'] as String?) ??
+          (isVer ? 'verified' : 'submitted'),
+      adminRemarks: json['admin_remarks'] as String?,
+      hasEvidence: (json['has_evidence'] as bool?) ?? false,
+      licenseNumber: json['license_number'] as String?,
     );
   }
 }

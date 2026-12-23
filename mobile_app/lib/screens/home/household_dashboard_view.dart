@@ -12,7 +12,6 @@ import '../../services/listing_service.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
-import '../kabadi_ai/kabadi_ai_screen.dart';
 import '../listings/waste_listings_screen.dart';
 import '../negotiation/negotiation_screen.dart';
 import '../pickups/pickups_screen.dart';
@@ -918,13 +917,6 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
               icon: Icons.qr_code_2_rounded,
               color: const Color(0xFF00838F),
               onTap: () => _pushAndRefresh(const ScrapDnaScreen()),
-            ),
-            _HouseholdActionTile(
-              title: 'Kabadi AI',
-              description: 'Ask anything about recycling',
-              icon: Icons.auto_awesome_rounded,
-              color: AppColors.primary,
-              onTap: () => _pushAndRefresh(const KabadiAIScreen()),
             ),
             _HouseholdActionTile(
               title: 'Recycling History & Impact',

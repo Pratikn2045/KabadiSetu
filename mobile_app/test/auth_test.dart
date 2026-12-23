@@ -199,6 +199,9 @@ void main() {
 
       final textFields = find.byType(TextFormField);
       expect(textFields, findsNWidgets(2));
+      // Sign In must NOT render role selector chips
+      expect(find.text('Select Account Role'), findsNothing);
+      expect(find.text('Role (for Register or Guest Preview)'), findsNothing);
 
       await tester.enterText(textFields.at(0), 'aarav.mehta@example.com');
       await tester.enterText(textFields.at(1), 'secret123');
@@ -257,7 +260,7 @@ void main() {
       final textFields = find.byType(TextFormField);
       await tester.enterText(textFields.at(0), 'Raju Collector');
       await tester.enterText(textFields.at(1), 'raju@example.com');
-      await tester.enterText(textFields.at(3), 'Password123!');
+      await tester.enterText(textFields.at(3), 'solar paper brick river');
 
       await tester.ensureVisible(
         find.widgetWithText(ElevatedButton, 'Create Account'),

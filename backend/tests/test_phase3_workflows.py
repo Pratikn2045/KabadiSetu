@@ -1,4 +1,4 @@
-"""Phase 3 tests: listing drafts/unpublish, full pickup state machine, ScrapDNA security, intake linkage, and prod DB guard."""
+﻿"""Phase 3 tests: listing drafts/unpublish, full pickup state machine, ScrapDNA security, intake linkage, and prod DB guard."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def _register(client: TestClient, *, email: str, role: str, name: str) -> dict:
         json={
             "full_name": name,
             "email": email,
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": role,
             "city": "Pune",
         },

@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import io
 import json
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import FileResponse
+from PIL import Image, UnidentifiedImageError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.security import require_roles
+from app.core.config import BACKEND_ROOT, settings
+from app.core.security import get_current_user, get_optional_current_user, require_roles
 from app.db.session import get_db, with_row_lock
 from app.models.pickup import PickupRequest, PickupStatus, TransactionRecord
 from app.models.recycler import RecyclerBatch, RecyclerProfile
@@ -24,6 +30,12 @@ from app.schemas.recycler import (
 )
 
 router = APIRouter()
+EVIDENCE_UPLOAD_DIR = BACKEND_ROOT / "uploads" / "recycler_evidence"
+ALLOWED_EVIDENCE_IMAGES = {
+    "JPEG": (".jpg", "image/jpeg"),
+    "PNG": (".png", "image/png"),
+    "WEBP": (".webp", "image/webp"),
+}
 
 
 @router.get("", response_model=List[RecyclerProfileOut])
@@ -31,6 +43,7 @@ def list_recyclers(
     verified_only: bool = Query(default=False),
     city: Optional[str] = Query(default=None),
     category: Optional[str] = Query(default=None),
+    current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ) -> List[RecyclerProfileOut]:
     """Lists real registered recycler facilities from DB (never returns mock recyclers)."""
@@ -41,7 +54,15 @@ def list_recyclers(
         query = query.filter(RecyclerProfile.city.ilike(f"%{city.strip()}%"))
 
     rows = query.order_by(RecyclerProfile.is_verified.desc(), RecyclerProfile.facility_name.asc()).all()
-    results = [RecyclerProfileOut.from_orm_row(r) for r in rows]
+    is_admin = current_user is not None and current_user.role == UserRole.admin.value
+    results = [
+        RecyclerProfileOut.from_orm_row(
+            r,
+            include_private=is_admin
+            or (current_user is not None and r.user_id == current_user.id),
+        )
+        for r in rows
+    ]
     if category:
         cat_lower = category.strip().lower()
         results = [
@@ -70,7 +91,7 @@ def get_my_recycler_profile(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Recycler facility profile has not been configured yet.",
         )
-    return RecyclerProfileOut.from_orm_row(profile)
+    return RecyclerProfileOut.from_orm_row(profile, include_private=True)
 
 
 @router.put("/me", response_model=RecyclerProfileOut)
@@ -87,6 +108,7 @@ def upsert_my_recycler_profile(
         .filter(RecyclerProfile.user_id == current_user.id)
         .first()
     )
+    now = datetime.now(timezone.utc)
     cats_json = json.dumps([c.strip() for c in payload.accepted_categories if c.strip()])
     if profile is None:
         profile = RecyclerProfile(
@@ -100,6 +122,8 @@ def upsert_my_recycler_profile(
             doorstep_pickup=payload.doorstep_pickup,
             license_number=payload.license_number,
             is_verified=False,
+            verification_status="submitted",
+            submitted_at=now,
         )
         db.add(profile)
         action = "recycler.profile_created"
@@ -112,6 +136,13 @@ def upsert_my_recycler_profile(
         profile.operating_hours = payload.operating_hours
         profile.doorstep_pickup = payload.doorstep_pickup
         profile.license_number = payload.license_number
+        if profile.verification_status == "rejected":
+            profile.verification_status = "resubmitted"
+            profile.is_verified = False
+            profile.submitted_at = now
+        elif not profile.verification_status:
+            profile.verification_status = "verified" if profile.is_verified else "submitted"
+            profile.submitted_at = profile.submitted_at or now
         action = "recycler.profile_updated"
 
     db.flush()
@@ -125,7 +156,117 @@ def upsert_my_recycler_profile(
     )
     db.commit()
     db.refresh(profile)
-    return RecyclerProfileOut.from_orm_row(profile)
+    return RecyclerProfileOut.from_orm_row(profile, include_private=True)
+
+
+@router.post("/me/evidence", response_model=RecyclerProfileOut)
+async def upload_recycler_verification_evidence(
+    file: UploadFile = File(...),
+    current_user: User = Depends(
+        require_roles(UserRole.recycler.value, UserRole.admin.value)
+    ),
+    db: Session = Depends(get_db),
+) -> RecyclerProfileOut:
+    """Uploads private facility license/authorization evidence for Admin verification."""
+    profile = (
+        db.query(RecyclerProfile)
+        .filter(RecyclerProfile.user_id == current_user.id)
+        .first()
+    )
+    if profile is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Create your recycler facility profile before uploading verification evidence.",
+        )
+
+    max_bytes = settings.VISION_MAX_IMAGE_BYTES
+    raw_bytes = await file.read(max_bytes + 1)
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Verification document file is empty.")
+    if len(raw_bytes) > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"Evidence file exceeds {max_bytes // (1024 * 1024)} MB limit.",
+        )
+
+    if raw_bytes.startswith(b"%PDF-"):
+        ext = ".pdf"
+        mime_type = "application/pdf"
+    else:
+        try:
+            with Image.open(io.BytesIO(raw_bytes)) as img:
+                fmt = (img.format or "").upper()
+                img.verify()
+        except (UnidentifiedImageError, OSError, ValueError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail="Unsupported verification file. Upload PDF, JPEG, PNG, or WEBP.",
+            ) from exc
+        if fmt not in ALLOWED_EVIDENCE_IMAGES:
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail="Unsupported verification file. Upload PDF, JPEG, PNG, or WEBP.",
+            )
+        ext, mime_type = ALLOWED_EVIDENCE_IMAGES[fmt]
+
+    EVIDENCE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    target = EVIDENCE_UPLOAD_DIR / f"{profile.id}{ext}"
+    target.write_bytes(raw_bytes)
+
+    rel_path = str(target.relative_to(BACKEND_ROOT)).replace("\\", "/")
+    profile.evidence_path = rel_path
+    profile.evidence_mime = mime_type
+    profile.submitted_at = datetime.now(timezone.utc)
+    if profile.verification_status == "rejected":
+        profile.verification_status = "resubmitted"
+        profile.is_verified = False
+    elif profile.verification_status in (None, "", "pending"):
+        profile.verification_status = "submitted"
+
+    db.add(
+        AuditLog(
+            actor_user_id=current_user.id,
+            action="recycler.evidence_uploaded",
+            resource_type="recycler_profile",
+            resource_id=profile.id,
+            detail=f"mime={mime_type}",
+        )
+    )
+    db.commit()
+    db.refresh(profile)
+    return RecyclerProfileOut.from_orm_row(profile, include_private=True)
+
+
+@router.get("/{recycler_id}/evidence")
+def get_recycler_verification_evidence(
+    recycler_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Serves private facility verification document ONLY to the owning recycler or an admin."""
+    profile = db.query(RecyclerProfile).filter(RecyclerProfile.id == recycler_id).first()
+    if profile is None or not profile.evidence_path:
+        raise HTTPException(status_code=404, detail="Verification evidence not found.")
+
+    if (
+        current_user.role != UserRole.admin.value
+        and profile.user_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the facility owner or an admin may access private verification documents.",
+        )
+
+    full_path = (BACKEND_ROOT / profile.evidence_path).resolve()
+    if (
+        not str(full_path).startswith(str(BACKEND_ROOT.resolve()))
+        or not full_path.is_file()
+    ):
+        raise HTTPException(status_code=404, detail="Verification evidence file missing.")
+    return FileResponse(
+        path=str(full_path),
+        media_type=profile.evidence_mime or "application/octet-stream",
+    )
 
 
 @router.post("/{recycler_id}/verify", response_model=RecyclerProfileOut)
@@ -135,7 +276,7 @@ def verify_recycler(
     admin_user: User = Depends(require_roles(UserRole.admin.value)),
     db: Session = Depends(get_db),
 ) -> RecyclerProfileOut:
-    """Sets official verification status on a recycler profile (Admin role only)."""
+    """Sets official verification status and remarks on a recycler profile (Admin role only)."""
     profile = (
         db.query(RecyclerProfile)
         .filter(RecyclerProfile.id == recycler_id)
@@ -147,22 +288,50 @@ def verify_recycler(
             detail="Recycler profile not found.",
         )
 
-    profile.is_verified = payload.is_verified
+    if payload.verification_status is not None:
+        next_status = payload.verification_status
+    elif payload.is_verified is not None:
+        next_status = "verified" if payload.is_verified else "rejected"
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Provide verification_status or is_verified.",
+        )
+
+    if next_status == "rejected" and (not payload.admin_remarks or not payload.admin_remarks.strip()):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Admin remarks are required when rejecting a recycler facility.",
+        )
+
+    now = datetime.now(timezone.utc)
+    next_verified = next_status == "verified"
+    profile.verification_status = next_status
+    profile.is_verified = next_verified
+    if payload.admin_remarks is not None:
+        profile.admin_remarks = payload.admin_remarks
+    profile.reviewed_by_user_id = admin_user.id
+    profile.reviewed_at = now
+
     owner = db.query(User).filter(User.id == profile.user_id).first()
     if owner is not None:
-        owner.is_verified = payload.is_verified
+        owner.is_verified = next_verified
 
     db.add(
         AuditLog(
             actor_user_id=admin_user.id,
-            action="recycler.verified" if payload.is_verified else "recycler.unverified",
+            action="recycler.verified" if next_verified else f"recycler.{next_status}",
             resource_type="recycler_profile",
             resource_id=profile.id,
+            detail=(
+                f"status={next_status};"
+                f"remarks={(payload.admin_remarks or '')[:160]}"
+            ),
         )
     )
     db.commit()
     db.refresh(profile)
-    return RecyclerProfileOut.from_orm_row(profile)
+    return RecyclerProfileOut.from_orm_row(profile, include_private=True)
 
 
 @router.post("/batches", response_model=RecyclerBatchOut, status_code=status.HTTP_201_CREATED)

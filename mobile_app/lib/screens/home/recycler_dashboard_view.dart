@@ -4,16 +4,12 @@ import '../../core/constants/app_colors.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/auction_models.dart';
 import '../../models/ecosystem_models.dart';
-import '../../models/listing_model.dart';
 import '../../services/auction_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
-import '../../services/listing_service.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
-import '../kabadi_ai/kabadi_ai_screen.dart';
-import '../listings/waste_listings_screen.dart';
 import '../negotiation/negotiation_screen.dart';
 import '../pickups/pickups_screen.dart';
 import '../recyclers/recyclers_screen.dart';
@@ -24,7 +20,7 @@ import '../worker_welfare/worker_hub_screen.dart';
 /// Responsive, live-data-driven Recycler Dashboard.
 ///
 /// Surfaces facility verification status, intake batches & processing stages,
-/// won auction awards & open sealed-bid auctions, compatible open listings,
+/// won auction awards & Collector-mediated open sealed-bid auctions,
 /// ScrapDNA traceability, and worker safety & training resources.
 class RecyclerDashboardView extends StatefulWidget {
   final ValueChanged<int> onSelectTab;
@@ -40,7 +36,6 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
   List<RecyclerBatchModel> _batches = const [];
   List<ScrapAuctionModel> _openAuctions = const [];
   List<AuctionAwardModel> _wonAwards = const [];
-  List<WasteListingModel> _openListings = const [];
   List<PickupRequestModel> _pickups = const [];
 
   bool _isLoading = false;
@@ -95,10 +90,6 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
         .then((res) => res.recyclerAwards)
         .catchError((_) => <AuctionAwardModel>[]);
 
-    final listingsFuture = ListingService.instance
-        .fetchListings(status: 'open')
-        .catchError((_) => <WasteListingModel>[]);
-
     final pickupsFuture = EcosystemService.instance.fetchPickups().catchError(
       (_) => <PickupRequestModel>[],
     );
@@ -108,7 +99,6 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
       batchesFuture,
       openAuctionsFuture,
       awardsFuture,
-      listingsFuture,
       pickupsFuture,
     ]);
 
@@ -118,8 +108,7 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
       _batches = results[1] as List<RecyclerBatchModel>;
       _openAuctions = results[2] as List<ScrapAuctionModel>;
       _wonAwards = results[3] as List<AuctionAwardModel>;
-      _openListings = results[4] as List<WasteListingModel>;
-      _pickups = results[5] as List<PickupRequestModel>;
+      _pickups = results[4] as List<PickupRequestModel>;
       _loadError = batchErr;
       _isLoading = false;
     });
@@ -268,7 +257,7 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                             const SizedBox(height: 16),
                             _buildOpenAuctionsCard(),
                             const SizedBox(height: 16),
-                            _buildCompatibleListingsCard(),
+                            _buildCollectorMediatedPolicyCard(),
                           ],
                         ),
                       ),
@@ -283,7 +272,7 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                   const SizedBox(height: 16),
                   _buildOpenAuctionsCard(),
                   const SizedBox(height: 16),
-                  _buildCompatibleListingsCard(),
+                  _buildCollectorMediatedPolicyCard(),
                   const SizedBox(height: 16),
                   _buildWorkspacesGrid(columns: isTablet ? 2 : 1),
                 ],
@@ -348,12 +337,24 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
 
   Widget _buildFacilityBanner() {
     final profile = _profile;
-    final verified = profile?.isVerified == true;
+    final status = profile?.verificationStatus ?? 'submitted';
+    final verified = profile?.isVerified == true || status == 'verified';
+    final rejected = status == 'rejected';
     final color = profile == null
         ? AppColors.warning
         : verified
         ? AppColors.primary
+        : rejected
+        ? AppColors.error
         : AppColors.warning;
+
+    final statusHeading = profile == null
+        ? 'Complete Your Recycler Facility Profile'
+        : verified
+        ? 'Verified Recycling Facility • ${profile.facilityName}'
+        : rejected
+        ? 'Verification Returned (${status.toUpperCase()}) • ${profile.facilityName}'
+        : 'Verification ${status.toUpperCase()} • ${profile.facilityName}';
 
     return AppCard(
       backgroundColor: color.withValues(alpha: 0.08),
@@ -366,6 +367,8 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                 ? Icons.factory_outlined
                 : verified
                 ? Icons.verified_rounded
+                : rejected
+                ? Icons.report_problem_outlined
                 : Icons.pending_actions_rounded,
             color: color,
           ),
@@ -375,11 +378,7 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  profile == null
-                      ? 'Complete Your Recycler Facility Profile'
-                      : verified
-                      ? 'Verified Recycling Facility • ${profile.facilityName}'
-                      : 'Verification Pending • ${profile.facilityName}',
+                  statusHeading,
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 14,
@@ -388,13 +387,25 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                 const SizedBox(height: 4),
                 Text(
                   profile == null
-                      ? 'Add accepted scrap categories, city, and doorstep pickup preferences to unlock verified auction bidding.'
+                      ? 'Add accepted scrap categories, license, and verification evidence to unlock verified auction bidding.'
                       : '${profile.city ?? 'City not set'}${profile.area != null ? ', ${profile.area}' : ''} • Accepted: ${profile.acceptedCategories.isEmpty ? 'Not listed' : profile.acceptedCategories.join(', ')}',
                   style: TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 12.5,
                   ),
                 ),
+                if (profile?.adminRemarks != null &&
+                    profile!.adminRemarks!.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Admin Note: ${profile.adminRemarks}',
+                    style: TextStyle(
+                      color: rejected ? AppColors.error : AppColors.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -466,9 +477,9 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
         onTap: () => _pushAndRefresh(const AuctionsScreen()),
       ),
       _RecyclerKpi(
-        label: 'Feed & Pickups',
-        value: '${_openListings.length} open lots',
-        subtitle: '${_pickups.length} linked pickup record(s)',
+        label: 'Linked Pickups',
+        value: '${_pickups.length} intake(s)',
+        subtitle: 'Collector handovers linked to your batches',
         icon: Icons.local_shipping_outlined,
         color: AppColors.accent,
         onTap: () => _pushAndRefresh(const PickupsScreen()),
@@ -585,12 +596,6 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                 onPressed: () => _pushAndRefresh(const RecyclersScreen()),
                 icon: const Icon(Icons.factory_outlined, size: 18),
                 label: const Text('Record Intake / Facility'),
-              ),
-              OutlinedButton.icon(
-                style: AdaptiveButtonStyles.inlineOutlined,
-                onPressed: () => _pushAndRefresh(const WasteListingsScreen()),
-                icon: const Icon(Icons.inventory_2_outlined, size: 18),
-                label: Text('Eligible Listings (${_openListings.length})'),
               ),
               OutlinedButton.icon(
                 style: AdaptiveButtonStyles.inlineOutlined,
@@ -819,47 +824,41 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
     );
   }
 
-  Widget _buildCompatibleListingsCard() {
+  Widget _buildCollectorMediatedPolicyCard() {
     return AppCard(
       padding: const EdgeInsets.all(16),
+      backgroundColor: AppColors.primary.withValues(alpha: 0.04),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
-              const Icon(Icons.recycling_rounded, color: Color(0xFF00695C)),
-              const SizedBox(width: 8),
-              const Expanded(
+              Icon(Icons.shield_outlined, color: AppColors.primary),
+              SizedBox(width: 8),
+              Expanded(
                 child: Text(
-                  'Available Scrap Listings',
+                  'Collector-Mediated Procurement',
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
                 ),
-              ),
-              TextButton(
-                onPressed: () => _pushAndRefresh(const WasteListingsScreen()),
-                child: const Text('View Feed'),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          if (_openListings.isEmpty)
-            Text(
-              'No open listings found right now.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-            )
-          else
-            ..._openListings
-                .take(4)
-                .map(
-                  (item) => _RecyclerFeedRow(
-                    icon: Icons.inventory_2_outlined,
-                    color: const Color(0xFF00695C),
-                    title: item.title,
-                    subtitle:
-                        '${item.category} • ~${item.estimatedWeightKg.toStringAsFixed(1)} kg${item.city != null ? ' • ${item.city}' : ''}',
-                    onTap: () => _pushAndRefresh(const WasteListingsScreen()),
-                  ),
-                ),
+          Text(
+            'Recyclers source verified lots exclusively through Collector and Collective Pool auctions. Private household contacts and raw doorstep listings remain protected.',
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            style: AdaptiveButtonStyles.inlineOutlined,
+            onPressed: () => _pushAndRefresh(const AuctionsScreen()),
+            icon: const Icon(Icons.gavel_rounded, size: 17),
+            label: const Text('Explore Collector Auctions'),
+          ),
         ],
       ),
     );
@@ -869,7 +868,7 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
     final modules = [
       _RecyclerModuleItem(
         title: 'Scrap Auctions',
-        subtitle: 'Bid confidentially on household and pooled collector lots',
+        subtitle: 'Bid confidentially on collector and pooled scrap lots',
         icon: Icons.gavel_rounded,
         color: const Color(0xFFE65100),
         onTap: () => _pushAndRefresh(const AuctionsScreen()),
@@ -902,13 +901,6 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
         icon: Icons.calculate_outlined,
         color: const Color(0xFF558B2F),
         onTap: () => _pushAndRefresh(const ValuationScreen()),
-      ),
-      _RecyclerModuleItem(
-        title: 'Kabadi AI Assistant',
-        subtitle: 'Ask recycling & grading questions in EN / HI / MR',
-        icon: Icons.smart_toy_outlined,
-        color: const Color(0xFF1565C0),
-        onTap: () => _pushAndRefresh(const KabadiAIScreen()),
       ),
     ];
 

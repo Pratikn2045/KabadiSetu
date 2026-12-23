@@ -27,6 +27,7 @@ ALLOWED_ROLES = {r.value for r in UserRole}
 
 class AdminUserRoleRequest(BaseModel):
     role: str
+    reason: Optional[str] = Field(default=None, max_length=500)
 
     @field_validator("role")
     @classmethod
@@ -107,7 +108,7 @@ def update_user_role(
     admin_user: User = Depends(require_roles(UserRole.admin.value)),
     db: Session = Depends(get_db),
 ) -> UserOut:
-    """Changes a user's RBAC role (prevents demoting self)."""
+    """Changes a non-admin user's role while blocking admin privilege escalation and self-demotion."""
     user = db.query(User).filter(User.id == user_id).first()
     if user is None:
         raise HTTPException(status_code=404, detail="User account not found.")
@@ -116,7 +117,13 @@ def update_user_role(
             status_code=409,
             detail="Admins cannot demote their own active admin role.",
         )
+    if payload.role == UserRole.admin.value and user.role != UserRole.admin.value:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Ordinary role updates cannot escalate an account to admin; use audited admin bootstrap.",
+        )
 
+    old_role = user.role
     user.role = payload.role
     db.add(
         AuditLog(
@@ -124,7 +131,7 @@ def update_user_role(
             action="admin.user_role_updated",
             resource_type="user",
             resource_id=user.id,
-            detail=f"role={user.role}",
+            detail=f"old_role={old_role};new_role={user.role};reason={(payload.reason or '').strip()}",
         )
     )
     db.commit()
@@ -323,14 +330,29 @@ def list_all_transactions_admin(
 
 @router.get("/audit-logs", response_model=List[AuditLogOut])
 def list_audit_logs(
+    action: Optional[str] = Query(default=None),
+    q: Optional[str] = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     _admin: User = Depends(require_roles(UserRole.admin.value)),
     db: Session = Depends(get_db),
 ) -> List[AuditLogOut]:
-    """Returns recent security/workflow audit logs (admin role required)."""
+    """Returns filtered security/workflow audit logs (admin role required)."""
+    query = db.query(AuditLog)
+    if action and action.strip():
+        query = query.filter(AuditLog.action.ilike(f"%{action.strip()}%"))
+    if q and q.strip():
+        pat = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                AuditLog.action.ilike(pat),
+                AuditLog.resource_type.ilike(pat),
+                AuditLog.detail.ilike(pat),
+            )
+        )
     logs = (
-        db.query(AuditLog)
-        .order_by(AuditLog.created_at.desc())
+        query.order_by(AuditLog.created_at.desc())
+        .offset(offset)
         .limit(limit)
         .all()
     )

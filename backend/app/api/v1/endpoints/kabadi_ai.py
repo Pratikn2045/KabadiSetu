@@ -29,15 +29,15 @@ router = APIRouter()
 
 class ChatHistoryTurn(BaseModel):
     role: Literal["user", "assistant"]
-    content: str = Field(..., min_length=1, max_length=1000)
+    content: str = Field(..., min_length=1, max_length=2000)
 
 
 class KabadiAiAskRequest(BaseModel):
     """User query and optional conversation history for Kabadi AI."""
 
-    question: str = Field(..., min_length=2, max_length=1000)
-    language: str = Field(default="en", min_length=2, max_length=10)
-    history: List[ChatHistoryTurn] = Field(default_factory=list, max_length=12)
+    question: str = Field(..., min_length=1, max_length=1000)
+    language: str = Field(default="auto", min_length=2, max_length=10)
+    history: List[ChatHistoryTurn] = Field(default_factory=list, max_length=40)
 
 
 class CitationOut(BaseModel):
@@ -55,6 +55,8 @@ class KabadiAiAskResponse(BaseModel):
     language: str
     history_turns_used: int = 0
     citations: List[CitationOut] = Field(default_factory=list)
+    error_code: Optional[str] = None
+    error_detail: Optional[str] = None
 
 
 def get_configured_kabadi_ai_service() -> KabadiAiService:

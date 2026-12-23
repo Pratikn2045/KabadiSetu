@@ -8,6 +8,8 @@ import '../../services/auth_service.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
 import '../onboarding/onboarding_screen.dart';
+import '../recyclers/recyclers_screen.dart';
+import '../worker_welfare/worker_hub_screen.dart';
 
 /// Profile and account management screen backed by real user session state.
 class ProfileScreen extends StatefulWidget {
@@ -20,52 +22,135 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _isUpdating = false;
 
+  static const List<MapEntry<String, String>> _languageOptions = [
+    MapEntry('en', 'English'),
+    MapEntry('hi', 'Hindi (हिन्दी)'),
+    MapEntry('mr', 'Marathi (मराठी)'),
+  ];
+
+  static const List<MapEntry<String, String>> _collectorSubtypes = [
+    MapEntry('independent_collector', 'Independent Collector'),
+    MapEntry('door_to_door_collector', 'Door-to-Door Collector'),
+    MapEntry('waste_picker', 'Waste Picker'),
+    MapEntry('scrap_aggregator', 'Scrap Aggregator'),
+    MapEntry('sorting_worker', 'Sorting & Segregation Worker'),
+  ];
+
   Future<void> _openEditProfileDialog(UserModel user) async {
     final nameController = TextEditingController(text: user.name);
     final phoneController = TextEditingController(text: user.phone ?? '');
     final cityController = TextEditingController(text: user.city ?? '');
     final areaController = TextEditingController(text: user.area ?? '');
+    final pickupAddressCtrl = TextEditingController(
+      text: user.pickupAddress ?? '',
+    );
+    final pickupPrefsCtrl = TextEditingController(
+      text: user.pickupPreferences ?? '',
+    );
+    String preferredLanguage = user.preferredLanguage;
+    bool notificationsEnabled = user.notificationsEnabled;
+    String collectorSubtype = user.collectorSubtype ?? 'independent_collector';
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Edit Profile'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(labelText: 'Full Name'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Edit Role Profile & Preferences'),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameController,
+                    decoration: const InputDecoration(labelText: 'Full Name'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: phoneController,
+                    decoration: const InputDecoration(labelText: 'Phone Number'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: cityController,
+                    decoration: const InputDecoration(labelText: 'City'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: areaController,
+                    decoration: const InputDecoration(labelText: 'Area / Locality'),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: _languageOptions.any((e) => e.key == preferredLanguage)
+                        ? preferredLanguage
+                        : 'en',
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Preferred Language'),
+                    items: _languageOptions
+                        .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setDlg(() => preferredLanguage = v);
+                    },
+                  ),
+                  if (user.role == UserRole.household) ...[
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: pickupAddressCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Default Doorstep Pickup Address',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: pickupPrefsCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Pickup Time & Gate Preferences',
+                      ),
+                    ),
+                  ],
+                  if (user.role == UserRole.kabadiwala) ...[
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: _collectorSubtypes.any((e) => e.key == collectorSubtype)
+                          ? collectorSubtype
+                          : 'independent_collector',
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Collector Work Category',
+                      ),
+                      items: _collectorSubtypes
+                          .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setDlg(() => collectorSubtype = v);
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Pickup & Auction Notifications'),
+                    value: notificationsEnabled,
+                    onChanged: (v) => setDlg(() => notificationsEnabled = v),
+                  ),
+                ],
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: phoneController,
-                decoration: const InputDecoration(labelText: 'Phone Number'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: cityController,
-                decoration: const InputDecoration(labelText: 'City'),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: areaController,
-                decoration: const InputDecoration(labelText: 'Area / Locality'),
-              ),
-            ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Save'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
 
@@ -83,6 +168,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
         area: areaController.text.trim().isNotEmpty
             ? areaController.text.trim()
             : null,
+        preferredLanguage: preferredLanguage,
+        notificationsEnabled: notificationsEnabled,
+        pickupAddress: user.role == UserRole.household
+            ? pickupAddressCtrl.text.trim()
+            : null,
+        pickupPreferences: user.role == UserRole.household
+            ? pickupPrefsCtrl.text.trim()
+            : null,
+        collectorSubtype: user.role == UserRole.kabadiwala
+            ? collectorSubtype
+            : null,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -98,9 +194,216 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       );
     } finally {
+      nameController.dispose();
+      phoneController.dispose();
+      cityController.dispose();
+      areaController.dispose();
+      pickupAddressCtrl.dispose();
+      pickupPrefsCtrl.dispose();
       if (mounted) {
         setState(() => _isUpdating = false);
       }
+    }
+  }
+
+  Future<void> _openChangePasswordDialog() async {
+    final currentCtrl = TextEditingController();
+    final newCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    String? err;
+    bool busy = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Change Passphrase'),
+          content: SizedBox(
+            width: 400,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: currentCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Current Password / Passphrase',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: newCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'New Passphrase (15-128 chars)',
+                      helperText: 'Memorable multi-word passphrases encouraged',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: confirmCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Confirm New Passphrase',
+                    ),
+                  ),
+                  if (err != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      err!,
+                      style: const TextStyle(color: AppColors.error, fontSize: 12.5),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      if (newCtrl.text.length < 15) {
+                        setDlg(() => err = 'New passphrase must be at least 15 characters.');
+                        return;
+                      }
+                      if (newCtrl.text != confirmCtrl.text) {
+                        setDlg(() => err = 'Passphrases do not match.');
+                        return;
+                      }
+                      setDlg(() {
+                        busy = true;
+                        err = null;
+                      });
+                      try {
+                        await AuthService.instance.changePassword(
+                          currentPassword: currentCtrl.text,
+                          newPassword: newCtrl.text,
+                        );
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Passphrase updated cleanly.'),
+                            ),
+                          );
+                        }
+                      } on AuthException catch (e) {
+                        setDlg(() {
+                          busy = false;
+                          err = e.message;
+                        });
+                      }
+                    },
+              child: Text(busy ? 'Saving...' : 'Update Passphrase'),
+            ),
+          ],
+        ),
+      ),
+    );
+    currentCtrl.dispose();
+    newCtrl.dispose();
+    confirmCtrl.dispose();
+  }
+
+  Future<void> _openAdminMfaDialog() async {
+    try {
+      final setup = await AuthService.instance.setupAdminMfa();
+      if (!mounted) return;
+      final secret = (setup['secret'] ?? '').toString();
+      final codeCtrl = TextEditingController();
+      String? err;
+      bool busy = false;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDlg) => AlertDialog(
+            title: const Text('Configure Admin TOTP MFA'),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Add this secret key in your authenticator app (Google Authenticator, 1Password, or Bitwarden), then enter the 6-digit code to activate MFA:',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  const SizedBox(height: 10),
+                  SelectableText(
+                    secret,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: codeCtrl,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    decoration: const InputDecoration(
+                      labelText: '6-digit Verification Code',
+                      counterText: '',
+                    ),
+                  ),
+                  if (err != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      err!,
+                      style: const TextStyle(color: AppColors.error, fontSize: 12.5),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Close'),
+              ),
+              ElevatedButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        setDlg(() {
+                          busy = true;
+                          err = null;
+                        });
+                        try {
+                          await AuthService.instance.verifyAdminMfa(codeCtrl.text);
+                          if (ctx.mounted) Navigator.of(ctx).pop();
+                          if (mounted) {
+                            setState(() {});
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Admin MFA activated.')),
+                            );
+                          }
+                        } on AuthException catch (e) {
+                          setDlg(() {
+                            busy = false;
+                            err = e.message;
+                          });
+                        }
+                      },
+                child: Text(busy ? 'Verifying...' : 'Activate MFA'),
+              ),
+            ],
+          ),
+        ),
+      );
+      codeCtrl.dispose();
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
+      );
     }
   }
 
@@ -252,9 +555,55 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             : () => _openEditProfileDialog(user),
                         icon: const Icon(Icons.edit_outlined),
                         label: Text(
-                          _isUpdating ? 'Updating...' : 'Edit Profile Details',
+                          _isUpdating
+                              ? 'Updating...'
+                              : 'Edit Profile & Preferences',
                         ),
                       ),
+                      const SizedBox(height: AppConstants.spacingSm),
+                      OutlinedButton.icon(
+                        onPressed: _openChangePasswordDialog,
+                        icon: const Icon(Icons.password_rounded),
+                        label: const Text('Change Passphrase'),
+                      ),
+                      if (user.role == UserRole.kabadiwala) ...[
+                        const SizedBox(height: AppConstants.spacingSm),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                            PageTransitions.slideFadeRoute(
+                              const WorkerHubScreen(),
+                            ),
+                          ),
+                          icon: const Icon(Icons.health_and_safety_outlined),
+                          label: const Text('Worker Profile & Training'),
+                        ),
+                      ],
+                      if (user.role == UserRole.recycler) ...[
+                        const SizedBox(height: AppConstants.spacingSm),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                            PageTransitions.slideFadeRoute(
+                              const RecyclersScreen(),
+                            ),
+                          ),
+                          icon: const Icon(Icons.factory_outlined),
+                          label: const Text(
+                            'Manage Facility & Verification Evidence',
+                          ),
+                        ),
+                      ],
+                      if (user.role == UserRole.admin) ...[
+                        const SizedBox(height: AppConstants.spacingSm),
+                        OutlinedButton.icon(
+                          onPressed: _openAdminMfaDialog,
+                          icon: const Icon(Icons.security_rounded),
+                          label: Text(
+                            user.mfaEnabled
+                                ? 'Reconfigure Admin MFA (Enabled)'
+                                : 'Enable Admin MFA (Recommended)',
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: AppConstants.spacingSm),
                       OutlinedButton.icon(
                         onPressed: _signOutAndReturnToLogin,

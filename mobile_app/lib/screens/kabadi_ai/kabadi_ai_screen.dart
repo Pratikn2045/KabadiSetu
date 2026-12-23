@@ -1,7 +1,9 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../models/user_model.dart';
@@ -16,12 +18,16 @@ class _ChatMessage {
   final bool isUser;
   final String? sourceLabel;
   final List<String> citations;
+  final bool isError;
+  final String? retryQuestion;
 
   const _ChatMessage({
     required this.text,
     required this.isUser,
     this.sourceLabel,
     this.citations = const [],
+    this.isError = false,
+    this.retryQuestion,
   });
 }
 
@@ -58,21 +64,21 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
 
   static const Map<String, List<String>> _quickPromptsByLang = {
     'en': [
+      'Hello, what can you do?',
       'How to prepare plastic bottles?',
-      'What counts as e-waste?',
-      'Can wet paper be recycled?',
-      'How to sort glass safely?',
+      'What is ScrapDNA?',
+      'How can a household schedule a scrap pickup?',
     ],
     'hi': [
+      'नमस्ते, आप क्या मदद कर सकते हैं?',
       'प्लास्टिक की बोतलें कैसे तैयार करें?',
       'ई-कचरे में क्या आता है?',
-      'क्या गीला कागज रीसायकल हो सकता है?',
       'कांच को सुरक्षित कैसे अलग करें?',
     ],
     'mr': [
+      'नमस्कार, तुम्ही काय मदत करू शकता?',
       'प्लास्टिक बाटल्या कशा तयार कराव्यात?',
       'ई-कचऱ्यात काय येते?',
-      'ओला कागद पुनर्वापर करता येतो का?',
       'काच सुरक्षितपणे कशी वेगळी करावी?',
     ],
   };
@@ -118,7 +124,7 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
   bool _autoSpeakEnabled = false;
   bool _strictOfflineMic = false;
   String? _voiceNotice;
-  String _selectedLanguage = 'en';
+  String _selectedLanguage = 'auto';
   String _resolvedSpeechLang = 'en';
   int _mobileSectionIndex = 0; // 0 = Assistant, 1 = Offline Queue & Stock
 
@@ -145,8 +151,7 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
     const _ChatMessage(
       isUser: false,
       sourceLabel: 'Kabadi AI Assistant',
-      text:
-          'Namaste! Ask recycling questions in English, Hindi, or Marathi — or use collector voice commands to record collections, sales, expenses, and check your inventory even offline.',
+      text: 'Namaste! Ask recycling questions in English, Hindi, or Marathi — or use collector voice commands to record collections, sales, expenses, and check your inventory even offline.',
     ),
   ];
 
@@ -260,9 +265,18 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                     style: const TextStyle(fontSize: 13),
                   ),
                   const SizedBox(height: 10),
-                  _localeRow('English (en-IN)', report.localeDetected['en_IN'] == true),
-                  _localeRow('Hindi / हिन्दी (hi-IN)', report.localeDetected['hi_IN'] == true),
-                  _localeRow('Marathi / मराठी (mr-IN)', report.localeDetected['mr_IN'] == true),
+                  _localeRow(
+                    'English (en-IN)',
+                    report.localeDetected['en_IN'] == true,
+                  ),
+                  _localeRow(
+                    'Hindi / हिन्दी (hi-IN)',
+                    report.localeDetected['hi_IN'] == true,
+                  ),
+                  _localeRow(
+                    'Marathi / मराठी (mr-IN)',
+                    report.localeDetected['mr_IN'] == true,
+                  ),
                   const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.all(10),
@@ -285,7 +299,10 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                     },
                     title: const Text(
                       'Strict Offline Mic Mode',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     subtitle: const Text(
                       'Require on-device STT and block cloud browser speech upload.',
@@ -337,7 +354,8 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
   }
 
   Future<void> _speakText(String text, {String? langCode}) async {
-    final effectiveLang = langCode ??
+    final effectiveLang =
+        langCode ??
         (_selectedLanguage == 'auto' ? _resolvedSpeechLang : _selectedLanguage);
     final locale = _localeCodes[effectiveLang] ?? 'en-IN';
     if (widget.onSpeakReply != null) {
@@ -373,9 +391,13 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
       return;
     }
 
-    final effectiveLang =
-        _selectedLanguage == 'auto' ? _resolvedSpeechLang : _selectedLanguage;
-    final locale = (_localeCodes[effectiveLang] ?? 'en-IN').replaceAll('-', '_');
+    final effectiveLang = _selectedLanguage == 'auto'
+        ? _resolvedSpeechLang
+        : _selectedLanguage;
+    final locale = (_localeCodes[effectiveLang] ?? 'en-IN').replaceAll(
+      '-',
+      '_',
+    );
 
     if (widget.onVoiceCapture != null) {
       setState(() {
@@ -394,8 +416,7 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
 
     if (_strictOfflineMic && kIsWeb) {
       setState(() {
-        _voiceNotice =
-            'Strict Offline Mic is enabled: Browser Web Speech uses cloud servers, so mic upload is blocked. Use text entry below.';
+        _voiceNotice = 'Strict Offline Mic is enabled: Browser Web Speech uses cloud servers, so mic upload is blocked. Use text entry below.';
       });
       return;
     }
@@ -410,7 +431,8 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
       onError: (err) {
         if (!mounted) return;
         final lowered = err.toLowerCase();
-        final isDenied = lowered.contains('permission') || lowered.contains('not-allowed');
+        final isDenied =
+            lowered.contains('permission') || lowered.contains('not-allowed');
         setState(() {
           _isListening = false;
           _voiceNotice = isDenied
@@ -422,12 +444,11 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
 
     if (!mounted) return;
     if (!availability.available) {
-      final msg = availability.errorMessage ??
+      final msg =
+          availability.errorMessage ??
           'Microphone speech recognition is unavailable.';
       setState(() => _voiceNotice = msg);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg)),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       return;
     }
 
@@ -479,8 +500,7 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
   Future<void> _checkBackendStatus() async {
     try {
       final uri = AppConstants.apiV1Uri('/kabadi-ai/status');
-      final resp =
-          await _client.get(uri).timeout(const Duration(seconds: 3));
+      final resp = await _client.get(uri).timeout(const Duration(seconds: 3));
       if (!mounted) return;
       if (resp.statusCode == 200) {
         final decoded = jsonDecode(resp.body);
@@ -495,8 +515,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
           if (_isCollectorMode && _currentUserId != null) {
             await _syncPendingQueue(silent: true);
             try {
-              final snap = await OfflineVoiceStore.instance
-                  .refreshFromServer(_currentUserId!);
+              final snap = await OfflineVoiceStore.instance.refreshFromServer(
+                _currentUserId!,
+              );
               if (mounted) setState(() => _bizSnapshot = snap);
             } catch (_) {}
           }
@@ -520,12 +541,15 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
   Future<void> _syncPendingQueue({bool silent = false}) async {
     final uid = _currentUserId;
     if (uid == null || _isSyncing) return;
-    final pendingCount =
-        _queue.where((e) => e.syncStatus == 'pending' || e.syncStatus == 'failed').length;
+    final pendingCount = _queue
+        .where((e) => e.syncStatus == 'pending' || e.syncStatus == 'failed')
+        .length;
     if (pendingCount == 0) {
       if (!silent && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No pending operations to synchronize.')),
+          const SnackBar(
+            content: Text('No pending operations to synchronize.'),
+          ),
         );
       }
       return;
@@ -551,7 +575,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                   ? 'Synchronized queued records to PostgreSQL server.'
                   : 'Sync finished with $failed item(s) requiring correction.',
             ),
-            backgroundColor: failed == 0 ? AppColors.primary : AppColors.warning,
+            backgroundColor: failed == 0
+                ? AppColors.primary
+                : AppColors.warning,
           ),
         );
       }
@@ -561,7 +587,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
       if (!silent) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Server unreachable; records stay safely queued locally. ($e)'),
+            content: Text(
+              'Server unreachable; records stay safely queued locally. ($e)',
+            ),
           ),
         );
       }
@@ -598,7 +626,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
         syncedToServer = match.syncStatus == 'synced';
         syncError = match.errorDetail;
         if (mounted) {
-          final snap = await OfflineVoiceStore.instance.loadBusinessSnapshot(uid);
+          final snap = await OfflineVoiceStore.instance.loadBusinessSnapshot(
+            uid,
+          );
           setState(() {
             _queue = updated;
             _bizSnapshot = snap;
@@ -622,7 +652,8 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
       );
       sourceLabel = 'Saved to PostgreSQL Server';
     } else if (syncError != null) {
-      responseText = 'Could not save to server: $syncError. Correct the failed entry in Offline Queue and retry.';
+      responseText =
+          'Could not save to server: $syncError. Correct the failed entry in Offline Queue and retry.';
       sourceLabel = 'Sync Validation Error (Saved in Queue)';
     } else {
       responseText = VoiceFeedbackFormatter.formatWriteOutcome(
@@ -655,8 +686,7 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
       snapshot: _bizSnapshot.dashboard,
       queue: _queue,
     );
-    final pendingCount =
-        _queue.where((e) => e.syncStatus != 'synced').length;
+    final pendingCount = _queue.where((e) => e.syncStatus != 'synced').length;
 
     if (cmd.intent == VoiceCommandIntent.queryInventory) {
       final mat = cmd.materialCategory;
@@ -668,10 +698,10 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
         final label = VoiceFeedbackFormatter.materialLabel(mat, lang);
         final pendingNote = pendingDelta != 0
             ? (lang == 'mr'
-                ? ' (त्यात ${pendingDelta.toStringAsFixed(1)} किलो सिंक बाकी)'
-                : lang == 'hi'
-                    ? ' (जिसमें ${pendingDelta.toStringAsFixed(1)} किलो सिंक बाकी है)'
-                    : ' (includes ${pendingDelta.toStringAsFixed(1)} kg pending local sync)')
+                  ? ' (त्यात ${pendingDelta.toStringAsFixed(1)} किलो सिंक बाकी)'
+                  : lang == 'hi'
+                  ? ' (जिसमें ${pendingDelta.toStringAsFixed(1)} किलो सिंक बाकी है)'
+                  : ' (includes ${pendingDelta.toStringAsFixed(1)} kg pending local sync)')
             : '';
         if (lang == 'mr') {
           return 'तुमच्याकडे ${total.toStringAsFixed(1)} किलो $label शिल्लक आहे$pendingNote.';
@@ -685,14 +715,20 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
         return lang == 'mr'
             ? 'सध्या नोंदवलेला माल साठा रिकामा आहे.'
             : lang == 'hi'
-                ? 'फ़िलहाल स्टॉक शून्य है।'
-                : 'No available inventory recorded yet.';
+            ? 'फ़िलहाल स्टॉक शून्य है।'
+            : 'No available inventory recorded yet.';
       }
       final lines = stock.entries
-          .map((e) =>
-              '• ${VoiceFeedbackFormatter.materialLabel(e.key, lang)}: ${(e.value.serverQty + e.value.pendingDelta).toStringAsFixed(1)} kg')
+          .map(
+            (e) =>
+                '• ${VoiceFeedbackFormatter.materialLabel(e.key, lang)}: ${(e.value.serverQty + e.value.pendingDelta).toStringAsFixed(1)} kg',
+          )
           .join('\n');
-      return '${lang == 'mr' ? 'उपलब्ध साठा:' : lang == 'hi' ? 'उपलब्ध स्टॉक:' : 'Available Stock:'}\n$lines';
+      return '${lang == 'mr'
+          ? 'उपलब्ध साठा:'
+          : lang == 'hi'
+          ? 'उपलब्ध स्टॉक:'
+          : 'Available Stock:'}\n$lines';
     }
 
     if (cmd.intent == VoiceCommandIntent.querySummary) {
@@ -714,27 +750,51 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
     }
     final list = _bizSnapshot.contacts
         .take(5)
-        .map((c) => '• ${c.name} (${c.contactType}) — Receivable ₹${c.receivableBalance}')
+        .map(
+          (c) =>
+              '• ${c.name} (${c.contactType}) — Receivable ₹${c.receivableBalance}',
+        )
         .join('\n');
     return 'Cached Customers & Buyers:\n$list';
   }
 
   List<Map<String, String>> _recentHistoryPayload() {
-    final conversational = _messages.length > 1 ? _messages.sublist(1) : const <_ChatMessage>[];
-    final tail = conversational.length > 6
-        ? conversational.sublist(conversational.length - 6)
+    final conversational =
+        (_messages.length > 1 ? _messages.sublist(1) : const <_ChatMessage>[])
+            .where((m) => !m.isError)
+            .toList();
+    final tail = conversational.length > 12
+        ? conversational.sublist(conversational.length - 12)
         : conversational;
     return tail
         .map(
           (m) => {
             'role': m.isUser ? 'user' : 'assistant',
-            'content': m.text.length > 500 ? m.text.substring(0, 500) : m.text,
+            'content': m.text.length > 1200
+                ? m.text.substring(0, 1200)
+                : m.text,
           },
         )
         .toList();
   }
 
-  Future<void> _sendMessage([String? presetText]) async {
+  void _resetConversation() {
+    if (_isSending) return;
+    setState(() {
+      _pendingConfirmation = null;
+      _messages
+        ..clear()
+        ..add(
+          const _ChatMessage(
+            isUser: false,
+            sourceLabel: 'Kabadi AI Assistant',
+            text: 'Namaste! Ask recycling or KabadiSetu questions in English, Hindi, or Marathi — or use collector voice commands to record collections, sales, expenses, and check your inventory even offline.',
+          ),
+        );
+    });
+  }
+
+  Future<void> _sendMessage([String? presetText, bool isRetry = false]) async {
     final text = (presetText ?? _inputController.text).trim();
     if (text.isEmpty || _isSending) return;
 
@@ -752,7 +812,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
     if (_isCollectorMode && parsed.intent != VoiceCommandIntent.recyclingQa) {
       setState(() {
         _resolvedSpeechLang = effectiveLang;
-        _messages.add(_ChatMessage(text: text, isUser: true));
+        if (!isRetry) {
+          _messages.add(_ChatMessage(text: text, isUser: true));
+        }
       });
 
       if (parsed.isWriteOperation) {
@@ -775,7 +837,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
       // Business read query (inventory / summary / customer)
       if (_backendOnline && _currentUserId != null) {
         try {
-          final fresh = await OfflineVoiceStore.instance.refreshFromServer(_currentUserId!);
+          final fresh = await OfflineVoiceStore.instance.refreshFromServer(
+            _currentUserId!,
+          );
           if (mounted) setState(() => _bizSnapshot = fresh);
         } catch (_) {}
       }
@@ -799,17 +863,22 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
       return;
     }
 
-    // Recycling Q&A path (preserves existing Kabadi AI RAG & offline guidance 100%)
+    // Conversational / Q&A path
     final historyPayload = _recentHistoryPayload();
     setState(() {
       _isSending = true;
       _resolvedSpeechLang = effectiveLang;
-      _messages.add(_ChatMessage(text: text, isUser: true));
+      if (!isRetry) {
+        _messages.add(_ChatMessage(text: text, isUser: true));
+      }
     });
+    _scrollToBottom();
 
     String reply = _buildCuratedGuidance(text, effectiveLang);
-    String sourceLabel = 'Offline Recycling Guide (Backend Offline)';
+    String sourceLabel = 'Offline Cached Guide (No Internet Connection)';
     List<String> citations = const [];
+    bool isError = false;
+    String? retryQuestion;
 
     if (_backendOnline) {
       try {
@@ -834,7 +903,8 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
               effectiveLang = respLang;
             }
             final llmReady = decoded['llm_configured'] == true;
-            final providerName = (decoded['provider'] as String?) ?? _activeProvider;
+            final providerName =
+                (decoded['provider'] as String?) ?? _activeProvider;
             final modelName = (decoded['model'] as String?) ?? _activeModel;
             final mode = decoded['mode'] as String?;
             if (llmReady) {
@@ -842,9 +912,11 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
               sourceLabel =
                   'Kabadi AI (${(providerName ?? 'LLM').toUpperCase()}$modelSuffix • ${effectiveLang.toUpperCase()})';
             } else if (mode == 'retrieval_fallback') {
-              sourceLabel = 'Kabadi AI RAG Fallback (Upstream LLM unavailable)';
+              sourceLabel =
+                  'Kabadi AI Retrieval Fallback (Upstream LLM unavailable)';
             } else {
-              sourceLabel = 'Kabadi AI Retrieval Guide (LLM key not configured)';
+              sourceLabel =
+                  'Kabadi AI Retrieval Guide (LLM key not configured)';
             }
             final rawCites = decoded['citations'];
             if (rawCites is List) {
@@ -856,10 +928,23 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
             }
           }
         } else if (resp.statusCode == 429) {
-          reply = 'Rate limit reached for Kabadi AI requests. Please wait a moment before asking again.';
+          reply = 'Rate limit reached for Kabadi AI requests. Please wait a moment and retry.';
           sourceLabel = 'Kabadi AI Rate Limit (HTTP 429)';
+          isError = true;
+          retryQuestion = text;
+        } else {
+          reply =
+              'Kabadi AI returned HTTP ${resp.statusCode}. Check connection or tap Retry.';
+          sourceLabel = 'Kabadi AI Request Failed';
+          isError = true;
+          retryQuestion = text;
         }
-      } catch (_) {}
+      } catch (_) {
+        reply = 'Unable to reach the Kabadi AI backend right now (request timed out or network interrupted). Tap Retry to try again.';
+        sourceLabel = 'Connection Error';
+        isError = true;
+        retryQuestion = text;
+      }
     }
 
     if (!mounted) return;
@@ -872,11 +957,13 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
           isUser: false,
           sourceLabel: sourceLabel,
           citations: citations,
+          isError: isError,
+          retryQuestion: retryQuestion,
         ),
       );
     });
 
-    if (_autoSpeakEnabled) {
+    if (_autoSpeakEnabled && !isError) {
       await _speakText(reply, langCode: effectiveLang);
     }
     _scrollToBottom();
@@ -898,7 +985,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
     final q = question.toLowerCase();
 
     if (lang == 'hi') {
-      if (q.contains('plastic') || q.contains('प्लास्टिक') || q.contains('बोतल')) {
+      if (q.contains('plastic') ||
+          q.contains('प्लास्टिक') ||
+          q.contains('बोतल')) {
         return 'प्लास्टिक तैयारी गाइड:\n'
             '1. बोतल से तरल पूरी तरह खाली करके हल्का धो लें।\n'
             '2. जगह बचाने के लिए बोतलों को दबाकर चपटा करें।\n'
@@ -913,7 +1002,10 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
             '• पुराने फोन, चार्जर, केबल, सर्किट बोर्ड और बैटरियां कभी सामान्य कूड़ेदान में न फेंकें।\n'
             '• इन्हें सूखे डिब्बे में सुरक्षित रखकर केवल अधिकृत ई-वेस्ट रीसायकलर को दें।';
       }
-      if (q.contains('paper') || q.contains('कागज') || q.contains('गत्ता') || q.contains('गीला')) {
+      if (q.contains('paper') ||
+          q.contains('कागज') ||
+          q.contains('गत्ता') ||
+          q.contains('गीला')) {
         return 'कागज और गत्ता गाइड:\n'
             '• सूखे अखबार, किताबें और गत्ता समतल रखकर बेचें।\n'
             '• खाने या तेल से सना गीला कागज साफ कागज के साथ रीसायकल नहीं हो सकता।';
@@ -922,13 +1014,15 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
         return 'कांच सुरक्षा गाइड:\n'
             '• बोतलों को धोकर धातु का ढक्कन अलग करें; टूटा कांच मोटे अखबार में लपेटकर लेबल करें।';
       }
-      return 'सामान्य कचरा छंटाई टिप:\n'
+      return 'सामान्य कचरा छंटाई टिप (ऑफलाइन):\n'
           'सूखा रीसायकल योग्य कचरा (प्लास्टिक, कागज, धातु, कांच), गीला जैविक कचरा और ई-कचरा अलग रखें।\n\n'
-          '(नोट: लाइव जेनरेटिव AI उत्तरों के लिए बैकएंड में OPENAI_API_KEY आवश्यक है।)';
+          '(नोट: ऐप अभी ऑफलाइन है। लाइव संवादात्मक AI के लिए बैकएंड कनेक्शन और API कुंजी आवश्यक है।)';
     }
 
     if (lang == 'mr') {
-      if (q.contains('plastic') || q.contains('प्लास्टिक') || q.contains('बाटल्या')) {
+      if (q.contains('plastic') ||
+          q.contains('प्लास्टिक') ||
+          q.contains('बाटल्या')) {
         return 'प्लास्टिक तयारी मार्गदर्शक:\n'
             '1. बाटलीतील द्रव पूर्णपणे रिकामा करून हलके धुवा.\n'
             '2. जागा वाचवण्यासाठी बाटल्या चिरडून ठेवा.\n'
@@ -943,7 +1037,10 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
             '• जुने मोबाईल, चार्जर, केबल्स, सर्किट बोर्ड आणि बॅटरी सामान्य कचऱ्यात टाकू नका.\n'
             '• त्या कोरड्या ठेवून अधिकृत ई-वेस्ट रीसायकलरकडेच सुपूर्द करा.';
       }
-      if (q.contains('paper') || q.contains('कागद') || q.contains('पुठ्ठा') || q.contains('ओला')) {
+      if (q.contains('paper') ||
+          q.contains('कागद') ||
+          q.contains('पुठ्ठा') ||
+          q.contains('ओला')) {
         return 'कागद व पुठ्ठा मार्गदर्शक:\n'
             '• जुनी वर्तमानपत्रे, वह्या आणि पुठ्ठा कोरडा व सपाट ठेवा.\n'
             '• ओला किंवा तेलकट कागद स्वच्छ कागदात मिसळू नका.';
@@ -952,9 +1049,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
         return 'काच सुरक्षा मार्गदर्शक:\n'
             '• बाटल्या धुवून झाकणे वेगळी करा; तुटलेली काच जाड वर्तमानपत्रात गुंडाळून स्पष्ट लेबल लावा.';
       }
-      return 'कचरा वर्गीकरण सूचना:\n'
+      return 'कचरा वर्गीकरण सूचना (ऑफलाइन):\n'
           'सुक्या पुनर्वापरयोग्य वस्तू (प्लास्टिक, कागद, धातू, काच), ओला कचरा आणि ई-कचरा वेगळे ठेवा.\n\n'
-          '(टीप: लाइव्ह जेनेरेटिव्ह AI उत्तरांसाठी बॅकएंडवर OPENAI_API_KEY आवश्यक आहे.)';
+          '(टीप: अ‍ॅप सध्या ऑफलाइन आहे. लाइव्ह संवादात्मक AI साठी बॅकएंड कनेक्शन व API की आवश्यक आहे.)';
     }
 
     if (q.contains('plastic') || q.contains('bottle') || q.contains('pet')) {
@@ -1005,15 +1102,17 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
           '• Keeping wet waste separate prevents contamination of recyclable paper, plastic, and cardboard.';
     }
 
-    return 'General Segregation Tip:\n'
+    return 'Offline Recycling & Segregation Tip:\n'
         'Separate household waste into Dry Recyclables (Plastic, Paper, Metals, Glass), Wet/Organic Waste, and E-Waste. Keep dry items clean and uncontaminated before handing them to a recycler.\n\n'
-        '(Note: Live generative LLM responses require OPENAI_API_KEY integration on the backend.)';
+        '(Note: The assistant is currently offline. Reconnect to the backend with a configured LLM key for interactive conversational AI.)';
   }
 
   Future<void> _openEditQueuedDialog(QueuedVoiceOperation op) async {
     final qtyCtrl = TextEditingController(text: op.quantity ?? '');
     final amtCtrl = TextEditingController(text: op.amount ?? '');
-    final matCtrl = TextEditingController(text: op.materialCategory ?? 'plastic');
+    final matCtrl = TextEditingController(
+      text: op.materialCategory ?? 'plastic',
+    );
 
     await showDialog<void>(
       context: context,
@@ -1029,20 +1128,28 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                   op.operationType == 'purchase') ...[
                 TextField(
                   controller: matCtrl,
-                  decoration: const InputDecoration(labelText: 'Material (plastic, paper, metal, glass)'),
+                  decoration: const InputDecoration(
+                    labelText: 'Material (plastic, paper, metal, glass)',
+                  ),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: qtyCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: 'Quantity (${op.unit})'),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Quantity (${op.unit})',
+                  ),
                 ),
                 const SizedBox(height: 10),
               ],
               if (op.operationType != 'collection')
                 TextField(
                   controller: amtCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(labelText: 'Amount (₹)'),
                 ),
             ],
@@ -1062,10 +1169,17 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                 materialCategory: matCtrl.text.trim().isEmpty
                     ? op.materialCategory
                     : matCtrl.text.trim().toLowerCase(),
-                quantity: qtyCtrl.text.trim().isEmpty ? op.quantity : qtyCtrl.text.trim(),
-                amount: amtCtrl.text.trim().isEmpty ? op.amount : amtCtrl.text.trim(),
+                quantity: qtyCtrl.text.trim().isEmpty
+                    ? op.quantity
+                    : qtyCtrl.text.trim(),
+                amount: amtCtrl.text.trim().isEmpty
+                    ? op.amount
+                    : amtCtrl.text.trim(),
               );
-              await OfflineVoiceStore.instance.updateQueuedOperation(uid, updated);
+              await OfflineVoiceStore.instance.updateQueuedOperation(
+                uid,
+                updated,
+              );
               await _loadOfflineState();
               if (ctx.mounted) Navigator.of(ctx).pop();
             },
@@ -1097,12 +1211,19 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.fact_check_outlined, size: 18, color: AppColors.primary),
+              const Icon(
+                Icons.fact_check_outlined,
+                size: 18,
+                color: AppColors.primary,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Confirm ${cmd.intent.name.toUpperCase()} (${cmd.language.toUpperCase()})',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13.5,
+                  ),
                 ),
               ),
               IconButton(
@@ -1118,7 +1239,11 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
               padding: const EdgeInsets.only(top: 4, bottom: 6),
               child: Text(
                 'Missing required info: ${cmd.missingFields.join(", ")}',
-                style: const TextStyle(color: AppColors.error, fontSize: 12, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  color: AppColors.error,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           const SizedBox(height: 8),
@@ -1132,24 +1257,49 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                 SizedBox(
                   width: 145,
                   child: DropdownButtonFormField<String>(
-                    initialValue: const ['plastic', 'paper', 'metal', 'glass', 'e_waste', 'organic']
-                            .contains(mat)
+                    initialValue:
+                        const [
+                          'plastic',
+                          'paper',
+                          'metal',
+                          'glass',
+                          'e_waste',
+                          'organic',
+                        ].contains(mat)
                         ? mat
                         : 'plastic',
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Material', isDense: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Material',
+                      isDense: true,
+                    ),
                     items: const [
-                      DropdownMenuItem(value: 'plastic', child: Text('Plastic')),
+                      DropdownMenuItem(
+                        value: 'plastic',
+                        child: Text('Plastic'),
+                      ),
                       DropdownMenuItem(value: 'paper', child: Text('Paper')),
                       DropdownMenuItem(value: 'metal', child: Text('Metal')),
                       DropdownMenuItem(value: 'glass', child: Text('Glass')),
-                      DropdownMenuItem(value: 'e_waste', child: Text('E-Waste')),
-                      DropdownMenuItem(value: 'organic', child: Text('Organic')),
+                      DropdownMenuItem(
+                        value: 'e_waste',
+                        child: Text('E-Waste'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'organic',
+                        child: Text('Organic'),
+                      ),
                     ],
                     onChanged: (v) {
                       if (v == null) return;
-                      final newMissing = List<String>.from(cmd.missingFields)..remove('material_category');
-                      setState(() => _pendingConfirmation = cmd.copyWith(materialCategory: v, missingFields: newMissing));
+                      final newMissing = List<String>.from(cmd.missingFields)
+                        ..remove('material_category');
+                      setState(
+                        () => _pendingConfirmation = cmd.copyWith(
+                          materialCategory: v,
+                          missingFields: newMissing,
+                        ),
+                      );
                     },
                   ),
                 ),
@@ -1158,8 +1308,13 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                   child: TextFormField(
                     key: ValueKey('qty_${cmd.rawText}_$qty'),
                     initialValue: qty,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: 'Qty (${cmd.unit})', isDense: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Qty (${cmd.unit})',
+                      isDense: true,
+                    ),
                     onChanged: (v) {
                       final parsedQty = double.tryParse(v.trim());
                       final newMissing = List<String>.from(cmd.missingFields);
@@ -1169,7 +1324,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                         newMissing.add('quantity');
                       }
                       _pendingConfirmation = cmd.copyWith(
-                        quantity: parsedQty != null ? parsedQty.toStringAsFixed(3) : '',
+                        quantity: parsedQty != null
+                            ? parsedQty.toStringAsFixed(3)
+                            : '',
                         missingFields: newMissing,
                       );
                     },
@@ -1182,8 +1339,13 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                   child: TextFormField(
                     key: ValueKey('amt_${cmd.rawText}_$amt'),
                     initialValue: amt,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Total ₹', isDense: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Total ₹',
+                      isDense: true,
+                    ),
                     onChanged: (v) {
                       final parsedAmt = double.tryParse(v.trim());
                       final newMissing = List<String>.from(cmd.missingFields);
@@ -1192,7 +1354,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                         newMissing.remove('amount');
                       }
                       _pendingConfirmation = cmd.copyWith(
-                        amount: parsedAmt != null ? parsedAmt.toStringAsFixed(2) : null,
+                        amount: parsedAmt != null
+                            ? parsedAmt.toStringAsFixed(2)
+                            : null,
                         missingFields: newMissing,
                       );
                     },
@@ -1203,16 +1367,25 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                 child: DropdownButtonFormField<String>(
                   initialValue: cmd.paymentMode,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Payment', isDense: true),
+                  decoration: const InputDecoration(
+                    labelText: 'Payment',
+                    isDense: true,
+                  ),
                   items: const [
                     DropdownMenuItem(value: 'cash', child: Text('Cash')),
                     DropdownMenuItem(value: 'upi', child: Text('UPI')),
-                    DropdownMenuItem(value: 'bank_transfer', child: Text('Bank')),
+                    DropdownMenuItem(
+                      value: 'bank_transfer',
+                      child: Text('Bank'),
+                    ),
                     DropdownMenuItem(value: 'credit', child: Text('Credit')),
                   ],
                   onChanged: (v) {
                     if (v != null) {
-                      setState(() => _pendingConfirmation = cmd.copyWith(paymentMode: v));
+                      setState(
+                        () =>
+                            _pendingConfirmation = cmd.copyWith(paymentMode: v),
+                      );
                     }
                   },
                 ),
@@ -1230,8 +1403,15 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                   final latest = _pendingConfirmation;
                   if (latest != null) _commitPendingConfirmation(latest);
                 },
-                icon: Icon(_backendOnline ? Icons.cloud_upload_outlined : Icons.save_outlined, size: 17),
-                label: Text(_backendOnline ? 'Confirm & Save' : 'Queue Locally (Offline)'),
+                icon: Icon(
+                  _backendOnline
+                      ? Icons.cloud_upload_outlined
+                      : Icons.save_outlined,
+                  size: 17,
+                ),
+                label: Text(
+                  _backendOnline ? 'Confirm & Save' : 'Queue Locally (Offline)',
+                ),
               ),
               OutlinedButton(
                 style: AdaptiveButtonStyles.inlineOutlined,
@@ -1246,10 +1426,8 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
   }
 
   Widget _buildOfflineQueueAndStockPanel() {
-    final pendingCount =
-        _queue.where((e) => e.syncStatus == 'pending').length;
-    final failedCount =
-        _queue.where((e) => e.syncStatus == 'failed').length;
+    final pendingCount = _queue.where((e) => e.syncStatus == 'pending').length;
+    final failedCount = _queue.where((e) => e.syncStatus == 'failed').length;
     final stock = OfflineVoiceStore.instance.computeEffectiveStock(
       snapshot: _bizSnapshot.dashboard,
       queue: _queue,
@@ -1275,8 +1453,13 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
               ),
               ElevatedButton.icon(
                 style: AdaptiveButtonStyles.inlinePrimary,
-                onPressed: _isSyncing ? null : () => _syncPendingQueue(silent: false),
-                icon: Icon(_isSyncing ? Icons.hourglass_top : Icons.sync_rounded, size: 16),
+                onPressed: _isSyncing
+                    ? null
+                    : () => _syncPendingQueue(silent: false),
+                icon: Icon(
+                  _isSyncing ? Icons.hourglass_top : Icons.sync_rounded,
+                  size: 16,
+                ),
                 label: Text(_isSyncing ? 'Syncing...' : 'Sync Now'),
               ),
             ],
@@ -1324,7 +1507,10 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                   children: [
                     Text(
                       e.key.toUpperCase(),
-                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12.5,
+                      ),
                     ),
                     Text(
                       '${total.toStringAsFixed(1)} kg${delta != 0 ? " (${delta > 0 ? '+' : ''}${delta.toStringAsFixed(1)} pending)" : ""}',
@@ -1366,8 +1552,12 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            '${op.operationType.toUpperCase()} ${op.materialCategory ?? ""} ${op.quantity ?? ""} ${op.amount != null ? "₹${op.amount}" : ""}'.trim(),
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                            '${op.operationType.toUpperCase()} ${op.materialCategory ?? ""} ${op.quantity ?? ""} ${op.amount != null ? "₹${op.amount}" : ""}'
+                                .trim(),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.5,
+                            ),
                           ),
                         ),
                         Text(
@@ -1377,7 +1567,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                             fontWeight: FontWeight.bold,
                             color: isSynced
                                 ? const Color(0xFF1B5E20)
-                                : (isFailed ? AppColors.error : const Color(0xFFE65100)),
+                                : (isFailed
+                                      ? AppColors.error
+                                      : const Color(0xFFE65100)),
                           ),
                         ),
                       ],
@@ -1387,7 +1579,10 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
                           op.errorDetail!,
-                          style: const TextStyle(fontSize: 11.5, color: AppColors.error),
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.error,
+                          ),
                         ),
                       ),
                     if (!isSynced)
@@ -1395,18 +1590,27 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                         children: [
                           TextButton(
                             onPressed: () => _openEditQueuedDialog(op),
-                            child: const Text('Correct', style: TextStyle(fontSize: 12)),
+                            child: const Text(
+                              'Correct',
+                              style: TextStyle(fontSize: 12),
+                            ),
                           ),
                           TextButton(
                             onPressed: () async {
                               final uid = _currentUserId;
                               if (uid != null) {
                                 await OfflineVoiceStore.instance
-                                    .removeQueuedOperation(uid, op.clientOperationId);
+                                    .removeQueuedOperation(
+                                      uid,
+                                      op.clientOperationId,
+                                    );
                                 await _loadOfflineState();
                               }
                             },
-                            child: const Text('Delete', style: TextStyle(fontSize: 12)),
+                            child: const Text(
+                              'Delete',
+                              style: TextStyle(fontSize: 12),
+                            ),
                           ),
                         ],
                       ),
@@ -1421,8 +1625,10 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
 
   Widget _buildAssistantColumn() {
     final prompts = _isCollectorMode
-        ? (_collectorPromptsByLang[_selectedLanguage] ?? _collectorPromptsByLang['en']!)
-        : (_quickPromptsByLang[_selectedLanguage] ?? _quickPromptsByLang['en']!);
+        ? (_collectorPromptsByLang[_selectedLanguage] ??
+              _collectorPromptsByLang['en']!)
+        : (_quickPromptsByLang[_selectedLanguage] ??
+              _quickPromptsByLang['en']!);
 
     return Column(
       children: [
@@ -1435,20 +1641,26 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
             decoration: BoxDecoration(
               color: AppColors.secondaryLight,
               borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-              border: Border.all(color: AppColors.accent.withValues(alpha: 0.7)),
+              border: Border.all(
+                color: AppColors.accent.withValues(alpha: 0.7),
+              ),
             ),
             child: Row(
               children: [
-                const Icon(Icons.auto_awesome_rounded, size: 18, color: AppColors.primary),
+                const Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     _backendStatusChecked && _backendOnline
                         ? (_llmConfigured
-                            ? (_activeProvider == null
-                                ? 'Backend reachable • Live OpenAI LLM + Document Retrieval active.'
-                                : 'Backend reachable • Live ${(_activeProvider ?? 'LLM').toUpperCase()}${_activeModel != null ? ' ($_activeModel)' : ''} + Document Retrieval active.')
-                            : 'Backend reachable • Curated Recycling Guide (OpenAI LLM chat pending).')
+                              ? (_activeProvider == null
+                                    ? 'Backend reachable • Live OpenAI LLM + Document Retrieval active.'
+                                    : 'Backend reachable • Live ${(_activeProvider ?? 'LLM').toUpperCase()}${_activeModel != null ? ' ($_activeModel)' : ''} + Document Retrieval active.')
+                              : 'Backend reachable • Curated Recycling Guide (OpenAI LLM chat pending) — No live LLM API key configured.')
                         : 'Offline Mode Active — Local voice business queue & recycling guide ready without internet.',
                     style: const TextStyle(
                       fontSize: 11.5,
@@ -1494,9 +1706,13 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                     Icon(
                       _isListening
                           ? Icons.mic_rounded
-                          : (_isSpeaking ? Icons.volume_up_rounded : Icons.info_outline_rounded),
+                          : (_isSpeaking
+                                ? Icons.volume_up_rounded
+                                : Icons.info_outline_rounded),
                       size: 16,
-                      color: (_isListening || _isSpeaking) ? AppColors.primary : AppColors.warning,
+                      color: (_isListening || _isSpeaking)
+                          ? AppColors.primary
+                          : AppColors.warning,
                     ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1504,10 +1720,10 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                       _isListening
                           ? 'Listening (${_languages[_selectedLanguage]})...'
                           : (_isSending
-                              ? 'Processing question (${_languages[_resolvedSpeechLang]})...'
-                              : (_isSpeaking
-                                  ? 'Speaking response (${_languages[_resolvedSpeechLang]})...'
-                                  : _voiceNotice!)),
+                                ? 'Processing question (${_languages[_resolvedSpeechLang]})...'
+                                : (_isSpeaking
+                                      ? 'Speaking response (${_languages[_resolvedSpeechLang]})...'
+                                      : _voiceNotice!)),
                       style: const TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
@@ -1518,13 +1734,17 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                   if (_isListening)
                     TextButton(
                       onPressed: _toggleVoiceInput,
-                      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
                       child: const Text('Stop'),
                     )
                   else if (_isSpeaking)
                     TextButton(
                       onPressed: _stopSpeaking,
-                      style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
                       child: const Text('Stop'),
                     )
                   else if (!_isSending && _voiceNotice != null)
@@ -1546,7 +1766,11 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
           child: Row(
             children: [
-              const Icon(Icons.translate_rounded, size: 16, color: AppColors.textSecondary),
+              const Icon(
+                Icons.translate_rounded,
+                size: 16,
+                color: AppColors.textSecondary,
+              ),
               const SizedBox(width: 6),
               Expanded(
                 child: SingleChildScrollView(
@@ -1609,19 +1833,82 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
           child: ListView.builder(
             controller: _scrollController,
             padding: const EdgeInsets.all(16),
-            itemCount: _messages.length,
+            itemCount: _messages.length + (_isSending ? 1 : 0),
             itemBuilder: (context, index) {
+              if (_isSending && index == _messages.length) {
+                return Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.borderLight),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            'Kabadi AI is thinking...',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+
               final msg = _messages[index];
+              final bubbleBg = msg.isUser
+                  ? AppColors.primary
+                  : (msg.isError
+                        ? AppColors.error.withValues(alpha: 0.06)
+                        : Colors.white);
+              final bubbleBorder = msg.isUser
+                  ? null
+                  : Border.all(
+                      color: msg.isError
+                          ? AppColors.error.withValues(alpha: 0.45)
+                          : AppColors.borderLight,
+                    );
+
               return Align(
-                alignment: msg.isUser ? Alignment.centerRight : Alignment.centerLeft,
+                alignment: msg.isUser
+                    ? Alignment.centerRight
+                    : Alignment.centerLeft,
                 child: Container(
-                  constraints: const BoxConstraints(maxWidth: 520),
+                  constraints: const BoxConstraints(maxWidth: 560),
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: msg.isUser ? AppColors.primary : Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: msg.isUser ? null : Border.all(color: AppColors.borderLight),
+                    color: bubbleBg,
+                    borderRadius: BorderRadius.only(
+                      topLeft: const Radius.circular(16),
+                      topRight: const Radius.circular(16),
+                      bottomLeft: Radius.circular(msg.isUser ? 16 : 4),
+                      bottomRight: Radius.circular(msg.isUser ? 4 : 16),
+                    ),
+                    border: bubbleBorder,
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.04),
@@ -1633,24 +1920,59 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (msg.sourceLabel != null) ...[
+                      if (msg.isUser) ...[
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.person_outline_rounded,
+                              size: 14,
+                              color: Colors.white70,
+                            ),
+                            const SizedBox(width: 4),
+                            const Text(
+                              'You',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white70,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                      ] else if (msg.sourceLabel != null) ...[
                         Row(
                           children: [
+                            Icon(
+                              msg.isError
+                                  ? Icons.error_outline_rounded
+                                  : Icons.auto_awesome_rounded,
+                              size: 14,
+                              color: msg.isError
+                                  ? AppColors.error
+                                  : AppColors.primary,
+                            ),
+                            const SizedBox(width: 5),
                             Expanded(
                               child: Text(
                                 msg.sourceLabel!,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.primary,
+                                  color: msg.isError
+                                      ? AppColors.error
+                                      : AppColors.primary,
                                 ),
                               ),
                             ),
-                            if (!msg.isUser)
+                            if (!msg.isError)
                               IconButton(
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(),
-                                tooltip: _isSpeaking ? 'Stop speaking' : 'Speak response',
+                                tooltip: _isSpeaking
+                                    ? 'Stop speaking'
+                                    : 'Speak response',
                                 icon: Icon(
                                   _isSpeaking
                                       ? Icons.stop_circle_outlined
@@ -1670,10 +1992,23 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                         msg.text,
                         style: TextStyle(
                           fontSize: 13.5,
-                          color: msg.isUser ? Colors.white : AppColors.textPrimary,
+                          color: msg.isUser
+                              ? Colors.white
+                              : AppColors.textPrimary,
                           height: 1.4,
                         ),
                       ),
+                      if (msg.isError && msg.retryQuestion != null) ...[
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          style: AdaptiveButtonStyles.inlineOutlined,
+                          onPressed: _isSending
+                              ? null
+                              : () => _sendMessage(msg.retryQuestion, true),
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: const Text('Retry'),
+                        ),
+                      ],
                       if (msg.citations.isNotEmpty) ...[
                         const SizedBox(height: 8),
                         Wrap(
@@ -1683,7 +2018,10 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                               .map(
                                 (cite) => Chip(
                                   visualDensity: VisualDensity.compact,
-                                  label: Text(cite, style: const TextStyle(fontSize: 10)),
+                                  label: Text(
+                                    cite,
+                                    style: const TextStyle(fontSize: 10),
+                                  ),
                                 ),
                               )
                               .toList(),
@@ -1697,7 +2035,8 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
           ),
         ),
 
-        if (_pendingConfirmation != null) _buildConfirmationCard(_pendingConfirmation!),
+        if (_pendingConfirmation != null)
+          _buildConfirmationCard(_pendingConfirmation!),
 
         // Input bar
         Container(
@@ -1717,7 +2056,10 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                     hintText: _isCollectorMode
                         ? 'Speak or type: "10 kg plastic collection" / "आज १० किलो..."'
                         : 'Ask about plastic, e-waste, paper, glass...',
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                   ),
                 ),
               ),
@@ -1726,14 +2068,18 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                 onPressed: _toggleVoiceInput,
                 style: IconButton.styleFrom(
                   minimumSize: const Size(48, 48),
-                  foregroundColor: _isListening ? AppColors.error : AppColors.primary,
+                  foregroundColor: _isListening
+                      ? AppColors.error
+                      : AppColors.primary,
                 ),
                 tooltip: _isListening ? 'Stop voice input' : 'Voice input',
-                icon: Icon(_isListening ? Icons.mic_rounded : Icons.mic_none_rounded),
+                icon: Icon(
+                  _isListening ? Icons.mic_rounded : Icons.mic_none_rounded,
+                ),
               ),
               const SizedBox(width: 8),
               IconButton.filled(
-                onPressed: () => _sendMessage(),
+                onPressed: _isSending ? null : () => _sendMessage(),
                 style: IconButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
@@ -1751,8 +2097,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final pendingCount =
-        _queue.where((e) => e.syncStatus == 'pending' || e.syncStatus == 'failed').length;
+    final pendingCount = _queue
+        .where((e) => e.syncStatus == 'pending' || e.syncStatus == 'failed')
+        .length;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -1763,6 +2110,11 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          IconButton(
+            tooltip: 'Start new conversation',
+            onPressed: _isSending ? null : _resetConversation,
+            icon: const Icon(Icons.add_comment_outlined),
+          ),
           if (_isCollectorMode)
             IconButton(
               tooltip: 'Offline Speech & Language Status',
@@ -1805,7 +2157,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                         child: Container(
                           decoration: BoxDecoration(
                             color: AppColors.background,
-                            borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                            borderRadius: BorderRadius.circular(
+                              AppConstants.radiusMd,
+                            ),
                             border: Border.all(color: AppColors.borderLight),
                           ),
                           child: _buildAssistantColumn(),

@@ -1,4 +1,4 @@
-"""Phase 3 AI verification tests: Vision dataset/model loading, Kabadi AI LLM, RAG, multilingual, streaming."""
+﻿"""Phase 3 AI verification tests: Vision dataset/model loading, Kabadi AI LLM, RAG, multilingual, streaming."""
 
 from __future__ import annotations
 
@@ -116,7 +116,7 @@ def test_vision_detector_missing_weights_and_authenticated_scan_persistence(
         json={
             "full_name": "Vision Scanner",
             "email": "vision.p3@example.com",
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": "household",
         },
     )
@@ -364,4 +364,201 @@ def test_kabadi_ai_upstream_timeout_and_429_fallback(
     r_429 = ai_client.post("/api/v1/kabadi-ai/ask", json={"question": "glass", "language": "mr"})
     assert r_429.status_code == 200
     assert r_429.json()["mode"] == "retrieval_fallback"
+    assert r_429.json()["error_code"] == "rate_limited"
     assert "429" in r_429.json()["answer"]
+
+
+def test_kabadi_ai_all_conversational_scenarios_context_and_honesty(
+    ai_client: TestClient,
+    monkeypatch,
+):
+    # Scenario 11: Missing API credentials (honest non-scripted behavior)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(settings, "KABADI_AI_PROVIDER", "auto")
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", "")
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+
+    no_key_hello = ai_client.post("/api/v1/kabadi-ai/ask", json={"question": "Hello", "language": "auto"})
+    assert no_key_hello.status_code == 200
+    nk_h = no_key_hello.json()
+    assert nk_h["mode"] == "retrieval_only"
+    assert nk_h["llm_configured"] is False
+    assert nk_h["error_code"] == "missing_credentials"
+    assert "Plastic Preparation" not in nk_h["answer"]
+
+    no_key_general = ai_client.post(
+        "/api/v1/kabadi-ai/ask",
+        json={"question": "What is the boiling point of water?", "language": "auto"},
+    ).json()
+    assert no_key_general["mode"] == "retrieval_only"
+    assert no_key_general["llm_configured"] is False
+    assert "Plastic Preparation" not in no_key_general["answer"]
+
+    # Verified KabadiSetu domain retrieval works even without LLM key
+    no_key_dna = ai_client.post(
+        "/api/v1/kabadi-ai/ask",
+        json={"question": "What is ScrapDNA?", "language": "auto"},
+    ).json()
+    assert no_key_dna["mode"] == "retrieval_only"
+    assert any("scrap_dna" in c["source"] for c in no_key_dna["citations"])
+
+    # Live Gemini provider path: verify 10+ distinct conversational & follow-up scenarios + multilingual
+    captured_gemini_payloads = []
+
+    class _FakeGeminiResp:
+        def __init__(self, text: str):
+            self._text = text
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self) -> bytes:
+            return json.dumps(
+                {"candidates": [{"content": {"parts": [{"text": self._text}]}}]}
+            ).encode("utf-8")
+
+    captured_gemini_requests = []
+
+    def _fake_gemini_urlopen(req, timeout=20):
+        payload = json.loads(req.data.decode("utf-8"))
+        captured_gemini_requests.append(
+            {
+                "url": req.full_url,
+                "api_key_header": req.get_header("X-goog-api-key"),
+                "payload": payload,
+            }
+        )
+        captured_gemini_payloads.append(payload)
+        user_msg = payload["contents"][-1]["parts"][0]["text"].lower()
+        history_text = " ".join(c["parts"][0]["text"].lower() for c in payload["contents"][:-1])
+
+        if "hello" in user_msg:
+            return _FakeGeminiResp("Hello! Welcome to KabadiSetu. How can I help you recycle or trade scrap today?")
+        if "how are you" in user_msg:
+            return _FakeGeminiResp("I am doing great, thank you for asking! Ready to help with pickups, recycling tips, or ScrapDNA.")
+        if "what can you do" in user_msg:
+            return _FakeGeminiResp("I can help households prep waste and schedule pickups, explain ScrapDNA, pooling, and auctions, and assist collectors in EN/HI/MR.")
+        if "plastic recycling" in user_msg:
+            return _FakeGeminiResp("Plastic recycling sorts PET (#1) and HDPE (#2), rinses food residue, and remolds clean polymers.")
+        if "what about pet bottles" in user_msg and "plastic recycling" in history_text:
+            return _FakeGeminiResp("PET (#1) water and soda bottles are top-demand recyclables when emptied, rinsed, and crushed.")
+        if "what is scrapdna" in user_msg:
+            return _FakeGeminiResp("ScrapDNA creates a signed digital QR material passport tracking custody from household pickup to recycler.")
+        if "schedule a pickup" in user_msg:
+            return _FakeGeminiResp("To schedule a pickup, scan or create a Waste Listing, compare collector offers, and accept one.")
+        if "नमस्ते" in user_msg or "कैसे हैं" in user_msg:
+            return _FakeGeminiResp("नमस्ते! मैं ठीक हूँ। कबाड़ीसेतु में प्लास्टिक और ई-कचरे को अलग रखने में मैं आपकी मदद कर सकता हूँ।")
+        if "नमस्कार" in user_msg or "कसे आहात" in user_msg:
+            return _FakeGeminiResp("नमस्कार! मी मजेत आहे. प्लास्टिक बाटल्या स्वच्छ धुवून कोरड्या ठेवल्यास चांगला दर मिळतो.")
+        if "boiling point" in user_msg:
+            return _FakeGeminiResp("Water boils at 100 degrees Celsius (212°F) at standard atmospheric pressure.")
+        return _FakeGeminiResp("Sure — here is specific guidance based on your question.")
+
+    monkeypatch.setattr("urllib.request.urlopen", _fake_gemini_urlopen)
+    monkeypatch.setattr(settings, "KABADI_AI_PROVIDER", "gemini")
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "AIzaSyFakeValidGeminiKeyForUnitTest123")
+    monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-3.5-flash-lite")
+
+    status_resp = ai_client.get("/api/v1/kabadi-ai/status").json()
+    assert status_resp["llm_configured"] is True
+    assert status_resp["active_provider"] == "gemini"
+    assert status_resp["active_model"] == "gemini-3.5-flash-lite"
+
+    conversation = []
+    prompts = [
+        ("Hello", "en"),
+        ("How are you?", "en"),
+        ("What can you do?", "en"),
+        ("What is plastic recycling?", "en"),
+        ("What about PET bottles?", "en"),
+        ("What is ScrapDNA?", "en"),
+        ("How do I schedule a pickup?", "en"),
+        ("नमस्कार, तुम्ही कसे आहात? मला प्लास्टिक बद्दल सांगा.", "mr"),
+        ("नमस्ते, आप कैसे हैं? मुझे मदद चाहिए।", "hi"),
+        ("What is the boiling point of water?", "en"),
+    ]
+    answers = []
+    for q, expected_lang in prompts:
+        r = ai_client.post(
+            "/api/v1/kabadi-ai/ask",
+            json={"question": q, "language": "auto", "history": conversation},
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["mode"] == "live_llm_rag"
+        assert body["llm_configured"] is True
+        assert body["provider"] == "gemini"
+        assert body["model"] == "gemini-3.5-flash-lite"
+        assert body["language"] == expected_lang
+        answers.append(body["answer"])
+        conversation.append({"role": "user", "content": q})
+        conversation.append({"role": "assistant", "content": body["answer"]})
+
+    assert len(set(answers)) == len(prompts)
+    assert "PET (#1)" in answers[4]
+    assert captured_gemini_payloads[4]["contents"][-2]["parts"][0]["text"].startswith("Plastic recycling sorts PET")
+
+    # Verify official Gemini REST endpoint & header-based API key (no ?key= query parameter)
+    assert captured_gemini_requests[0]["url"] == (
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
+    )
+    assert captured_gemini_requests[0]["api_key_header"] == "AIzaSyFakeValidGeminiKeyForUnitTest123"
+
+
+def test_kabadi_ai_gemini_errors_timeout_invalid_key_and_rate_limit(
+    ai_client: TestClient,
+    monkeypatch,
+):
+    assert settings.GEMINI_MODEL == "gemini-3.5-flash-lite"
+    secret_key = "AIzaSyFakeInvalidOrRateLimitedKey999"
+    monkeypatch.setattr(settings, "KABADI_AI_PROVIDER", "gemini")
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", secret_key)
+    monkeypatch.setattr(settings, "GEMINI_MODEL", "models/gemini-3.5-flash-lite")
+
+    # Timeout
+    monkeypatch.setattr(
+        "urllib.request.urlopen",
+        lambda req, timeout=20: (_ for _ in ()).throw(TimeoutError("Gemini timed out")),
+    )
+    res_timeout = ai_client.post("/api/v1/kabadi-ai/ask", json={"question": "What is ScrapDNA?", "language": "en"})
+    assert res_timeout.status_code == 200
+    t_body = res_timeout.json()
+    assert t_body["mode"] == "retrieval_fallback"
+    assert t_body["llm_configured"] is False
+    assert t_body["error_code"] == "timeout"
+    assert secret_key not in t_body["answer"]
+
+    # Invalid API key (HTTP 400 / 403)
+    def _bad_key(req, timeout=20):
+        assert req.full_url == "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
+        raise urllib.error.HTTPError(req.full_url, 400, "API key not valid", None, None)
+
+    monkeypatch.setattr("urllib.request.urlopen", _bad_key)
+    res_key = ai_client.post("/api/v1/kabadi-ai/ask", json={"question": "plastic", "language": "hi"}).json()
+    assert res_key["mode"] == "retrieval_fallback"
+    assert res_key["error_code"] == "auth_failed"
+    assert secret_key not in res_key["answer"]
+
+    # Rate limit (HTTP 429)
+    def _rate_limit(req, timeout=20):
+        raise urllib.error.HTTPError(req.full_url, 429, "Resource exhausted", None, None)
+
+    monkeypatch.setattr("urllib.request.urlopen", _rate_limit)
+    res_429 = ai_client.post("/api/v1/kabadi-ai/ask", json={"question": "paper", "language": "mr"}).json()
+    assert res_429["mode"] == "retrieval_fallback"
+    assert res_429["error_code"] == "rate_limited"
+    assert "429" in res_429["answer"]
+    assert secret_key not in res_429["answer"]
+
+    # Retired model (HTTP 404)
+    def _retired_model(req, timeout=20):
+        raise urllib.error.HTTPError(req.full_url, 404, "Not Found", None, None)
+
+    monkeypatch.setattr("urllib.request.urlopen", _retired_model)
+    res_404 = ai_client.post("/api/v1/kabadi-ai/ask", json={"question": "plastic", "language": "en"}).json()
+    assert res_404["mode"] == "retrieval_fallback"
+    assert res_404["error_code"] == "model_not_found"

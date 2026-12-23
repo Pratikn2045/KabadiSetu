@@ -1,4 +1,4 @@
-"""Unit and integration tests for Phase 5 Advanced ScrapDNA Material Passports."""
+﻿"""Unit and integration tests for Phase 5 Advanced ScrapDNA Material Passports."""
 
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ def _register(client: TestClient, email: str, role: str, name: str) -> dict:
         json={
             "full_name": name,
             "email": email,
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": role,
             "city": "Pune",
             "area": "Kothrud",
@@ -96,7 +96,7 @@ def test_collective_provenance_auction_intake_evidence_processing_and_tamper_det
             User(
                 full_name="DNA Admin",
                 email="dna.admin@example.com",
-                password_hash=hash_password("Password123!"),
+                password_hash=hash_password("KabadiPassphrase2026!"),
                 role=UserRole.admin.value,
                 city="Pune",
                 is_active=True,
@@ -115,7 +115,7 @@ def test_collective_provenance_auction_intake_evidence_processing_and_tamper_det
 
     admin = client.post(
         "/api/v1/auth/login",
-        json={"identifier": "dna.admin@example.com", "password": "Password123!"},
+        json={"identifier": "dna.admin@example.com", "password": "KabadiPassphrase2026!"},
     ).json()
 
     # Build group + 2 collector inventory lots (20kg & 10kg), issue parent passport on c1's lot

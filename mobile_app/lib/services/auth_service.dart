@@ -100,6 +100,7 @@ class AuthService {
     String? phone,
     required String password,
     UserRole role = UserRole.household,
+    String? collectorSubtype,
     String? city,
     String? area,
   }) async {
@@ -108,6 +109,9 @@ class AuthService {
       'password': password,
       'role': role.apiValue,
     };
+    if (collectorSubtype != null && collectorSubtype.trim().isNotEmpty) {
+      payload['collector_subtype'] = collectorSubtype.trim();
+    }
     if (email != null && email.trim().isNotEmpty) {
       payload['email'] = email.trim();
     }
@@ -157,16 +161,21 @@ class AuthService {
   Future<UserModel> signIn({
     required String emailOrPhone,
     required String password,
+    String? mfaCode,
   }) async {
     try {
+      final body = <String, dynamic>{
+        'identifier': emailOrPhone.trim(),
+        'password': password,
+      };
+      if (mfaCode != null && mfaCode.trim().isNotEmpty) {
+        body['mfa_code'] = mfaCode.trim();
+      }
       final response = await _client
           .post(
             _uri('/login'),
             headers: const {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'identifier': emailOrPhone.trim(),
-              'password': password,
-            }),
+            body: jsonEncode(body),
           )
           .timeout(AppConstants.apiTimeout);
 
@@ -277,6 +286,11 @@ class AuthService {
     String? phone,
     String? city,
     String? area,
+    String? pickupAddress,
+    String? pickupPreferences,
+    String? preferredLanguage,
+    bool? notificationsEnabled,
+    String? collectorSubtype,
   }) async {
     if (!isAuthenticated || _accessToken == null) {
       throw const AuthException('Sign in to update your profile.');
@@ -287,6 +301,19 @@ class AuthService {
     if (phone != null) payload['phone'] = phone.trim();
     if (city != null) payload['city'] = city.trim();
     if (area != null) payload['area'] = area.trim();
+    if (pickupAddress != null) payload['pickup_address'] = pickupAddress.trim();
+    if (pickupPreferences != null) {
+      payload['pickup_preferences'] = pickupPreferences.trim();
+    }
+    if (preferredLanguage != null) {
+      payload['preferred_language'] = preferredLanguage.trim();
+    }
+    if (notificationsEnabled != null) {
+      payload['notifications_enabled'] = notificationsEnabled;
+    }
+    if (collectorSubtype != null) {
+      payload['collector_subtype'] = collectorSubtype.trim();
+    }
 
     Future<http.Response> sendPatch() {
       return _client
@@ -333,6 +360,166 @@ class AuthService {
       throw const AuthException('Request timed out while updating profile.');
     } catch (_) {
       throw AuthException('Unable to reach server at $baseUrl to update profile.');
+    }
+  }
+
+  /// Changes the signed-in user's password via POST /api/v1/auth/change-password.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (!isAuthenticated || _accessToken == null) {
+      throw const AuthException('Sign in to change your password.');
+    }
+
+    Future<http.Response> sendPost() => _client
+        .post(
+          _uri('/change-password'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $_accessToken',
+          },
+          body: jsonEncode({
+            'current_password': currentPassword,
+            'new_password': newPassword,
+          }),
+        )
+        .timeout(AppConstants.apiTimeout);
+
+    try {
+      var response = await sendPost();
+      if (response.statusCode == 401 && await refreshSession()) {
+        response = await sendPost();
+      }
+      if (response.statusCode == 200) return;
+      throw AuthException(
+        _extractErrorMessage(response, 'Password update failed.'),
+        statusCode: response.statusCode,
+      );
+    } on AuthException {
+      rethrow;
+    } on TimeoutException {
+      throw const AuthException('Request timed out while updating password.');
+    } catch (_) {
+      throw AuthException('Unable to reach authentication server at $baseUrl.');
+    }
+  }
+
+  /// Requests an expiring single-use reset token without revealing account existence.
+  Future<String> requestPasswordReset(String identifier) async {
+    try {
+      final response = await _client
+          .post(
+            _uri('/password-reset/request'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'identifier': identifier.trim()}),
+          )
+          .timeout(AppConstants.apiTimeout);
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        return (data['message'] as String?) ?? 'Reset request submitted.';
+      }
+      throw AuthException(
+        _extractErrorMessage(response, 'Password reset request failed.'),
+        statusCode: response.statusCode,
+      );
+    } on AuthException {
+      rethrow;
+    } catch (_) {
+      throw AuthException('Unable to reach authentication server at $baseUrl.');
+    }
+  }
+
+  /// Confirms a single-use password reset token with a compliant passphrase.
+  Future<void> confirmPasswordReset({
+    required String token,
+    required String newPassword,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            _uri('/password-reset/confirm'),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'token': token.trim(),
+              'new_password': newPassword,
+            }),
+          )
+          .timeout(AppConstants.apiTimeout);
+      if (response.statusCode == 200) return;
+      throw AuthException(
+        _extractErrorMessage(response, 'Password reset failed.'),
+        statusCode: response.statusCode,
+      );
+    } on AuthException {
+      rethrow;
+    } catch (_) {
+      throw AuthException('Unable to reach authentication server at $baseUrl.');
+    }
+  }
+
+  /// Initiates Admin TOTP MFA setup and returns secret + otpauth URI.
+  Future<Map<String, dynamic>> setupAdminMfa() async {
+    if (!isAuthenticated || _accessToken == null) {
+      throw const AuthException('Sign in as Admin first.');
+    }
+    try {
+      final response = await _client
+          .post(
+            _uri('/admin/mfa/setup'),
+            headers: {'Authorization': 'Bearer $_accessToken'},
+          )
+          .timeout(AppConstants.apiTimeout);
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      throw AuthException(
+        _extractErrorMessage(response, 'Failed to initiate MFA setup.'),
+        statusCode: response.statusCode,
+      );
+    } on AuthException {
+      rethrow;
+    } catch (_) {
+      throw AuthException('Unable to reach authentication server at $baseUrl.');
+    }
+  }
+
+  /// Verifies a live 6-digit TOTP code and activates Admin MFA.
+  Future<UserModel> verifyAdminMfa(String code) async {
+    if (!isAuthenticated || _accessToken == null) {
+      throw const AuthException('Sign in as Admin first.');
+    }
+    try {
+      final response = await _client
+          .post(
+            _uri('/admin/mfa/verify'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $_accessToken',
+            },
+            body: jsonEncode({'code': code.trim()}),
+          )
+          .timeout(AppConstants.apiTimeout);
+      if (response.statusCode == 200) {
+        final updated = UserModel.fromBackendJson(
+          jsonDecode(response.body) as Map<String, dynamic>,
+        );
+        _currentUser = updated;
+        await LocalStorage.saveAuthSession(
+          accessToken: _accessToken!,
+          refreshToken: _refreshToken ?? '',
+          userJson: jsonEncode(updated.toJson()),
+        );
+        return updated;
+      }
+      throw AuthException(
+        _extractErrorMessage(response, 'Invalid MFA code.'),
+        statusCode: response.statusCode,
+      );
+    } on AuthException {
+      rethrow;
+    } catch (_) {
+      throw AuthException('Unable to reach authentication server at $baseUrl.');
     }
   }
 

@@ -1,4 +1,4 @@
-"""Tests for Recycler Matching, Analytics Authorization + CO2e, Recycler /me, and Admin Governance."""
+﻿"""Tests for Recycler Matching, Analytics Authorization + CO2e, Recycler /me, and Admin Governance."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def phase2_client(tmp_path: Path) -> Generator[tuple[TestClient, sessionmaker], 
             User(
                 email="admin@kabadisetu.in",
                 full_name="Platform Admin",
-                password_hash=hash_password("AdminPass123!"),
+                password_hash=hash_password("KabadiAdminPassphrase123!"),
                 role=UserRole.admin.value,
                 is_active=True,
                 is_verified=True,
@@ -59,7 +59,7 @@ def _register(client: TestClient, *, email: str, role: str, name: str, city: str
         json={
             "full_name": name,
             "email": email,
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": role,
             "city": city,
             "area": "Kothrud",
@@ -81,7 +81,7 @@ def test_matching_eligibility_scoring_and_ownership(
 
     admin_token = client.post(
         "/api/v1/auth/login",
-        json={"identifier": "admin@kabadisetu.in", "password": "AdminPass123!"},
+        json={"identifier": "admin@kabadisetu.in", "password": "KabadiAdminPassphrase123!"},
     ).json()["access_token"]
 
     h1_hdr = {"Authorization": f"Bearer {h1['access_token']}"}
@@ -225,7 +225,7 @@ def test_admin_governance_materials_rates_and_moderation(
     h1 = _register(client, email="govh@example.com", role="household", name="Gov Household")
     admin_login = client.post(
         "/api/v1/auth/login",
-        json={"identifier": "admin@kabadisetu.in", "password": "AdminPass123!"},
+        json={"identifier": "admin@kabadisetu.in", "password": "KabadiAdminPassphrase123!"},
     ).json()
 
     h_hdr = {"Authorization": f"Bearer {h1['access_token']}"}

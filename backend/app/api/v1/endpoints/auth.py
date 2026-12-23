@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import secrets
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -13,17 +14,26 @@ from app.core.security import (
     create_access_token,
     create_refresh_token,
     decode_token,
+    generate_totp_secret,
     get_current_user,
     hash_password,
+    hash_reset_token,
+    require_roles,
     verify_password,
+    verify_totp_code,
 )
 from app.db.session import get_db
-from app.models.user import AuditLog, RefreshToken, User
+from app.models.user import AuditLog, PasswordResetToken, RefreshToken, User, UserRole
 from app.schemas.auth import (
+    AdminMfaSetupResponse,
+    AdminMfaVerifyRequest,
     AuthTokenResponse,
+    ChangePasswordRequest,
     LoginRequest,
     LogoutRequest,
     MessageResponse,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
     ProfileUpdateRequest,
     RefreshRequest,
     RegisterRequest,
@@ -107,6 +117,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> AuthTok
         full_name=payload.full_name,
         password_hash=hash_password(payload.password),
         role=payload.role,
+        collector_subtype=payload.collector_subtype if payload.role == UserRole.kabadiwala.value else None,
         city=payload.city,
         area=payload.area,
         is_active=True,
@@ -159,6 +170,19 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> AuthTokenResp
             status_code=status.HTTP_403_FORBIDDEN,
             detail="User account is deactivated.",
         )
+
+    if user.role == UserRole.admin.value:
+        if user.mfa_enabled:
+            if not user.mfa_secret or not verify_totp_code(user.mfa_secret, payload.mfa_code or ""):
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Valid 6-digit Admin MFA code is required.",
+                )
+        elif settings.ENVIRONMENT.strip().lower() == "production":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Admin MFA enrollment is required before production release login.",
+            )
 
     _record_audit(
         db,
@@ -301,6 +325,21 @@ def update_me(
         current_user.city = payload.city
     if payload.area is not None:
         current_user.area = payload.area
+    if payload.pickup_address is not None:
+        current_user.pickup_address = payload.pickup_address
+    if payload.pickup_preferences is not None:
+        current_user.pickup_preferences = payload.pickup_preferences
+    if payload.preferred_language is not None:
+        current_user.preferred_language = payload.preferred_language
+    if payload.notifications_enabled is not None:
+        current_user.notifications_enabled = payload.notifications_enabled
+    if payload.collector_subtype is not None:
+        if current_user.role != UserRole.kabadiwala.value:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Collector subtype can only be set on Collector accounts.",
+            )
+        current_user.collector_subtype = payload.collector_subtype
 
     _record_audit(
         db,
@@ -312,3 +351,179 @@ def update_me(
     db.commit()
     db.refresh(current_user)
     return UserOut.model_validate(current_user)
+
+
+@router.post("/change-password", response_model=MessageResponse)
+def change_password(
+    payload: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    """Allows any authenticated user to upgrade to a policy-compliant passphrase."""
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Current password is incorrect.",
+        )
+    current_user.password_hash = hash_password(payload.new_password)
+    db.query(RefreshToken).filter(
+        RefreshToken.user_id == current_user.id,
+        RefreshToken.revoked.is_(False),
+    ).update({"revoked": True})
+    _record_audit(
+        db,
+        actor_user_id=current_user.id,
+        action="auth.password_changed",
+        resource_type="user",
+        resource_id=current_user.id,
+    )
+    db.commit()
+    return MessageResponse(message="Password updated successfully. Active sessions rotated.")
+
+
+@router.post(
+    "/password-reset/request",
+    response_model=MessageResponse,
+    dependencies=[Depends(rate_limit_dependency("auth_reset_req", lambda: settings.AUTH_RATE_LIMIT_PER_MINUTE))],
+)
+def request_password_reset(
+    payload: PasswordResetRequest,
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    """Generates a single-use expiring reset token hash without leaking account existence."""
+    ident = payload.identifier.strip()
+    user = None
+    if "@" in ident:
+        user = db.query(User).filter(User.email == normalize_email(ident)).first()
+    else:
+        norm_phone = normalize_phone(ident)
+        if norm_phone:
+            user = db.query(User).filter(User.phone == norm_phone).first()
+
+    if user is not None and user.is_active:
+        raw_token = secrets.token_urlsafe(32)
+        expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+        db.add(
+            PasswordResetToken(
+                user_id=user.id,
+                token_hash=hash_reset_token(raw_token),
+                expires_at=expires_at,
+            )
+        )
+        _record_audit(
+            db,
+            actor_user_id=user.id,
+            action="auth.password_reset_requested",
+            resource_type="user",
+            resource_id=user.id,
+        )
+        db.commit()
+
+    return MessageResponse(
+        message="If an eligible account matches that identifier, an expiring password reset token has been generated."
+    )
+
+
+@router.post(
+    "/password-reset/confirm",
+    response_model=MessageResponse,
+    dependencies=[Depends(rate_limit_dependency("auth_reset_confirm", lambda: settings.AUTH_RATE_LIMIT_PER_MINUTE))],
+)
+def confirm_password_reset(
+    payload: PasswordResetConfirmRequest,
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    """Verifies a single-use reset token, applies the passphrase policy, and revokes old sessions."""
+    token_hash = hash_reset_token(payload.token.strip())
+    record = (
+        db.query(PasswordResetToken)
+        .filter(PasswordResetToken.token_hash == token_hash)
+        .first()
+    )
+    if record is None or record.used_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or already used password reset token.",
+        )
+
+    exp = record.expires_at
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if exp <= datetime.now(timezone.utc):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password reset token has expired.",
+        )
+
+    user = db.query(User).filter(User.id == record.user_id).first()
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Target account is unavailable.",
+        )
+
+    user.password_hash = hash_password(payload.new_password)
+    record.used_at = datetime.now(timezone.utc)
+    db.query(RefreshToken).filter(
+        RefreshToken.user_id == user.id,
+        RefreshToken.revoked.is_(False),
+    ).update({"revoked": True})
+    _record_audit(
+        db,
+        actor_user_id=user.id,
+        action="auth.password_reset_confirmed",
+        resource_type="user",
+        resource_id=user.id,
+    )
+    db.commit()
+    return MessageResponse(message="Password reset successful. Sign in with your new passphrase.")
+
+
+@router.post("/admin/mfa/setup", response_model=AdminMfaSetupResponse)
+def setup_admin_mfa(
+    admin_user: User = Depends(require_roles(UserRole.admin.value)),
+    db: Session = Depends(get_db),
+) -> AdminMfaSetupResponse:
+    """Generates a TOTP secret for an Admin account prior to verification."""
+    secret = generate_totp_secret()
+    admin_user.mfa_secret = secret
+    admin_user.mfa_enabled = False
+    account_label = admin_user.email or admin_user.phone or admin_user.id
+    _record_audit(
+        db,
+        actor_user_id=admin_user.id,
+        action="admin.mfa_setup_initiated",
+        resource_type="user",
+        resource_id=admin_user.id,
+    )
+    db.commit()
+    return AdminMfaSetupResponse(
+        mfa_enabled=False,
+        secret=secret,
+        otpauth_uri=f"otpauth://totp/KabadiSetu:{account_label}?secret={secret}&issuer=KabadiSetu",
+    )
+
+
+@router.post("/admin/mfa/verify", response_model=UserOut)
+def verify_admin_mfa(
+    payload: AdminMfaVerifyRequest,
+    admin_user: User = Depends(require_roles(UserRole.admin.value)),
+    db: Session = Depends(get_db),
+) -> UserOut:
+    """Activates TOTP MFA on an Admin account after verifying a live 6-digit code."""
+    if not admin_user.mfa_secret or not verify_totp_code(admin_user.mfa_secret, payload.code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid MFA verification code.",
+        )
+    admin_user.mfa_enabled = True
+    _record_audit(
+        db,
+        actor_user_id=admin_user.id,
+        action="admin.mfa_enabled",
+        resource_type="user",
+        resource_id=admin_user.id,
+    )
+    db.commit()
+    db.refresh(admin_user)
+    return UserOut.model_validate(admin_user)

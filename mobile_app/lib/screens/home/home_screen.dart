@@ -8,12 +8,12 @@ import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/floating_kabadi_ai.dart';
 import '../../widgets/responsive_layout.dart';
 import '../admin/admin_dashboard_screen.dart';
 import '../auctions/auctions_screen.dart';
 import '../collector_business/collector_business_screen.dart';
 import '../collector_pooling/collector_pooling_screen.dart';
-import '../kabadi_ai/kabadi_ai_screen.dart';
 import '../listings/waste_listings_screen.dart';
 import '../negotiation/negotiation_screen.dart';
 import '../pickups/pickups_screen.dart';
@@ -134,14 +134,6 @@ class _HomeScreenState extends State<HomeScreen> {
         onTap: () => Navigator.of(context)
             .push(PageTransitions.slideFadeRoute(const NegotiationScreen())),
       ),
-      AdaptiveWorkspaceShortcut(
-        label: 'Kabadi AI',
-        icon: Icons.auto_awesome_rounded,
-        color: AppColors.primary,
-        onTap: () =>
-            Navigator.of(context)
-                .push(PageTransitions.slideFadeRoute(const KabadiAIScreen())),
-      ),
     ];
 
     if (user?.role == UserRole.kabadiwala || user?.role == UserRole.admin) {
@@ -221,6 +213,7 @@ class _HomeScreenState extends State<HomeScreen> {
       userName: user?.name,
       userRoleLabel: user?.role.displayLabel,
       shortcuts: _buildShortcuts(context),
+      floatingOverlay: const FloatingKabadiAiLauncher(),
       body: IndexedStack(index: _currentIndex, children: pages),
     );
   }
@@ -784,17 +777,6 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
         icon: Icons.location_on_rounded,
         color: const Color(0xFF1976D2),
         onTap: () => onSelectTab(2),
-      ),
-      _buildActionTile(
-        context: context,
-        title: 'Kabadi AI',
-        description: 'Ask anything about recycling',
-        icon: Icons.auto_awesome_rounded,
-        color: AppColors.primary,
-        onTap: () {
-          Navigator.of(context)
-              .push(PageTransitions.slideFadeRoute(const KabadiAIScreen()));
-        },
       ),
       _buildActionTile(
         context: context,

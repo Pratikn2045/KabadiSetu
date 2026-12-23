@@ -101,6 +101,15 @@ def list_listings(
     """Returns role-scoped waste listings (no fabricated mock listings)."""
     query = db.query(WasteListing)
 
+    if current_user.role == UserRole.recycler.value:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Recyclers procure via Collector-mediated auctions rather than "
+                "browsing direct household waste listings."
+            ),
+        )
+
     if current_user.role == UserRole.household.value or mine:
         query = query.filter(WasteListing.household_id == current_user.id)
     elif current_user.role == UserRole.kabadiwala.value:
@@ -108,9 +117,6 @@ def list_listings(
             (WasteListing.status == ListingStatus.open.value)
             | (WasteListing.assigned_kabadiwala_id == current_user.id)
         )
-    # Recyclers and admins may inspect non-draft listings (or filtered statuses)
-    elif current_user.role == UserRole.recycler.value:
-        query = query.filter(WasteListing.status != ListingStatus.draft.value)
 
     if status_filter:
         query = query.filter(WasteListing.status == status_filter.strip().lower())
@@ -125,7 +131,17 @@ def list_listings(
         .limit(limit)
         .all()
     )
-    return [WasteListingOut.from_orm_listing(item) for item in rows]
+    return [
+        WasteListingOut.from_orm_listing(
+            item,
+            include_private_address=(
+                current_user.role == UserRole.admin.value
+                or item.household_id == current_user.id
+                or item.assigned_kabadiwala_id == current_user.id
+            ),
+        )
+        for item in rows
+    ]
 
 
 @router.get("/{listing_id}", response_model=WasteListingOut)
@@ -142,12 +158,21 @@ def get_listing(
             detail="Waste listing not found.",
         )
 
+    if current_user.role == UserRole.recycler.value:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Direct household waste listings are restricted to households, "
+                "assigned collectors, and admins."
+            ),
+        )
+
     is_owner = listing.household_id == current_user.id
     is_assigned = listing.assigned_kabadiwala_id == current_user.id
-    can_view_open = current_user.role in {
-        UserRole.kabadiwala.value,
-        UserRole.recycler.value,
-    } and listing.status != ListingStatus.draft.value
+    can_view_open = (
+        current_user.role == UserRole.kabadiwala.value
+        and listing.status != ListingStatus.draft.value
+    )
     is_admin = current_user.role == UserRole.admin.value
 
     if not (is_owner or is_assigned or can_view_open or is_admin):
@@ -156,7 +181,10 @@ def get_listing(
             detail="You do not have permission to view this listing.",
         )
 
-    return WasteListingOut.from_orm_listing(listing)
+    return WasteListingOut.from_orm_listing(
+        listing,
+        include_private_address=(is_owner or is_assigned or is_admin),
+    )
 
 
 @router.patch("/{listing_id}", response_model=WasteListingOut)
@@ -370,6 +398,11 @@ def get_listing_image(
     db: Session = Depends(get_db),
 ):
     """Serves the persisted waste photo attached to a listing."""
+    if current_user is not None and current_user.role == UserRole.recycler.value:
+        raise HTTPException(
+            status_code=403,
+            detail="Recyclers cannot inspect direct household listing photos.",
+        )
     listing = db.query(WasteListing).filter(WasteListing.id == listing_id).first()
     if listing is None or not listing.image_path:
         raise HTTPException(status_code=404, detail="Listing image not found.")

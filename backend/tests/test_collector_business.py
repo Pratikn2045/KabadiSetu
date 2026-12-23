@@ -1,4 +1,4 @@
-"""Unit and integration tests for Collector Livelihood & Business Management (Phase 1)."""
+﻿"""Unit and integration tests for Collector Livelihood & Business Management (Phase 1)."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def _register(client: TestClient, email: str, role: str, name: str) -> dict:
         json={
             "full_name": name,
             "email": email,
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": role,
             "city": "Pune",
         },

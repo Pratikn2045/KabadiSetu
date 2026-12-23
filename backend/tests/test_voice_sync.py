@@ -1,4 +1,4 @@
-"""Unit and integration tests for idempotent offline voice synchronization (Phase 4)."""
+﻿"""Unit and integration tests for idempotent offline voice synchronization (Phase 4)."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ def _register(client: TestClient, email: str, role: str, name: str) -> dict:
         json={
             "full_name": name,
             "email": email,
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": role,
             "city": "Pune",
             "area": "Kothrud",

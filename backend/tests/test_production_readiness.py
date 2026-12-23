@@ -1,4 +1,4 @@
-"""Production readiness, rate limiting, YOLO dataset validator, LLM provider abstraction, Postgres DDL, and E2E tests."""
+﻿"""Production readiness, rate limiting, YOLO dataset validator, LLM provider abstraction, Postgres DDL, and E2E tests."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def prod_client(tmp_path: Path) -> Generator[tuple[TestClient, sessionmaker], No
             User(
                 email="admin@kabadisetu.in",
                 full_name="Ecosystem Admin",
-                password_hash=hash_password("AdminPass123!"),
+                password_hash=hash_password("KabadiAdminPassphrase123!"),
                 role=UserRole.admin.value,
                 is_active=True,
                 is_verified=True,
@@ -181,19 +181,19 @@ def test_complete_end_to_end_ecosystem_workflow(
     # 1. Register household, kabadiwala, recycler + login admin
     hh = client.post(
         "/api/v1/auth/register",
-        json={"full_name": "Asha Home", "email": "asha.e2e@example.com", "password": "Password123!", "role": "household", "city": "Pune"},
+        json={"full_name": "Asha Home", "email": "asha.e2e@example.com", "password": "KabadiPassphrase2026!", "role": "household", "city": "Pune"},
     ).json()
     kab = client.post(
         "/api/v1/auth/register",
-        json={"full_name": "Raju Kabadi", "email": "raju.e2e@example.com", "password": "Password123!", "role": "kabadiwala", "city": "Pune"},
+        json={"full_name": "Raju Kabadi", "email": "raju.e2e@example.com", "password": "KabadiPassphrase2026!", "role": "kabadiwala", "city": "Pune"},
     ).json()
     rec = client.post(
         "/api/v1/auth/register",
-        json={"full_name": "GreenCycle Facility", "email": "rec.e2e@example.com", "password": "Password123!", "role": "recycler", "city": "Pune"},
+        json={"full_name": "GreenCycle Facility", "email": "rec.e2e@example.com", "password": "KabadiPassphrase2026!", "role": "recycler", "city": "Pune"},
     ).json()
     admin = client.post(
         "/api/v1/auth/login",
-        json={"identifier": "admin@kabadisetu.in", "password": "AdminPass123!"},
+        json={"identifier": "admin@kabadisetu.in", "password": "KabadiAdminPassphrase123!"},
     ).json()
 
     h_hdr = {"Authorization": f"Bearer {hh['access_token']}"}

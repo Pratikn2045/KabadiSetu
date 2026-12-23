@@ -65,9 +65,7 @@ class _AuctionsScreenState extends State<AuctionsScreen>
   UserModel? get _currentUser => AuthService.instance.currentUser;
   bool get _canCreateAuction {
     final role = _currentUser?.role;
-    return role == UserRole.household ||
-        role == UserRole.kabadiwala ||
-        role == UserRole.admin;
+    return role == UserRole.kabadiwala || role == UserRole.admin;
   }
 
   bool get _isRecycler => _currentUser?.role == UserRole.recycler;
@@ -181,24 +179,13 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     if (!mounted) return;
 
     String auctionKind = 'individual';
-    final bool hasPrefillListing =
-        prefillListingId != null &&
-        sources.listings.any((l) => l.id == prefillListingId);
-    String sourceMode = hasPrefillListing
-        ? 'listing'
-        : (sources.completedPools.isNotEmpty &&
-                  _currentUser?.role == UserRole.kabadiwala
-              ? 'pool'
-              : (sources.listings.isNotEmpty
-                    ? 'listing'
-                    : (sources.inventoryItems.isNotEmpty
-                          ? 'inventory'
-                          : 'standalone')));
+    String sourceMode =
+        sources.completedPools.isNotEmpty &&
+            _currentUser?.role == UserRole.kabadiwala
+        ? 'pool'
+        : (sources.inventoryItems.isNotEmpty ? 'inventory' : 'standalone');
     if (sourceMode == 'pool') auctionKind = 'collective';
 
-    String? selectedListingId = hasPrefillListing
-        ? prefillListingId
-        : (sources.listings.isNotEmpty ? sources.listings.first.id : null);
     String? selectedInvId = sources.inventoryItems.isNotEmpty
         ? sources.inventoryItems.first.id
         : null;
@@ -206,22 +193,15 @@ class _AuctionsScreenState extends State<AuctionsScreen>
         ? sources.completedPools.first.id
         : null;
 
-    final prefilledListing = hasPrefillListing
-        ? sources.listings.firstWhere((l) => l.id == prefillListingId)
-        : null;
-    final titleCtrl = TextEditingController(
-      text: prefilledListing != null ? '${prefilledListing.title} Auction' : '',
-    );
+    final titleCtrl = TextEditingController();
     final descCtrl = TextEditingController();
     String materialCat = 'plastic';
     String quality = 'clean';
-    final qtyCtrl = TextEditingController(
-      text: prefilledListing?.estimatedWeightKg.toString() ?? '25.000',
-    );
+    final qtyCtrl = TextEditingController(text: '25.000');
     String unit = 'kg';
     final reserveCtrl = TextEditingController(text: '500.00');
     final cityCtrl = TextEditingController(
-      text: prefilledListing?.city ?? _currentUser?.city ?? 'Pune',
+      text: _currentUser?.city ?? 'Pune',
     );
     final allowedCitiesCtrl = TextEditingController();
     final durationHoursCtrl = TextEditingController(text: '24');
@@ -267,11 +247,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                             if (v == 'collective') {
                               sourceMode = 'pool';
                             } else if (sourceMode == 'pool') {
-                              sourceMode = sources.listings.isNotEmpty
-                                  ? 'listing'
-                                  : (sources.inventoryItems.isNotEmpty
-                                        ? 'inventory'
-                                        : 'standalone');
+                              sourceMode = sources.inventoryItems.isNotEmpty
+                                  ? 'inventory'
+                                  : 'standalone';
                             }
                           });
                         },
@@ -285,11 +263,6 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                             labelText: 'Material Source',
                           ),
                           items: [
-                            if (sources.listings.isNotEmpty)
-                              const DropdownMenuItem(
-                                value: 'listing',
-                                child: Text('Eligible Open Waste Listing'),
-                              ),
                             if (sources.inventoryItems.isNotEmpty)
                               const DropdownMenuItem(
                                 value: 'inventory',
@@ -353,28 +326,6 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                           ),
                         ),
                       ],
-                      if (auctionKind == 'individual' &&
-                          sourceMode == 'listing')
-                        DropdownButtonFormField<String>(
-                          initialValue: selectedListingId,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Select Listing',
-                          ),
-                          items: sources.listings
-                              .map(
-                                (l) => DropdownMenuItem(
-                                  value: l.id,
-                                  child: Text(
-                                    '${l.title} (${l.estimatedWeightKg} kg ${l.category})',
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (v) =>
-                              setDialogState(() => selectedListingId = v),
-                        ),
                       if (auctionKind == 'individual' &&
                           sourceMode == 'inventory') ...[
                         DropdownButtonFormField<String>(
@@ -646,9 +597,6 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                         return;
                       }
                       payload['scrap_pool_id'] = selectedPoolId;
-                    } else if (sourceMode == 'listing' &&
-                        selectedListingId != null) {
-                      payload['waste_listing_id'] = selectedListingId;
                     } else if (sourceMode == 'inventory' &&
                         selectedInvId != null) {
                       payload['collector_inventory_item_id'] = selectedInvId;

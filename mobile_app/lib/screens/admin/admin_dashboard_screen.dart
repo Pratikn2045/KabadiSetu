@@ -644,6 +644,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 DropdownButton<UserRole>(
                                   value: u.role,
                                   items: UserRole.values
+                                      .where(
+                                        (r) => r != UserRole.admin || r == u.role,
+                                      )
                                       .map(
                                         (r) => DropdownMenuItem(
                                           value: r,
@@ -655,16 +658,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                     if (nextRole == null || nextRole == u.role) {
                                       return;
                                     }
+                                    final messenger = ScaffoldMessenger.of(context);
                                     final confirmed = await _confirmAction(
                                       'Change User Role',
                                       'Change ${u.name} role from ${u.role.apiValue} to ${nextRole.apiValue}?',
                                     );
                                     if (!confirmed) return;
-                                    await _service.updateAdminUserRole(
-                                      userId: u.id,
-                                      role: nextRole,
-                                    );
-                                    await _loadDashboardData();
+                                    try {
+                                      await _service.updateAdminUserRole(
+                                        userId: u.id,
+                                        role: nextRole,
+                                        reason: 'Admin governance review',
+                                      );
+                                      await _loadDashboardData();
+                                    } on EcosystemException catch (e) {
+                                      if (!mounted) return;
+                                      messenger.showSnackBar(
+                                        SnackBar(
+                                          content: Text(e.message),
+                                          backgroundColor: AppColors.error,
+                                        ),
+                                      );
+                                    }
                                   },
                                 ),
                                 if (u.id != adminUser.id)
@@ -717,27 +732,119 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             children: _recyclers
                 .map(
                   (r) => Card(
-                    child: ListTile(
-                      title: Text(r.facilityName),
-                      subtitle: Text(
-                        '${r.city ?? 'Unknown city'} • ${r.isVerified ? 'Verified' : 'Pending Verification'}',
-                      ),
-                      trailing: TextButton(
-                        onPressed: () async {
-                          final confirmed = await _confirmAction(
-                            r.isVerified
-                                ? 'Revoke Verification'
-                                : 'Verify Recycler',
-                            '${r.isVerified ? 'Revoke verification for' : 'Verify'} ${r.facilityName}?',
-                          );
-                          if (!confirmed) return;
-                          await _service.verifyRecycler(
-                            recyclerId: r.id,
-                            isVerified: !r.isVerified,
-                          );
-                          await _loadDashboardData();
-                        },
-                        child: Text(r.isVerified ? 'Unverify' : 'Verify'),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  r.facilityName,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ),
+                              Chip(
+                                label: Text(r.verificationStatus.toUpperCase()),
+                                backgroundColor: r.isVerified
+                                    ? AppColors.successContainer
+                                    : r.verificationStatus == 'rejected'
+                                        ? AppColors.errorContainer
+                                        : AppColors.warningContainer,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${r.city ?? 'Unknown city'}${r.licenseNumber != null ? ' • Lic: ${r.licenseNumber}' : ''}${r.hasEvidence ? ' • Evidence attached' : ' • No evidence uploaded'}',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          if (r.adminRemarks != null &&
+                              r.adminRemarks!.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Remarks: ${r.adminRemarks}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              if (!r.isVerified)
+                                ElevatedButton(
+                                  style: AdaptiveButtonStyles.inlinePrimary,
+                                  onPressed: () async {
+                                    final confirmed = await _confirmAction(
+                                      'Verify Recycler Facility',
+                                      'Approve ${r.facilityName} for verified recycler auction participation?',
+                                    );
+                                    if (!confirmed) return;
+                                    await _service.verifyRecycler(
+                                      recyclerId: r.id,
+                                      isVerified: true,
+                                      verificationStatus: 'verified',
+                                      adminRemarks: 'Verified by platform admin.',
+                                    );
+                                    await _loadDashboardData();
+                                  },
+                                  child: const Text('Verify'),
+                                ),
+                              OutlinedButton(
+                                style: AdaptiveButtonStyles.inlineOutlined,
+                                onPressed: () async {
+                                  final remarkCtrl = TextEditingController();
+                                  final ok = await showDialog<bool>(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                      title: Text('Reject ${r.facilityName}'),
+                                      content: TextField(
+                                        controller: remarkCtrl,
+                                        decoration: const InputDecoration(
+                                          labelText:
+                                              'Rejection Reason / Remarks (required)',
+                                        ),
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.of(ctx).pop(false),
+                                          child: const Text('Cancel'),
+                                        ),
+                                        ElevatedButton(
+                                          onPressed: () =>
+                                              Navigator.of(ctx).pop(true),
+                                          child: const Text('Submit Rejection'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  final remark = remarkCtrl.text.trim();
+                                  remarkCtrl.dispose();
+                                  if (ok != true || remark.isEmpty) return;
+                                  await _service.verifyRecycler(
+                                    recyclerId: r.id,
+                                    isVerified: false,
+                                    verificationStatus: 'rejected',
+                                    adminRemarks: remark,
+                                  );
+                                  await _loadDashboardData();
+                                },
+                                child: Text(
+                                  r.isVerified ? 'Revoke / Reject' : 'Reject',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ),

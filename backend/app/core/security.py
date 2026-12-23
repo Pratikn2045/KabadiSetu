@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import secrets
+import struct
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Tuple
@@ -19,7 +22,89 @@ from app.db.session import get_db
 from app.models.user import User
 
 PBKDF2_ITERATIONS = 310_000
+MIN_PASSPHRASE_LENGTH = 15
+MAX_PASSPHRASE_LENGTH = 128
+_COMPROMISED_PASSWORD_BLOCKLIST = {
+    "password",
+    "password123",
+    "password1234567",
+    "password12345678",
+    "123456789012345",
+    "1234567890123456",
+    "qwerty123456789",
+    "qwertyuiop12345",
+    "qwertyuiopasdfg",
+    "letmein12345678",
+    "welcome12345678",
+    "admin1234567890",
+    "kabadisetu12345",
+    "kabadisetu123456",
+    "correcthorsebatterystaple",
+    "iloveyou12345678",
+    "monkey1234567890",
+    "football12345678",
+}
 _bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def validate_password_policy(password: str) -> str:
+    """Enforces passphrase-friendly 15+ char length (up to 128) & weak/blocklisted checks."""
+    if not password or len(password) < MIN_PASSPHRASE_LENGTH:
+        raise ValueError(
+            f"Password must be at least {MIN_PASSPHRASE_LENGTH} characters long. "
+            "Multi-word passphrases are supported and recommended."
+        )
+    if len(password) > MAX_PASSPHRASE_LENGTH:
+        raise ValueError(
+            f"Password cannot exceed {MAX_PASSPHRASE_LENGTH} characters."
+        )
+    trimmed = password.strip()
+    lowered = trimmed.lower()
+    compact = lowered.replace(" ", "").replace("-", "").replace("_", "")
+    if lowered in _COMPROMISED_PASSWORD_BLOCKLIST or compact in _COMPROMISED_PASSWORD_BLOCKLIST:
+        raise ValueError("This password or passphrase is too common. Choose a more unique passphrase.")
+    if len(set(compact)) <= 2:
+        raise ValueError("Password cannot consist of repeated characters.")
+    if compact in "01234567890123456789" or compact in "abcdefghijklmnopqrstuvwxyz":
+        raise ValueError("Sequential character patterns are not permitted as a password.")
+    return password
+
+
+def hash_reset_token(raw_token: str) -> str:
+    """Returns deterministic SHA-256 hex digest of an opaque reset token."""
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def generate_totp_secret() -> str:
+    """Generates a Base32-encoded 160-bit shared secret for Admin TOTP MFA."""
+    return base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
+
+
+def _totp_code_at(secret: str, counter: int) -> str:
+    padded = secret.strip().upper()
+    padded += "=" * ((8 - len(padded) % 8) % 8)
+    key = base64.b32decode(padded, casefold=True)
+    msg = struct.pack(">Q", counter)
+    digest = hmac.new(key, msg, hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    code_int = (struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF) % 1_000_000
+    return f"{code_int:06d}"
+
+
+def verify_totp_code(secret: str, code: str, *, window: int = 1, now_ts: int | None = None) -> bool:
+    """Verifies a 6-digit RFC 6238 TOTP code against a Base32 secret."""
+    cleaned = (code or "").strip().replace(" ", "")
+    if len(cleaned) != 6 or not cleaned.isdigit():
+        return False
+    ts = int(now_ts if now_ts is not None else time.time())
+    step = ts // 30
+    try:
+        for delta in range(-window, window + 1):
+            if hmac.compare_digest(_totp_code_at(secret, step + delta), cleaned):
+                return True
+    except Exception:
+        return False
+    return False
 
 
 def hash_password(password: str) -> str:

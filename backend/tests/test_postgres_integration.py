@@ -1,4 +1,4 @@
-"""PostgreSQL integration tests: Alembic migrations, pooling, health checks, and E2E persistence.
+﻿"""PostgreSQL integration tests: Alembic migrations, pooling, health checks, and E2E persistence.
 
 Runs against an actual PostgreSQL database when POSTGRES_TEST_DATABASE_URL (or
 TEST_DATABASE_URL starting with postgresql) is configured in the environment.
@@ -225,7 +225,7 @@ def test_postgres_pooling_health_and_end_to_end_persistence_across_restart(
             User(
                 email="pg.admin@kabadisetu.in",
                 full_name="PG Admin",
-                password_hash=hash_password("AdminPass123!"),
+                password_hash=hash_password("KabadiAdminPassphrase123!"),
                 role=UserRole.admin.value,
                 is_active=True,
                 is_verified=True,
@@ -273,19 +273,19 @@ def test_postgres_pooling_health_and_end_to_end_persistence_across_restart(
         # 2. Register Household, Kabadiwala, Recycler + Login Admin + Refresh Token
         hh = client.post(
             "/api/v1/auth/register",
-            json={"full_name": "PG Household", "email": "pg.hh@example.com", "password": "Password123!", "role": "household", "city": "Pune"},
+            json={"full_name": "PG Household", "email": "pg.hh@example.com", "password": "KabadiPassphrase2026!", "role": "household", "city": "Pune"},
         ).json()
         kab = client.post(
             "/api/v1/auth/register",
-            json={"full_name": "PG Kabadi", "email": "pg.kab@example.com", "password": "Password123!", "role": "kabadiwala", "city": "Pune"},
+            json={"full_name": "PG Kabadi", "email": "pg.kab@example.com", "password": "KabadiPassphrase2026!", "role": "kabadiwala", "city": "Pune"},
         ).json()
         rec = client.post(
             "/api/v1/auth/register",
-            json={"full_name": "PG Recycler", "email": "pg.rec@example.com", "password": "Password123!", "role": "recycler", "city": "Pune"},
+            json={"full_name": "PG Recycler", "email": "pg.rec@example.com", "password": "KabadiPassphrase2026!", "role": "recycler", "city": "Pune"},
         ).json()
         admin = client.post(
             "/api/v1/auth/login",
-            json={"identifier": "pg.admin@kabadisetu.in", "password": "AdminPass123!"},
+            json={"identifier": "pg.admin@kabadisetu.in", "password": "KabadiAdminPassphrase123!"},
         ).json()
         refreshed = client.post(
             "/api/v1/auth/refresh",
@@ -389,7 +389,7 @@ def test_postgres_pooling_health_and_end_to_end_persistence_across_restart(
     with TestClient(app) as restarted_client:
         login_after = restarted_client.post(
             "/api/v1/auth/login",
-            json={"identifier": "pg.hh@example.com", "password": "Password123!"},
+            json={"identifier": "pg.hh@example.com", "password": "KabadiPassphrase2026!"},
         )
         assert login_after.status_code == 200
         hh_tok = {"Authorization": f"Bearer {login_after.json()['access_token']}"}
@@ -455,7 +455,7 @@ def test_postgres_pooling_health_and_end_to_end_persistence_across_restart(
     with TestClient(app) as pool_client:
         pg_c2 = pool_client.post(
             "/api/v1/auth/register",
-            json={"full_name": "PG Peer Collector", "email": "pg.kab2@example.com", "password": "Password123!", "role": "kabadiwala", "city": "Pune"},
+            json={"full_name": "PG Peer Collector", "email": "pg.kab2@example.com", "password": "KabadiPassphrase2026!", "role": "kabadiwala", "city": "Pune"},
         ).json()
         k2_hdr = {"Authorization": f"Bearer {pg_c2['access_token']}"}
         lot_c2 = pool_client.post(

@@ -39,7 +39,7 @@ def phase2_e2e_client(
             User(
                 email="admin.p2@kabadisetu.in",
                 full_name="Phase2 Admin",
-                password_hash=hash_password("AdminPass123!"),
+                password_hash=hash_password("KabadiAdminPassphrase123!"),
                 role=UserRole.admin.value,
                 is_active=True,
                 is_verified=True,
@@ -76,7 +76,7 @@ def _register(client: TestClient, *, email: str, role: str, name: str) -> dict:
         json={
             "full_name": name,
             "email": email,
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": role,
             "city": "Pune",
             "area": "Kothrud",
@@ -160,7 +160,7 @@ def test_complete_phase2_business_workflow_all_roles_and_history(
     rec = _register(client, email="p2.rec@example.com", role="recycler", name="Sahyadri Plastics")
     admin_tok = client.post(
         "/api/v1/auth/login",
-        json={"identifier": "admin.p2@kabadisetu.in", "password": "AdminPass123!"},
+        json={"identifier": "admin.p2@kabadisetu.in", "password": "KabadiAdminPassphrase123!"},
     ).json()["access_token"]
 
     h_hdr = {"Authorization": f"Bearer {hh['access_token']}"}
@@ -282,8 +282,9 @@ def test_complete_phase2_business_workflow_all_roles_and_history(
     ).json()
     assert client.post(f"/api/v1/recyclers/{rp['id']}/verify", headers=a_hdr, json={"is_verified": True}).status_code == 200
 
-    rec_pickups = client.get("/api/v1/pickups", headers=r_hdr).json()
-    assert any(p["id"] == pickup_id for p in rec_pickups)
+    # Unlinked raw household pickups are hidden from recyclers before Collector intake batch linkage
+    rec_pickups_before = client.get("/api/v1/pickups", headers=r_hdr).json()
+    assert rec_pickups_before == []
 
     batch = client.post(
         "/api/v1/recyclers/batches",
@@ -292,6 +293,9 @@ def test_complete_phase2_business_workflow_all_roles_and_history(
     )
     assert batch.status_code == 201
     assert batch.json()["transaction_id"] == tx_id
+
+    rec_pickups_after = client.get("/api/v1/pickups", headers=r_hdr).json()
+    assert any(p["id"] == pickup_id for p in rec_pickups_after)
 
     # Household, Kabadiwala AND Recycler all see real persisted transaction & updated history
     for hdr in (h_hdr, k_hdr, r_hdr):

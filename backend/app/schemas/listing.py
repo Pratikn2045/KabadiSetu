@@ -112,7 +112,12 @@ class WasteListingOut(BaseModel):
     updated_at: datetime
 
     @classmethod
-    def from_orm_listing(cls, row) -> "WasteListingOut":
+    def from_orm_listing(
+        cls,
+        row,
+        *,
+        include_private_address: bool = True,
+    ) -> "WasteListingOut":
         return cls(
             id=row.id,
             household_id=row.household_id,
@@ -123,7 +128,7 @@ class WasteListingOut(BaseModel):
             description=row.description,
             city=row.city,
             area=row.area,
-            address_line=row.address_line,
+            address_line=row.address_line if include_private_address else None,
             preferred_time_slot=row.preferred_time_slot,
             status=row.status,
             assigned_kabadiwala_id=row.assigned_kabadiwala_id,

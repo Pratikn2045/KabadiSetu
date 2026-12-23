@@ -1,4 +1,4 @@
-"""End-to-end integration tests for Pickups, Transactions, Recyclers, ScrapDNA, Analytics, and Kabadi AI."""
+﻿"""End-to-end integration tests for Pickups, Transactions, Recyclers, ScrapDNA, Analytics, and Kabadi AI."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def eco_client(tmp_path: Path) -> Generator[tuple[TestClient, sessionmaker], Non
             User(
                 email="admin@kabadisetu.in",
                 full_name="Ecosystem Admin",
-                password_hash=hash_password("AdminPass123!"),
+                password_hash=hash_password("KabadiAdminPassphrase123!"),
                 role=UserRole.admin.value,
                 is_active=True,
                 is_verified=True,
@@ -57,7 +57,7 @@ def _register(client: TestClient, *, email: str, role: str, name: str) -> dict:
         json={
             "full_name": name,
             "email": email,
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": role,
             "city": "Pune",
             "area": "Kothrud",
@@ -77,7 +77,7 @@ def test_full_pickup_transaction_recycler_scrapdna_and_analytics_flow(
     recycler = _register(client, email="recycler@example.com", role="recycler", name="GreenCycle Hub")
     admin_token = client.post(
         "/api/v1/auth/login",
-        json={"identifier": "admin@kabadisetu.in", "password": "AdminPass123!"},
+        json={"identifier": "admin@kabadisetu.in", "password": "KabadiAdminPassphrase123!"},
     ).json()["access_token"]
 
     h_hdr = {"Authorization": f"Bearer {household['access_token']}"}

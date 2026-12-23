@@ -919,6 +919,15 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
                                   ),
                               ],
                             ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'Digital Integrity (HMAC/Event Chain) verifies record authenticity; Custody/Audit status reflects physical verification; Weighment and Financial Settlement are tracked independently.',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textSecondary,
+                                height: 1.35,
+                              ),
+                            ),
                           ],
                         ),
                       ),

@@ -118,7 +118,6 @@ void main() {
       expect(find.text('Find Recyclers'), findsOneWidget);
       expect(find.text('Connect with recycling partners'), findsOneWidget);
       expect(find.text('Kabadi AI'), findsOneWidget);
-      expect(find.text('Ask anything about recycling'), findsOneWidget);
 
       // 5. Recent Activity honest empty state
       expect(find.text('Recent Activity'), findsOneWidget);

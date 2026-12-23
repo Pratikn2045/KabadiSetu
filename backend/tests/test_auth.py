@@ -1,4 +1,4 @@
-"""Tests for JWT authentication, PBKDF2 passwords, refresh rotation, and server-side RBAC."""
+﻿"""Tests for JWT authentication, PBKDF2 passwords, refresh rotation, and server-side RBAC."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def test_register_roles_and_validation(auth_client: tuple[TestClient, sessionmak
         json={
             "full_name": "Aarav Sharma",
             "email": "Aarav@Example.com",
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": "household",
             "city": "Pune",
             "area": "Kothrud",
@@ -77,7 +77,7 @@ def test_register_roles_and_validation(auth_client: tuple[TestClient, sessionmak
         json={
             "full_name": "Duplicate User",
             "email": "aarav@example.com",
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": "household",
         },
     )
@@ -89,7 +89,7 @@ def test_register_roles_and_validation(auth_client: tuple[TestClient, sessionmak
         json={
             "full_name": "Raju Collector",
             "phone": "+91 98765 43210",
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": "kabadiwala",
         },
     )
@@ -103,7 +103,7 @@ def test_register_roles_and_validation(auth_client: tuple[TestClient, sessionmak
         json={
             "full_name": "Fake Admin",
             "email": "admin@example.com",
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": "admin",
         },
     )
@@ -114,7 +114,7 @@ def test_register_roles_and_validation(auth_client: tuple[TestClient, sessionmak
         "/api/v1/auth/register",
         json={
             "full_name": "No Contact",
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": "recycler",
         },
     )
@@ -130,7 +130,7 @@ def test_login_me_and_profile_update(auth_client: tuple[TestClient, sessionmaker
             "full_name": "Priya Patel",
             "email": "priya@example.com",
             "phone": "9811122233",
-            "password": "StrongPass99",
+            "password": "KabadiStrongPassphrase99",
             "role": "recycler",
             "city": "Ahmedabad",
         },
@@ -146,7 +146,7 @@ def test_login_me_and_profile_update(auth_client: tuple[TestClient, sessionmaker
     # Login by phone -> 200
     phone_login = client.post(
         "/api/v1/auth/login",
-        json={"identifier": "9811122233", "password": "StrongPass99"},
+        json={"identifier": "9811122233", "password": "KabadiStrongPassphrase99"},
     )
     assert phone_login.status_code == 200
     access_token = phone_login.json()["access_token"]
@@ -195,7 +195,7 @@ def test_refresh_rotation_reuse_detection_and_logout(
         json={
             "full_name": "Token Tester",
             "email": "tokens@example.com",
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": "household",
         },
     ).json()
@@ -243,7 +243,7 @@ def test_refresh_rotation_reuse_detection_and_logout(
     # Fresh login + logout revokes token
     login_data = client.post(
         "/api/v1/auth/login",
-        json={"identifier": "tokens@example.com", "password": "Password123!"},
+        json={"identifier": "tokens@example.com", "password": "KabadiPassphrase2026!"},
     ).json()
     refresh_3 = login_data["refresh_token"]
 
@@ -262,7 +262,7 @@ def test_server_side_rbac_enforcement(auth_client: tuple[TestClient, sessionmake
         json={
             "full_name": "Household User",
             "email": "house@example.com",
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": "household",
         },
     ).json()

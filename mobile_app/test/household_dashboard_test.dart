@@ -310,7 +310,6 @@ void main() {
           find.text('ScrapDNA Passport'),
           ScrapDnaScreen,
         );
-        await verifyPushedScreen(find.text('Kabadi AI'), KabadiAIScreen);
         await verifyPushedScreen(
           find.text('Recycling History & Impact'),
           HouseholdHistoryScreen,
@@ -319,6 +318,17 @@ void main() {
           find.textContaining('Settlement: Plastic'),
           PickupsScreen,
         );
+
+        // Global Floating Kabadi AI opens expandable chat panel & launches KabadiAIScreen
+        final floatingLauncher = find.text('Kabadi AI');
+        expect(floatingLauncher, findsOneWidget);
+        await tester.tap(floatingLauncher);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Open Full Chat & Voice'));
+        await tester.pumpAndSettle();
+        expect(find.byType(KabadiAIScreen), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
 
         // Tab switches: Scan Waste (1), Find Recyclers (2), Account (3)
         await tester.ensureVisible(find.text('Scan Waste'));

@@ -32,10 +32,33 @@ class RecyclerProfileUpsertRequest(BaseModel):
     license_number: Optional[str] = Field(default=None, max_length=80)
 
 
-class RecyclerVerifyRequest(BaseModel):
-    """Admin verification toggle payload."""
+VALID_VERIFICATION_STATUSES = {
+    "submitted",
+    "pending",
+    "verified",
+    "rejected",
+    "resubmitted",
+}
 
-    is_verified: bool = True
+
+class RecyclerVerifyRequest(BaseModel):
+    """Admin verification approval/rejection payload."""
+
+    is_verified: Optional[bool] = None
+    verification_status: Optional[str] = None
+    admin_remarks: Optional[str] = Field(default=None, max_length=1000)
+
+    @field_validator("verification_status")
+    @classmethod
+    def _validate_ver_status(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip().lower()
+        if cleaned not in VALID_VERIFICATION_STATUSES:
+            raise ValueError(
+                "verification_status must be submitted, pending, verified, rejected, or resubmitted."
+            )
+        return cleaned
 
 
 class RecyclerProfileOut(BaseModel):
@@ -54,29 +77,42 @@ class RecyclerProfileOut(BaseModel):
     doorstep_pickup: bool
     license_number: Optional[str] = None
     is_verified: bool
+    verification_status: str = "pending"
+    admin_remarks: Optional[str] = None
+    has_evidence: bool = False
+    submitted_at: Optional[datetime] = None
+    reviewed_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
 
     @classmethod
-    def from_orm_row(cls, row) -> "RecyclerProfileOut":
+    def from_orm_row(cls, row, *, include_private: bool = False) -> "RecyclerProfileOut":
         try:
             cats = json.loads(row.accepted_categories_json or "[]")
             if not isinstance(cats, list):
                 cats = []
         except Exception:
             cats = []
+        ver_status = getattr(row, "verification_status", None) or (
+            "verified" if row.is_verified else "pending"
+        )
         return cls(
             id=row.id,
             user_id=row.user_id,
             facility_name=row.facility_name,
             city=row.city,
             area=row.area,
-            address_line=row.address_line,
+            address_line=row.address_line if include_private else None,
             accepted_categories=[str(c) for c in cats],
             operating_hours=row.operating_hours,
             doorstep_pickup=row.doorstep_pickup,
-            license_number=row.license_number,
+            license_number=row.license_number if include_private else None,
             is_verified=row.is_verified,
+            verification_status=ver_status,
+            admin_remarks=getattr(row, "admin_remarks", None) if include_private else None,
+            has_evidence=bool(getattr(row, "evidence_path", None)) if include_private else False,
+            submitted_at=getattr(row, "submitted_at", None),
+            reviewed_at=getattr(row, "reviewed_at", None),
             created_at=row.created_at,
             updated_at=row.updated_at,
         )

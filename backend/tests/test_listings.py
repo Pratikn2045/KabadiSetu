@@ -1,4 +1,4 @@
-"""Tests for Phase 2 Household Waste Listings CRUD, RBAC, and VisionScan history."""
+﻿"""Tests for Phase 2 Household Waste Listings CRUD, RBAC, and VisionScan history."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def _register_user(client: TestClient, *, email: str, role: str, name: str) -> s
         json={
             "full_name": name,
             "email": email,
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": role,
             "city": "Pune",
             "area": "Kothrud",

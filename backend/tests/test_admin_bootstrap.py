@@ -1,4 +1,4 @@
-"""Automated tests for secure initial Admin CLI bootstrap and role boundaries."""
+﻿"""Automated tests for secure initial Admin CLI bootstrap and role boundaries."""
 
 from __future__ import annotations
 
@@ -143,7 +143,7 @@ def test_bootstrap_protects_existing_users_and_blocks_public_promotion(test_db_a
                 db,
                 full_name="Attempt Admin",
                 email="user@kabadisetu.in",
-                password="AdminPass123!",
+                password="KabadiAdminPassphrase123!",
             )
         db.rollback()
         kept = db.query(User).filter(User.email == "user@kabadisetu.in").first()
@@ -152,7 +152,7 @@ def test_bootstrap_protects_existing_users_and_blocks_public_promotion(test_db_a
 
     # Confirmation refusal writes nothing
     prompts = iter(["Cancel Admin", "cancel@kabadisetu.in", "NO"])
-    secrets_iter = iter(["ValidPass123!", "ValidPass123!"])
+    secrets_iter = iter(["KabadiValidPassphrase2026!", "KabadiValidPassphrase2026!"])
     abort_code = run_interactive_bootstrap(
         db_factory=SessionFactory,
         database_url=db_url,
@@ -170,7 +170,7 @@ def test_bootstrap_protects_existing_users_and_blocks_public_promotion(test_db_a
         json={
             "full_name": "Rogue Admin",
             "email": "rogue@kabadisetu.in",
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": "admin",
         },
     )

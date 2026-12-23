@@ -1,4 +1,4 @@
-"""End-to-end tests for Kabadiwala Listing Discovery, Offers, Assignment, and Completion."""
+﻿"""End-to-end tests for Kabadiwala Listing Discovery, Offers, Assignment, and Completion."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def _register(client: TestClient, *, email: str, role: str, name: str) -> str:
         json={
             "full_name": name,
             "email": email,
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": role,
             "city": "Pune",
         },

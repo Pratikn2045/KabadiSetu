@@ -203,11 +203,11 @@ def list_pickups(
             )
         )
     elif current_user.role == UserRole.recycler.value:
-        query = query.filter(
-            PickupRequest.status.in_(
-                [PickupStatus.collected.value, PickupStatus.completed.value]
-            )
+        linked_pickup_ids = db.query(RecyclerBatch.pickup_id).filter(
+            RecyclerBatch.recycler_user_id == current_user.id,
+            RecyclerBatch.pickup_id.isnot(None),
         )
+        query = query.filter(PickupRequest.id.in_(linked_pickup_ids))
 
     if status_filter:
         query = query.filter(PickupRequest.status == status_filter.strip().lower())

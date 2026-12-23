@@ -32,7 +32,7 @@ KABADI_AI_PROVIDER=auto   # auto | openai | gemini
 OPENAI_API_KEY=<server_only_key>
 OPENAI_MODEL=gpt-4o-mini
 GEMINI_API_KEY=<server_only_key>
-GEMINI_MODEL=gemini-2.0-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 
 # YOLOv8 Vision Model
 YOLO_MODEL_PATH=ai_vision/models/best.pt
@@ -101,7 +101,7 @@ cd c:\KabadiSetu\backend
 
 - Supported server-side providers:
   - **OpenAI** (`OPENAI_API_KEY`, `OPENAI_MODEL`, requires `openai` package)
-  - **Google Gemini** (`GEMINI_API_KEY`, `GEMINI_MODEL`, via HTTPS REST)
+  - **Google Gemini** (`GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, via HTTPS REST `v1beta/models/{model}:generateContent` with `x-goog-api-key` header)
 - Selection is controlled via `KABADI_AI_PROVIDER` (`auto`, `openai`, or `gemini`).
 - When no live API key is configured, `GET /api/v1/kabadi-ai/status` reports `llm_configured: false` and `POST /api/v1/kabadi-ai/ask` serves multilingual document retrieval (`en`, `hi`, `mr`) with citations.
 

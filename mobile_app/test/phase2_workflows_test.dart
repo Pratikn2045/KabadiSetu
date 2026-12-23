@@ -268,7 +268,8 @@ void main() {
     await tester.tap(find.text('My Facility'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Eligible Listings'), findsOneWidget);
-    expect(find.text('Pickups & Transactions'), findsOneWidget);
+    expect(find.text('Collector Auctions'), findsOneWidget);
+    expect(find.text('Intake Pickups & Transactions'), findsOneWidget);
+    expect(find.text('Eligible Listings'), findsNothing);
   });
 }

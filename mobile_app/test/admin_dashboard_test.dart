@@ -140,7 +140,7 @@ void main() {
 
       WorkerWelfareService.instance.setHttpClientForTest(
         MockClient((req) async {
-          if (req.url.path.endsWith('/programme/analytics')) {
+          if (req.url.path.endsWith('/worker-welfare/admin/analytics')) {
             return http.Response(
               jsonEncode({
                 'enrolled_workers_count': 18,
@@ -178,6 +178,7 @@ void main() {
         expect(find.text('recycler.verified'), findsOneWidget);
         expect(find.text('Scrap Auctions'), findsWidgets);
         expect(find.text('Open Governance Workspace'), findsOneWidget);
+        expect(find.text('Enrolled Workers: 18'), findsOneWidget);
         expect(tester.takeException(), isNull);
       }
 

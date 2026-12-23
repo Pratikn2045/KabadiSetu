@@ -1,4 +1,4 @@
-"""Unit and integration tests for Collective Scrap Pooling & Smart Matching (Phase 2)."""
+﻿"""Unit and integration tests for Collective Scrap Pooling & Smart Matching (Phase 2)."""
 
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ def _register(
         json={
             "full_name": name,
             "email": email,
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": role,
             "city": city,
             "area": area,

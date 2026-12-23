@@ -77,6 +77,12 @@ class UserModel {
   final UserRole role;
   final String? city;
   final String? area;
+  final String? pickupAddress;
+  final String? pickupPreferences;
+  final String preferredLanguage;
+  final bool notificationsEnabled;
+  final String? collectorSubtype;
+  final bool mfaEnabled;
   final bool isActive;
   final bool isVerified;
   final AuthSessionType sessionType;
@@ -90,6 +96,12 @@ class UserModel {
     this.role = UserRole.household,
     this.city,
     this.area,
+    this.pickupAddress,
+    this.pickupPreferences,
+    this.preferredLanguage = 'en',
+    this.notificationsEnabled = true,
+    this.collectorSubtype,
+    this.mfaEnabled = false,
     this.isActive = true,
     this.isVerified = false,
     this.sessionType = AuthSessionType.authenticated,
@@ -123,6 +135,12 @@ class UserModel {
       role: UserRoleExtension.fromApi(json['role'] as String?),
       city: json['city'] as String?,
       area: json['area'] as String?,
+      pickupAddress: json['pickup_address'] as String?,
+      pickupPreferences: json['pickup_preferences'] as String?,
+      preferredLanguage: (json['preferred_language'] as String?) ?? 'en',
+      notificationsEnabled: (json['notifications_enabled'] as bool?) ?? true,
+      collectorSubtype: json['collector_subtype'] as String?,
+      mfaEnabled: (json['mfa_enabled'] as bool?) ?? false,
       isActive: (json['is_active'] as bool?) ?? true,
       isVerified: (json['is_verified'] as bool?) ?? false,
       sessionType: AuthSessionType.authenticated,
@@ -138,6 +156,12 @@ class UserModel {
       'role': role.apiValue,
       'city': city,
       'area': area,
+      'pickup_address': pickupAddress,
+      'pickup_preferences': pickupPreferences,
+      'preferred_language': preferredLanguage,
+      'notifications_enabled': notificationsEnabled,
+      'collector_subtype': collectorSubtype,
+      'mfa_enabled': mfaEnabled,
       'is_active': isActive,
       'is_verified': isVerified,
     };

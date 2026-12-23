@@ -60,8 +60,21 @@ class User(Base):
     )
     city: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     area: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    pickup_address: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    pickup_preferences: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    preferred_language: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="en"
+    )
+    notifications_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    collector_subtype: Mapped[Optional[str]] = mapped_column(
+        String(40), nullable=True
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    mfa_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    mfa_secret: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
@@ -135,4 +148,30 @@ class AuditLog(Base):
 
     __table_args__ = (
         Index("ix_audit_resource", "resource_type", "resource_id"),
+    )
+
+
+class PasswordResetToken(Base):
+    """Expiring single-use password reset token hashes."""
+
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid_str)
+    user_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    token_hash: Mapped[str] = mapped_column(
+        String(64), unique=True, index=True, nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    used_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow
     )

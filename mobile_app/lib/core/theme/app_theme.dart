@@ -170,13 +170,13 @@ class AppTheme {
           letterSpacing: -0.3,
         ),
         headlineMedium: TextStyle(
-          fontSize: 22,
+          fontSize: 24,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
           letterSpacing: -0.2,
         ),
         titleLarge: TextStyle(
-          fontSize: 18,
+          fontSize: 19,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
         ),
@@ -192,10 +192,10 @@ class AppTheme {
           height: 1.5,
         ),
         bodyMedium: TextStyle(
-          fontSize: 14,
+          fontSize: 14.5,
           fontWeight: FontWeight.w400,
           color: AppColors.textSecondary,
-          height: 1.45,
+          height: 1.48,
         ),
         labelLarge: TextStyle(
           fontSize: 14,

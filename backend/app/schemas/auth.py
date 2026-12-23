@@ -7,7 +7,18 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core.security import validate_password_policy
+
 SELF_REGISTER_ROLES = {"household", "kabadiwala", "recycler"}
+ALLOWED_COLLECTOR_SUBTYPES = {
+    "independent_collector",
+    "door_to_door",
+    "waste_picker",
+    "scrap_aggregator",
+    "sorting_worker",
+    "other",
+}
+ALLOWED_LANGUAGES = {"en", "hi", "mr"}
 
 
 def normalize_email(value: Optional[str]) -> Optional[str]:
@@ -30,10 +41,16 @@ class RegisterRequest(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=120)
     email: Optional[str] = Field(default=None, max_length=255)
     phone: Optional[str] = Field(default=None, max_length=32)
-    password: str = Field(..., min_length=8, max_length=128)
+    password: str = Field(..., min_length=15, max_length=128)
     role: str = Field(default="household")
+    collector_subtype: Optional[str] = Field(default=None, max_length=40)
     city: Optional[str] = Field(default=None, max_length=100)
     area: Optional[str] = Field(default=None, max_length=120)
+
+    @field_validator("password")
+    @classmethod
+    def _validate_passphrase(cls, v: str) -> str:
+        return validate_password_policy(v)
 
     @field_validator("full_name")
     @classmethod
@@ -83,18 +100,33 @@ class RegisterRequest(BaseModel):
         cleaned = v.strip()
         return cleaned or None
 
+    @field_validator("collector_subtype")
+    @classmethod
+    def _validate_subtype(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip().lower()
+        if not cleaned:
+            return None
+        if cleaned not in ALLOWED_COLLECTOR_SUBTYPES:
+            raise ValueError("Invalid collector subtype.")
+        return cleaned
+
     @model_validator(mode="after")
-    def _require_email_or_phone(self) -> "RegisterRequest":
+    def _validate_collector_fields(self) -> "RegisterRequest":
         if not self.email and not self.phone:
             raise ValueError("Either email or phone number is required.")
+        if self.role != "kabadiwala":
+            self.collector_subtype = None
         return self
 
 
 class LoginRequest(BaseModel):
-    """Credentials payload supporting login via email or phone."""
+    """Credentials payload supporting login via email or phone (role never accepted from client)."""
 
     identifier: str = Field(..., min_length=3, max_length=255)
     password: str = Field(..., min_length=1, max_length=128)
+    mfa_code: Optional[str] = Field(default=None, max_length=16)
 
     @field_validator("identifier")
     @classmethod
@@ -124,6 +156,11 @@ class ProfileUpdateRequest(BaseModel):
     phone: Optional[str] = Field(default=None, max_length=32)
     city: Optional[str] = Field(default=None, max_length=100)
     area: Optional[str] = Field(default=None, max_length=120)
+    pickup_address: Optional[str] = Field(default=None, max_length=400)
+    pickup_preferences: Optional[str] = Field(default=None, max_length=400)
+    preferred_language: Optional[str] = Field(default=None, max_length=8)
+    notifications_enabled: Optional[bool] = None
+    collector_subtype: Optional[str] = Field(default=None, max_length=40)
 
     @field_validator("full_name")
     @classmethod
@@ -145,7 +182,7 @@ class ProfileUpdateRequest(BaseModel):
                 raise ValueError("Phone number must contain 8 to 15 digits.")
         return cleaned
 
-    @field_validator("city", "area")
+    @field_validator("city", "area", "pickup_address", "pickup_preferences")
     @classmethod
     def _clean_location(cls, v: Optional[str]) -> Optional[str]:
         if v is None:
@@ -153,9 +190,75 @@ class ProfileUpdateRequest(BaseModel):
         cleaned = v.strip()
         return cleaned or None
 
+    @field_validator("preferred_language")
+    @classmethod
+    def _validate_lang(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip().lower()
+        if cleaned not in ALLOWED_LANGUAGES:
+            raise ValueError("preferred_language must be one of: en, hi, mr.")
+        return cleaned
+
+    @field_validator("collector_subtype")
+    @classmethod
+    def _validate_profile_subtype(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip().lower()
+        if not cleaned:
+            return None
+        if cleaned not in ALLOWED_COLLECTOR_SUBTYPES:
+            raise ValueError("Invalid collector subtype.")
+        return cleaned
+
+
+class ChangePasswordRequest(BaseModel):
+    """Authenticated password/passphrase upgrade request."""
+
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=15, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def _validate_new_passphrase(cls, v: str) -> str:
+        return validate_password_policy(v)
+
+
+class PasswordResetRequest(BaseModel):
+    """Initiates an expiring password reset token for an email/phone identifier."""
+
+    identifier: str = Field(..., min_length=3, max_length=255)
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    """Completes a password reset with a valid opaque token and new passphrase."""
+
+    token: str = Field(..., min_length=16, max_length=256)
+    new_password: str = Field(..., min_length=15, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def _validate_reset_passphrase(cls, v: str) -> str:
+        return validate_password_policy(v)
+
+
+class AdminMfaSetupResponse(BaseModel):
+    """Secret & provisioning URI for Admin TOTP enrollment."""
+
+    mfa_enabled: bool
+    secret: str
+    otpauth_uri: str
+
+
+class AdminMfaVerifyRequest(BaseModel):
+    """Confirms Admin TOTP enrollment with a live 6-digit code."""
+
+    code: str = Field(..., min_length=6, max_length=16)
+
 
 class UserOut(BaseModel):
-    """Serialized public/authenticated user profile (never exposes password_hash)."""
+    """Serialized public/authenticated user profile (never exposes password_hash or mfa_secret)."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -166,8 +269,14 @@ class UserOut(BaseModel):
     role: str
     city: Optional[str] = None
     area: Optional[str] = None
+    pickup_address: Optional[str] = None
+    pickup_preferences: Optional[str] = None
+    preferred_language: str = "en"
+    notifications_enabled: bool = True
+    collector_subtype: Optional[str] = None
     is_active: bool
     is_verified: bool
+    mfa_enabled: bool = False
     created_at: datetime
     updated_at: datetime
 

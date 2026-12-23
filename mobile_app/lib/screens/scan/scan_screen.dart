@@ -562,6 +562,7 @@ class _ScanScreenState extends State<ScanScreen> {
   Widget _buildBackendUnavailableCard() {
     final image = _controller.selectedImage;
     final response = _controller.lastResponse;
+    final bool isTimeout = response?.status == WasteDetectionStatus.timeout;
 
     return AppCard(
       backgroundColor: Colors.white,
@@ -590,8 +591,8 @@ class _ScanScreenState extends State<ScanScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.cloud_off_rounded,
+                Icon(
+                  isTimeout ? Icons.timer_off_rounded : Icons.cloud_off_rounded,
                   color: AppColors.warning,
                   size: 22,
                 ),
@@ -600,9 +601,11 @@ class _ScanScreenState extends State<ScanScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'AI Recognition Currently Unavailable',
-                        style: TextStyle(
+                      Text(
+                        isTimeout
+                            ? 'AI Recognition Timed Out'
+                            : 'AI Recognition Currently Unavailable',
+                        style: const TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.bold,
                           color: AppColors.textPrimary,
@@ -673,27 +676,54 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   Widget _buildErrorCard() {
+    final lastResp = _controller.lastResponse;
+    final msg = _controller.errorMessage ?? 'An unexpected error occurred.';
+    final lowerMsg = msg.toLowerCase();
+    final bool isTimeout = lastResp?.status == WasteDetectionStatus.timeout ||
+        lowerMsg.contains('timed out') ||
+        lowerMsg.contains('timeout');
+    final bool isImageError = !isTimeout &&
+        (lowerMsg.contains('unsupported') ||
+            lowerMsg.contains('valid readable image') ||
+            lowerMsg.contains('empty') ||
+            lowerMsg.contains('too large') ||
+            lowerMsg.contains('mb limit'));
+
+    final IconData icon = isTimeout
+        ? Icons.timer_off_rounded
+        : isImageError
+            ? Icons.broken_image_outlined
+            : Icons.error_outline_rounded;
+    final Color toneColor = isTimeout ? AppColors.warning : AppColors.error;
+    final Color toneBg =
+        isTimeout ? AppColors.warningContainer : AppColors.errorContainer;
+    final String heading = isTimeout
+        ? 'AI Recognition Timed Out'
+        : isImageError
+            ? 'Unsupported or Invalid Image'
+            : 'Unable to Complete Scan';
+
     return AppCard(
-      borderSide: BorderSide(color: AppColors.error.withValues(alpha: 0.4)),
+      borderSide: BorderSide(color: toneColor.withValues(alpha: 0.4)),
       padding: const EdgeInsets.all(18),
       child: Column(
         children: [
           Container(
             padding: const EdgeInsets.all(12),
-            decoration: const BoxDecoration(
-              color: AppColors.errorContainer,
+            decoration: BoxDecoration(
+              color: toneBg,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.error_outline_rounded,
-              color: AppColors.error,
+            child: Icon(
+              icon,
+              color: toneColor,
               size: 32,
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Unable to Complete Scan',
-            style: TextStyle(
+          Text(
+            heading,
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
@@ -701,7 +731,7 @@ class _ScanScreenState extends State<ScanScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            _controller.errorMessage ?? 'An unexpected error occurred.',
+            msg,
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 13,

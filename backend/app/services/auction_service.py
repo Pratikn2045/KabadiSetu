@@ -586,53 +586,10 @@ def _release_locked_lot(db: Session, auction: ScrapAuction) -> None:
 
 
 def get_eligible_sources(db: Session, current_user: User) -> AuctionEligibleSourcesOut:
-    """Return unallocated listings, collector inventory lots, or approved completed pools."""
+    """Return unallocated collector inventory lots and approved completed pools."""
     listings_out: List[EligibleListingSourceOut] = []
     inventory_out: List[EligibleInventorySourceOut] = []
     pools_out: List[EligiblePoolSourceOut] = []
-
-    if current_user.role in (UserRole.household.value, UserRole.admin.value):
-        active_listing_auction_ids = set(
-            db.scalars(
-                select(ScrapAuction.waste_listing_id).where(
-                    ScrapAuction.waste_listing_id.is_not(None),
-                    ScrapAuction.status.in_(ACTIVE_AUCTION_LOCK_STATUSES),
-                )
-            ).all()
-        )
-        listing_query = select(WasteListing).where(
-            WasteListing.status == ListingStatus.open.value
-        )
-        if not _is_admin(current_user):
-            listing_query = listing_query.where(
-                WasteListing.household_id == current_user.id
-            )
-        listings = db.scalars(listing_query.order_by(WasteListing.created_at.desc())).all()
-        for item in listings:
-            if item.id in active_listing_auction_ids:
-                continue
-            active_pickup = db.scalar(
-                select(PickupRequest.id).where(
-                    PickupRequest.listing_id == item.id,
-                    PickupRequest.status != PickupStatus.cancelled.value,
-                )
-            )
-            if active_pickup:
-                continue
-            listings_out.append(
-                EligibleListingSourceOut(
-                    id=item.id,
-                    title=item.title,
-                    category=item.category,
-                    estimated_weight_kg=quantize_qty(item.estimated_weight_kg),
-                    condition=item.condition,
-                    city=item.city,
-                    area=item.area,
-                    image_url=f"/api/v1/listings/{item.id}/image"
-                    if item.image_path
-                    else None,
-                )
-            )
 
     if current_user.role in (UserRole.kabadiwala.value, UserRole.admin.value):
         inv_query = select(CollectorInventoryItem).where(
@@ -726,15 +683,26 @@ def create_auction(
     current_user: User,
     payload: AuctionCreateRequest,
 ) -> ScrapAuctionDetailOut:
-    """Create and optionally open an individual or collective scrap auction."""
+    """Create and optionally open a Collector-mediated individual or collective scrap auction."""
     if current_user.role not in (
-        UserRole.household.value,
         UserRole.kabadiwala.value,
         UserRole.admin.value,
     ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only households, collectors, or admins may create scrap auctions.",
+            detail=(
+                "Direct Household-to-Recycler auctions are disabled. Households "
+                "transact with Collectors via listings & pickups, and Collectors "
+                "or Collector Groups launch Recycler auctions."
+            ),
+        )
+    if payload.waste_listing_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Raw household waste listings cannot be auctioned directly to "
+                "recyclers. Collectors must collect and pool material first."
+            ),
         )
 
     now = _utcnow()
@@ -932,9 +900,20 @@ def create_auction(
                 detail="This completed pool has no committed contributions.",
             )
         if not all(c.member_approved_for_commit for c in contribs):
+            pending_ids = [
+                c.collector_user_id for c in contribs if not c.member_approved_for_commit
+            ]
+            pending_users = _user_map(db, pending_ids)
+            missing_names = [
+                pending_users[uid].full_name if uid in pending_users else uid
+                for uid in dict.fromkeys(pending_ids)
+            ]
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="All pool contributors must confirm commit approval before collective auctioning.",
+                detail=(
+                    "All pool contributors must confirm commit approval before "
+                    f"collective auctioning. Pending approval from: {', '.join(missing_names)}."
+                ),
             )
 
         pooled_total = quantize_qty(
@@ -1051,6 +1030,16 @@ async def upload_auction_image(
     auction = db.get(ScrapAuction, auction_id)
     if not auction:
         raise HTTPException(status_code=404, detail="Auction not found.")
+
+    if current_user.role == UserRole.recycler.value:
+        seller_user = db.get(User, auction.seller_user_id)
+        if auction.waste_listing_id or (
+            seller_user is not None and seller_user.role == UserRole.household.value
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Recyclers may only access Collector-mediated auctions.",
+            )
     if not _can_manage_auction(db, auction, current_user):
         raise HTTPException(status_code=403, detail="Not authorized to update auction image.")
     if auction.status in ("settled", "cancelled", "no_award"):
@@ -1163,17 +1152,23 @@ def list_auctions(
             )
         else:
             query = query.where(ScrapAuction.seller_user_id == current_user.id)
-    elif current_user.role == UserRole.recycler.value and not auction_status:
-        # By default recyclers browsing marketplace see open auctions and auctions they bid on
-        bid_auction_ids = select(AuctionBid.auction_id).where(
-            AuctionBid.recycler_user_id == current_user.id
-        )
+    elif current_user.role == UserRole.recycler.value:
+        # Collector-mediated marketplace: recyclers see ONLY collector/group/admin auctions.
+        household_ids = select(User.id).where(User.role == UserRole.household.value)
         query = query.where(
-            or_(
-                ScrapAuction.status == "open",
-                ScrapAuction.id.in_(bid_auction_ids),
-            )
+            ScrapAuction.waste_listing_id.is_(None),
+            ScrapAuction.seller_user_id.not_in(household_ids),
         )
+        if not auction_status:
+            bid_auction_ids = select(AuctionBid.auction_id).where(
+                AuctionBid.recycler_user_id == current_user.id
+            )
+            query = query.where(
+                or_(
+                    ScrapAuction.status == "open",
+                    ScrapAuction.id.in_(bid_auction_ids),
+                )
+            )
 
     rows = db.scalars(query.order_by(ScrapAuction.created_at.desc())).all()
     users = _user_map(db, [r.seller_user_id for r in rows])
@@ -1190,6 +1185,16 @@ def get_auction_detail(
     auction = db.get(ScrapAuction, auction_id)
     if not auction:
         raise HTTPException(status_code=404, detail="Auction not found.")
+
+    if current_user.role == UserRole.recycler.value:
+        seller_user = db.get(User, auction.seller_user_id)
+        if auction.waste_listing_id or (
+            seller_user is not None and seller_user.role == UserRole.household.value
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Recyclers may only access Collector-mediated auctions.",
+            )
 
     if _sync_auction_clock(db, auction):
         db.commit()
@@ -1277,6 +1282,16 @@ def open_auction(db: Session, auction_id: str, current_user: User) -> ScrapAucti
     )
     if not auction:
         raise HTTPException(status_code=404, detail="Auction not found.")
+
+    if current_user.role == UserRole.recycler.value:
+        seller_user = db.get(User, auction.seller_user_id)
+        if auction.waste_listing_id or (
+            seller_user is not None and seller_user.role == UserRole.household.value
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Recyclers may only access Collector-mediated auctions.",
+            )
     if not _can_manage_auction(db, auction, current_user):
         raise HTTPException(status_code=403, detail="Not authorized to open this auction.")
     if auction.status != "draft":
@@ -1314,6 +1329,16 @@ def close_auction(
     )
     if not auction:
         raise HTTPException(status_code=404, detail="Auction not found.")
+
+    if current_user.role == UserRole.recycler.value:
+        seller_user = db.get(User, auction.seller_user_id)
+        if auction.waste_listing_id or (
+            seller_user is not None and seller_user.role == UserRole.household.value
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Recyclers may only access Collector-mediated auctions.",
+            )
     if not _can_manage_auction(db, auction, current_user):
         raise HTTPException(status_code=403, detail="Not authorized to close this auction.")
 
@@ -1351,6 +1376,16 @@ def cancel_auction(
     )
     if not auction:
         raise HTTPException(status_code=404, detail="Auction not found.")
+
+    if current_user.role == UserRole.recycler.value:
+        seller_user = db.get(User, auction.seller_user_id)
+        if auction.waste_listing_id or (
+            seller_user is not None and seller_user.role == UserRole.household.value
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Recyclers may only access Collector-mediated auctions.",
+            )
     if not _can_manage_auction(db, auction, current_user):
         raise HTTPException(status_code=403, detail="Not authorized to cancel this auction.")
     if auction.status in ("settled", "cancelled", "no_award"):
@@ -1409,6 +1444,16 @@ def mark_no_award(
     )
     if not auction:
         raise HTTPException(status_code=404, detail="Auction not found.")
+
+    if current_user.role == UserRole.recycler.value:
+        seller_user = db.get(User, auction.seller_user_id)
+        if auction.waste_listing_id or (
+            seller_user is not None and seller_user.role == UserRole.household.value
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Recyclers may only access Collector-mediated auctions.",
+            )
     if not _can_manage_auction(db, auction, current_user):
         raise HTTPException(status_code=403, detail="Not authorized to decline auction awards.")
 
@@ -1488,10 +1533,32 @@ def submit_or_revise_bid(
     if not auction:
         raise HTTPException(status_code=404, detail="Auction not found.")
 
+    if current_user.role == UserRole.recycler.value:
+        seller_user = db.get(User, auction.seller_user_id)
+        if auction.waste_listing_id or (
+            seller_user is not None and seller_user.role == UserRole.household.value
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Recyclers may only access Collector-mediated auctions.",
+            )
+
     if auction.seller_user_id == current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Sellers cannot bid on their own auction.",
+        )
+
+    seller_user = db.get(User, auction.seller_user_id)
+    if auction.waste_listing_id or (
+        seller_user is not None and seller_user.role == UserRole.household.value
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Direct Household-to-Recycler bidding is disabled under the "
+                "Collector-mediated marketplace model."
+            ),
         )
 
     if _sync_auction_clock(db, auction):
@@ -1634,6 +1701,16 @@ def withdraw_bid(db: Session, auction_id: str, current_user: User) -> AuctionBid
     if not auction:
         raise HTTPException(status_code=404, detail="Auction not found.")
 
+    if current_user.role == UserRole.recycler.value:
+        seller_user = db.get(User, auction.seller_user_id)
+        if auction.waste_listing_id or (
+            seller_user is not None and seller_user.role == UserRole.household.value
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Recyclers may only access Collector-mediated auctions.",
+            )
+
     if _sync_auction_clock(db, auction):
         db.commit()
         raise HTTPException(
@@ -1699,6 +1776,16 @@ def get_offer_comparison(
     auction = db.get(ScrapAuction, auction_id)
     if not auction:
         raise HTTPException(status_code=404, detail="Auction not found.")
+
+    if current_user.role == UserRole.recycler.value:
+        seller_user = db.get(User, auction.seller_user_id)
+        if auction.waste_listing_id or (
+            seller_user is not None and seller_user.role == UserRole.household.value
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Recyclers may only access Collector-mediated auctions.",
+            )
 
     if _sync_auction_clock(db, auction):
         db.commit()
@@ -1810,6 +1897,16 @@ def award_auction(
     )
     if not auction:
         raise HTTPException(status_code=404, detail="Auction not found.")
+
+    if current_user.role == UserRole.recycler.value:
+        seller_user = db.get(User, auction.seller_user_id)
+        if auction.waste_listing_id or (
+            seller_user is not None and seller_user.role == UserRole.household.value
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Recyclers may only access Collector-mediated auctions.",
+            )
     if not _can_manage_auction(db, auction, current_user):
         raise HTTPException(status_code=403, detail="Not authorized to award this auction.")
 
@@ -1913,6 +2010,16 @@ def update_fulfillment(
     )
     if not auction:
         raise HTTPException(status_code=404, detail="Auction not found.")
+
+    if current_user.role == UserRole.recycler.value:
+        seller_user = db.get(User, auction.seller_user_id)
+        if auction.waste_listing_id or (
+            seller_user is not None and seller_user.role == UserRole.household.value
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Recyclers may only access Collector-mediated auctions.",
+            )
     award = db.scalar(
         with_row_lock(select(AuctionAward).where(AuctionAward.auction_id == auction.id), db)
     )
@@ -2004,6 +2111,16 @@ def record_settlement_payment(
     )
     if not auction:
         raise HTTPException(status_code=404, detail="Auction not found.")
+
+    if current_user.role == UserRole.recycler.value:
+        seller_user = db.get(User, auction.seller_user_id)
+        if auction.waste_listing_id or (
+            seller_user is not None and seller_user.role == UserRole.household.value
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Recyclers may only access Collector-mediated auctions.",
+            )
     award = db.scalar(
         with_row_lock(select(AuctionAward).where(AuctionAward.auction_id == auction.id), db)
     )
@@ -2137,6 +2254,16 @@ def confirm_contributor_payout(
     )
     if not auction:
         raise HTTPException(status_code=404, detail="Auction not found.")
+
+    if current_user.role == UserRole.recycler.value:
+        seller_user = db.get(User, auction.seller_user_id)
+        if auction.waste_listing_id or (
+            seller_user is not None and seller_user.role == UserRole.household.value
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Recyclers may only access Collector-mediated auctions.",
+            )
     if not _can_manage_auction(db, auction, current_user):
         raise HTTPException(
             status_code=403,

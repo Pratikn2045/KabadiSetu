@@ -141,13 +141,13 @@ void main() {
   testWidgets(
       'Seller sees sealed-bid notice pre-close, top-tie comparison post-close, and responsive layout on 1440px and 390px',
       (tester) async {
-    await _signInWithRole('household', 'Asha Household');
+    await _signInWithRole('kabadiwala', 'Raju Collector');
 
     final openAuc = _auctionJson(
       id: 'auc-open',
       code: 'AUC-1001',
       kind: 'individual',
-      sellerId: 'user-household',
+      sellerId: 'user-kabadiwala',
       title: 'Clean PET Bottles Bundle',
       status: 'open',
       sealedHidden: true,
@@ -157,7 +157,7 @@ void main() {
       id: 'auc-closed',
       code: 'AUC-1002',
       kind: 'individual',
-      sellerId: 'user-household',
+      sellerId: 'user-kabadiwala',
       title: 'Sorted HDPE Cans',
       status: 'closed',
       sealedHidden: false,

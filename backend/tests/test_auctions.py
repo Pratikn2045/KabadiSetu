@@ -64,7 +64,7 @@ def _register(
         json={
             "full_name": name,
             "email": email,
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": role,
             "city": city,
             "area": area,
@@ -85,7 +85,7 @@ def _create_admin(session_factory: sessionmaker, email: str = "auc.admin@example
         admin = User(
             full_name="Auction Admin",
             email=email,
-            password_hash=hash_password("Password123!"),
+            password_hash=hash_password("KabadiPassphrase2026!"),
             role=UserRole.admin.value,
             city="Pune",
             area="Kothrud",
@@ -99,7 +99,7 @@ def _create_admin(session_factory: sessionmaker, email: str = "auc.admin@example
 def _login(client: TestClient, email: str) -> dict:
     resp = client.post(
         "/api/v1/auth/login",
-        json={"identifier": email, "password": "Password123!"},
+        json={"identifier": email, "password": "KabadiPassphrase2026!"},
     )
     assert resp.status_code == 200, resp.text
     return resp.json()
@@ -155,7 +155,7 @@ def test_individual_auction_sealed_bidding_privacy_ties_and_lock(
     _set_recycler_profile(session_factory, r2["user"]["id"], "EcoSort Plant", city="Pune", categories_json='["plastic", "paper"]', is_verified=True)
     _set_recycler_profile(session_factory, r_wrong_city["user"]["id"], "Mumbai Mill", city="Mumbai", categories_json='["plastic"]', is_verified=True)
 
-    # Household creates an eligible open waste listing
+    # Household creates an open waste listing (must transact via Collectors, NOT direct Recycler auctions)
     listing = client.post(
         "/api/v1/listings",
         headers=_hdr(hh),
@@ -171,12 +171,14 @@ def test_individual_auction_sealed_bidding_privacy_ties_and_lock(
     assert listing.status_code == 201
     listing_id = listing.json()["id"]
 
+    # Collector-mediated enforcement: Household cannot auction raw listings to Recyclers, and Recyclers cannot browse Household listings
     sources = client.get("/api/v1/auctions/eligible-sources", headers=_hdr(hh))
     assert sources.status_code == 200
-    assert any(item["id"] == listing_id for item in sources.json()["listings"])
+    assert sources.json()["listings"] == []
+    assert client.get("/api/v1/listings", headers=_hdr(r1)).status_code == 403
 
     closes_at = (datetime.now(timezone.utc) + timedelta(hours=4)).isoformat()
-    create_resp = client.post(
+    direct_hh_resp = client.post(
         "/api/v1/auctions",
         headers=_hdr(hh),
         json={
@@ -184,6 +186,40 @@ def test_individual_auction_sealed_bidding_privacy_ties_and_lock(
             "waste_listing_id": listing_id,
             "reserve_price_total": "1000.00",
             "allowed_cities": ["Pune"],
+            "closes_at": closes_at,
+            "open_immediately": True,
+        },
+    )
+    assert direct_hh_resp.status_code == 403
+
+    # Collector logs collected material lot and launches a Collector-mediated individual auction
+    lot_resp = client.post(
+        "/api/v1/collector/business/inventory",
+        headers=_hdr(col),
+        json={
+            "material_category": "plastic",
+            "quantity": "40.000",
+            "unit": "kg",
+            "acquisition_source": "direct_purchase",
+        },
+    )
+    assert lot_resp.status_code == 201, lot_resp.text
+    lot_id = lot_resp.json()["id"]
+
+    col_sources = client.get("/api/v1/auctions/eligible-sources", headers=_hdr(col))
+    assert col_sources.status_code == 200
+    assert any(item["id"] == lot_id for item in col_sources.json()["inventory_items"])
+
+    create_resp = client.post(
+        "/api/v1/auctions",
+        headers=_hdr(col),
+        json={
+            "auction_kind": "individual",
+            "collector_inventory_item_id": lot_id,
+            "reserve_price_total": "1000.00",
+            "allowed_cities": ["Pune"],
+            "city": "Pune",
+            "area": "Kothrud",
             "closes_at": closes_at,
             "open_immediately": True,
         },
@@ -197,13 +233,14 @@ def test_individual_auction_sealed_bidding_privacy_ties_and_lock(
     assert auc["quantity"] == "40.000"
     assert auc["reserve_price_per_unit"] == "25.00"
 
-    # Double auctioning the same locked listing must fail
+    # Double auctioning the same locked inventory lot must fail (available_quantity is 0.000)
     dup_resp = client.post(
         "/api/v1/auctions",
-        headers=_hdr(hh),
+        headers=_hdr(col),
         json={
             "auction_kind": "individual",
-            "waste_listing_id": listing_id,
+            "collector_inventory_item_id": lot_id,
+            "quantity": "40.000",
             "reserve_price_total": "1000.00",
             "closes_at": closes_at,
         },
@@ -242,15 +279,15 @@ def test_individual_auction_sealed_bidding_privacy_ties_and_lock(
     assert b2.status_code == 200
 
     # Sealed-bid confidentiality before closure: neither seller, admin, nor rival recycler sees competitor bids
-    hh_detail_open = client.get(f"/api/v1/auctions/{auc_id}", headers=_hdr(hh)).json()
-    assert hh_detail_open["sealed_bids_hidden"] is True
-    assert hh_detail_open["bid_count"] == 2
-    assert hh_detail_open["bids"] == []
+    col_detail_open = client.get(f"/api/v1/auctions/{auc_id}", headers=_hdr(col)).json()
+    assert col_detail_open["sealed_bids_hidden"] is True
+    assert col_detail_open["bid_count"] == 2
+    assert col_detail_open["bids"] == []
 
     admin_detail_open = client.get(f"/api/v1/auctions/{auc_id}", headers=_hdr(admin)).json()
     assert admin_detail_open["bids"] == []
 
-    assert client.get(f"/api/v1/auctions/{auc_id}/offers", headers=_hdr(hh)).status_code == 409
+    assert client.get(f"/api/v1/auctions/{auc_id}/offers", headers=_hdr(col)).status_code == 409
 
     r1_detail_open = client.get(f"/api/v1/auctions/{auc_id}", headers=_hdr(r1)).json()
     assert r1_detail_open["bids"] == []
@@ -258,7 +295,7 @@ def test_individual_auction_sealed_bidding_privacy_ties_and_lock(
     assert len(r1_detail_open["my_bid_history"]) == 2
 
     # Close auction and reveal offer comparison with deterministic tie indicator
-    closed = client.post(f"/api/v1/auctions/{auc_id}/close", headers=_hdr(hh), json={"note": "Ready to compare"})
+    closed = client.post(f"/api/v1/auctions/{auc_id}/close", headers=_hdr(col), json={"note": "Ready to compare"})
     assert closed.status_code == 200
     closed_data = closed.json()
     assert closed_data["status"] == "closed"
@@ -280,7 +317,7 @@ def test_individual_auction_sealed_bidding_privacy_ties_and_lock(
     chosen_bid_id = b2.json()["id"]
     awarded = client.post(
         f"/api/v1/auctions/{auc_id}/award",
-        headers=_hdr(hh),
+        headers=_hdr(col),
         json={"winning_bid_id": chosen_bid_id, "selection_note": "Instant UPI preferred"},
     )
     assert awarded.status_code == 200, awarded.text
@@ -306,7 +343,7 @@ def test_individual_auction_sealed_bidding_privacy_ties_and_lock(
     # Partial then final settlement payment
     p1 = client.post(
         f"/api/v1/auctions/{auc_id}/payments",
-        headers=_hdr(hh),
+        headers=_hdr(col),
         json={"amount": "500.00", "payment_channel": "manual_cash", "notes": "Advance paid"},
     )
     assert p1.status_code == 200
@@ -317,7 +354,7 @@ def test_individual_auction_sealed_bidding_privacy_ties_and_lock(
     assert (
         client.post(
             f"/api/v1/auctions/{auc_id}/payments",
-            headers=_hdr(hh),
+            headers=_hdr(col),
             json={"amount": "800.00", "payment_channel": "manual_upi"},
         ).status_code
         == 400
@@ -325,7 +362,7 @@ def test_individual_auction_sealed_bidding_privacy_ties_and_lock(
 
     p2 = client.post(
         f"/api/v1/auctions/{auc_id}/payments",
-        headers=_hdr(hh),
+        headers=_hdr(col),
         json={"amount": "750.00", "payment_channel": "manual_upi", "reference_code": "UPI-998811"},
     )
     assert p2.status_code == 200

@@ -15,7 +15,6 @@ import '../admin/admin_dashboard_screen.dart';
 import '../auctions/auctions_screen.dart';
 import '../collector_business/collector_business_screen.dart';
 import '../collector_pooling/collector_pooling_screen.dart';
-import '../kabadi_ai/kabadi_ai_screen.dart';
 import '../listings/waste_listings_screen.dart';
 import '../negotiation/negotiation_screen.dart';
 import '../pickups/pickups_screen.dart';
@@ -529,9 +528,9 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
         onTap: () => _pushAndRefresh(const PickupsScreen()),
       ),
       _AdminModuleItem(
-        title: 'Net-Return & Kabadi AI',
-        subtitle: 'Test negotiation fairness engine, valuation & AI assistant',
-        icon: Icons.smart_toy_outlined,
+        title: 'Net-Return & Negotiation',
+        subtitle: 'Test negotiation fairness engine & valuation benchmarks',
+        icon: Icons.trending_up_outlined,
         color: const Color(0xFF1565C0),
         onTap: () => _pushAndRefresh(const NegotiationScreen()),
       ),
@@ -541,13 +540,6 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
         icon: Icons.calculate_outlined,
         color: const Color(0xFF558B2F),
         onTap: () => _pushAndRefresh(const ValuationScreen()),
-      ),
-      _AdminModuleItem(
-        title: 'Kabadi AI Assistant',
-        subtitle: 'Inspect EN / HI / MR recycling assistant responses',
-        icon: Icons.record_voice_over_outlined,
-        color: AppColors.accent,
-        onTap: () => _pushAndRefresh(const KabadiAIScreen()),
       ),
     ];
 

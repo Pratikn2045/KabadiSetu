@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_strings.dart';
@@ -29,6 +30,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _isRegisterMode = false;
   UserRole _selectedRole = UserRole.household;
+  String _collectorSubtype = 'independent_collector';
+  bool _showMfaField = false;
+  final _mfaCodeController = TextEditingController();
   bool _obscurePassword = true;
   bool _isSubmitting = false;
   String? _errorMessage;
@@ -39,6 +43,14 @@ class _LoginScreenState extends State<LoginScreen> {
     UserRole.recycler,
   ];
 
+  static const List<MapEntry<String, String>> _collectorSubtypes = [
+    MapEntry('independent_collector', 'Independent Collector'),
+    MapEntry('door_to_door_collector', 'Door-to-Door Collector'),
+    MapEntry('waste_picker', 'Waste Picker'),
+    MapEntry('scrap_aggregator', 'Scrap Aggregator'),
+    MapEntry('sorting_worker', 'Sorting & Segregation Worker'),
+  ];
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -47,6 +59,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _passwordController.dispose();
     _cityController.dispose();
     _areaController.dispose();
+    _mfaCodeController.dispose();
     super.dispose();
   }
 
@@ -54,6 +67,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _isRegisterMode = registerMode;
       _errorMessage = null;
+      if (registerMode) _showMfaField = false;
     });
   }
 
@@ -78,6 +92,9 @@ class _LoginScreenState extends State<LoginScreen> {
           phone: phone,
           password: _passwordController.text,
           role: _selectedRole,
+          collectorSubtype: _selectedRole == UserRole.kabadiwala
+              ? _collectorSubtype
+              : null,
           city: _cityController.text.trim().isNotEmpty
               ? _cityController.text.trim()
               : null,
@@ -89,6 +106,9 @@ class _LoginScreenState extends State<LoginScreen> {
         await AuthService.instance.signIn(
           emailOrPhone: _identifierController.text.trim(),
           password: _passwordController.text,
+          mfaCode: _showMfaField && _mfaCodeController.text.trim().isNotEmpty
+              ? _mfaCodeController.text.trim()
+              : null,
         );
       }
 
@@ -97,9 +117,8 @@ class _LoginScreenState extends State<LoginScreen> {
       final Widget targetScreen = signedInUser?.role == UserRole.admin
           ? const AdminDashboardScreen()
           : const HomeScreen();
-      Navigator.of(context).pushReplacement(
-        PageTransitions.fadeRoute(targetScreen),
-      );
+      Navigator.of(context)
+          .pushReplacement(PageTransitions.fadeRoute(targetScreen));
     } on AuthException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);
@@ -110,17 +129,138 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _openPasswordResetDialog() async {
+    final idCtrl = TextEditingController(text: _identifierController.text.trim());
+    final tokenCtrl = TextEditingController();
+    final newPassCtrl = TextEditingController();
+    bool tokenStep = false;
+    bool busy = false;
+    String? dialogMsg;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: const Text('Reset Passphrase'),
+          content: SizedBox(
+            width: 400,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    tokenStep
+                        ? 'Enter the reset token issued by your administrator/channel and a new 15+ character passphrase.'
+                        : 'Request an expiring passphrase reset token for your registered email or phone.',
+                    style: Theme.of(ctx).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 10),
+                  if (!tokenStep)
+                    TextField(
+                      controller: idCtrl,
+                      decoration: const InputDecoration(labelText: 'Email or Phone'),
+                    )
+                  else ...[
+                    TextField(
+                      controller: tokenCtrl,
+                      decoration: const InputDecoration(labelText: 'Reset Token'),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: newPassCtrl,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'New Passphrase (15+ characters)',
+                      ),
+                    ),
+                  ],
+                  if (dialogMsg != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      dialogMsg!,
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.primary),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => setDlg(() => tokenStep = !tokenStep),
+              child: Text(tokenStep ? 'Request Token' : 'I Have a Token'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+            ElevatedButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      setDlg(() {
+                        busy = true;
+                        dialogMsg = null;
+                      });
+                      try {
+                        if (!tokenStep) {
+                          final msg = await AuthService.instance
+                              .requestPasswordReset(idCtrl.text.trim());
+                          setDlg(() {
+                            busy = false;
+                            dialogMsg = msg;
+                            tokenStep = true;
+                          });
+                        } else {
+                          if (newPassCtrl.text.length < 15) {
+                            setDlg(() {
+                              busy = false;
+                              dialogMsg = 'Passphrase must be at least 15 characters.';
+                            });
+                            return;
+                          }
+                          await AuthService.instance.confirmPasswordReset(
+                            token: tokenCtrl.text.trim(),
+                            newPassword: newPassCtrl.text,
+                          );
+                          if (ctx.mounted) Navigator.of(ctx).pop();
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Passphrase updated. You can now sign in.'),
+                              ),
+                            );
+                          }
+                        }
+                      } on AuthException catch (e) {
+                        setDlg(() {
+                          busy = false;
+                          dialogMsg = e.message;
+                        });
+                      }
+                    },
+              child: Text(tokenStep ? 'Confirm Reset' : 'Request Reset'),
+            ),
+          ],
+        ),
+      ),
+    );
+    idCtrl.dispose();
+    tokenCtrl.dispose();
+    newPassCtrl.dispose();
+  }
+
   Future<void> _continueAsGuest() async {
     if (_isSubmitting) return;
     setState(() {
       _isSubmitting = true;
       _errorMessage = null;
     });
-    await AuthService.instance.continueAsGuest(role: _selectedRole);
+    await AuthService.instance.continueAsGuest();
     if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-      PageTransitions.fadeRoute(const HomeScreen()),
-    );
+    Navigator.of(context)
+        .pushReplacement(PageTransitions.fadeRoute(const HomeScreen()));
   }
 
   @override
@@ -142,9 +282,7 @@ class _LoginScreenState extends State<LoginScreen> {
           _isRegisterMode
               ? 'Register with your KabadiSetu ecosystem role'
               : AppStrings.loginSubtitle,
-          style: textTheme.bodyMedium?.copyWith(
-            color: AppColors.textSecondary,
-          ),
+          style: textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: AppConstants.spacingLg),
@@ -177,240 +315,299 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         const SizedBox(height: AppConstants.spacingMd),
 
-        // Role Selector (Household / Kabadiwala / Recycler)
-        Text(
-          _isRegisterMode
-              ? 'Select Account Role'
-              : 'Role (for Register or Guest Preview)',
-          style: textTheme.labelMedium?.copyWith(
-            color: AppColors.textSecondary,
+        // Role Selector is strictly for Register mode — Sign In routes from backend RBAC.
+        if (_isRegisterMode) ...[
+          Text(
+            'Select Account Role',
+            style: textTheme.labelMedium?.copyWith(
+              color: AppColors.textSecondary,
+            ),
           ),
-        ),
-        const SizedBox(height: AppConstants.spacingSm),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _selfRegisterRoles.map((role) {
-            final selected = _selectedRole == role;
-            return ChoiceChip(
-              label: Text(role.displayLabel),
-              selected: selected,
-              onSelected: (_) {
-                setState(() => _selectedRole = role);
-              },
-              selectedColor: AppColors.primary.withValues(alpha: 0.14),
-              labelStyle: textTheme.labelMedium?.copyWith(
-                color: selected ? AppColors.primary : AppColors.textPrimary,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          const SizedBox(height: AppConstants.spacingSm),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _selfRegisterRoles.map((role) {
+              final selected = _selectedRole == role;
+              return ChoiceChip(
+                label: Text(role.displayLabel),
+                selected: selected,
+                onSelected: (_) {
+                  setState(() => _selectedRole = role);
+                },
+                selectedColor: AppColors.primary.withValues(alpha: 0.14),
+                labelStyle: textTheme.labelMedium?.copyWith(
+                  color: selected ? AppColors.primary : AppColors.textPrimary,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              );
+            }).toList(),
+          ),
+          if (_selectedRole == UserRole.kabadiwala) ...[
+            const SizedBox(height: AppConstants.spacingSm),
+            DropdownButtonFormField<String>(
+              initialValue: _collectorSubtype,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Collector Type (optional)',
               ),
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: AppConstants.spacingMd),
+              items: _collectorSubtypes
+                  .map(
+                    (e) => DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  )
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _collectorSubtype = v);
+              },
+            ),
+          ],
+          const SizedBox(height: AppConstants.spacingMd),
+        ],
 
         if (_errorMessage != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(AppConstants.spacingSm),
-                      decoration: BoxDecoration(
-                        color: AppColors.errorContainer,
-                        borderRadius:
-                            BorderRadius.circular(AppConstants.radiusSm),
-                        border: Border.all(
-                          color: AppColors.error.withValues(alpha: 0.4),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.error_outline_rounded,
-                            color: AppColors.error,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _errorMessage!,
-                              style: textTheme.bodySmall?.copyWith(
-                                color: AppColors.error,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppConstants.spacingMd),
-                  ],
-
-                  Form(
-                    key: _formKey,
-                    child: Column(
-                      children: [
-                        if (_isRegisterMode) ...[
-                          TextFormField(
-                            controller: _nameController,
-                            textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
-                              labelText: 'Full Name',
-                              hintText: 'e.g. Aarav Sharma',
-                              prefixIcon: Icon(Icons.person_outline_rounded),
-                            ),
-                            validator: (val) {
-                              if (!_isRegisterMode) return null;
-                              if (val == null || val.trim().length < 2) {
-                                return 'Enter at least 2 characters for full name';
-                              }
-                              return null;
-                            },
-                          ),
-                          const SizedBox(height: AppConstants.spacingMd),
-                        ],
-                        TextFormField(
-                          controller: _identifierController,
-                          textInputAction: TextInputAction.next,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: InputDecoration(
-                            labelText: _isRegisterMode
-                                ? 'Email or Phone'
-                                : AppStrings.emailOrPhone,
-                            hintText: 'email@example.com or +919876543210',
-                            prefixIcon:
-                                const Icon(Icons.alternate_email_rounded),
-                          ),
-                          validator: (val) {
-                            if (val == null || val.trim().length < 3) {
-                              return 'Please enter your email or phone number';
-                            }
-                            return null;
-                          },
-                        ),
-                        if (_isRegisterMode) ...[
-                          const SizedBox(height: AppConstants.spacingMd),
-                          TextFormField(
-                            controller: _phoneController,
-                            textInputAction: TextInputAction.next,
-                            keyboardType: TextInputType.phone,
-                            decoration: const InputDecoration(
-                              labelText: 'Phone Number (optional if email given)',
-                              hintText: '+919876543210',
-                              prefixIcon: Icon(Icons.phone_outlined),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: AppConstants.spacingMd),
-                        TextFormField(
-                          controller: _passwordController,
-                          obscureText: _obscurePassword,
-                          textInputAction: _isRegisterMode
-                              ? TextInputAction.next
-                              : TextInputAction.done,
-                          onFieldSubmitted: (_) {
-                            if (!_isRegisterMode) _submitAuth();
-                          },
-                          decoration: InputDecoration(
-                            labelText: AppStrings.password,
-                            prefixIcon: const Icon(Icons.lock_outline_rounded),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                              ),
-                              onPressed: () {
-                                setState(
-                                    () => _obscurePassword = !_obscurePassword);
-                              },
-                            ),
-                          ),
-                          validator: (val) {
-                            if (val == null || val.isEmpty) {
-                              return 'Please enter your password';
-                            }
-                            if (_isRegisterMode && val.length < 8) {
-                              return 'Password must be at least 8 characters';
-                            }
-                            return null;
-                          },
-                        ),
-                        if (_isRegisterMode) ...[
-                          const SizedBox(height: AppConstants.spacingMd),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _cityController,
-                                  textInputAction: TextInputAction.next,
-                                  decoration: const InputDecoration(
-                                    labelText: 'City (optional)',
-                                    hintText: 'Pune',
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: AppConstants.spacingSm),
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _areaController,
-                                  textInputAction: TextInputAction.done,
-                                  onFieldSubmitted: (_) => _submitAuth(),
-                                  decoration: const InputDecoration(
-                                    labelText: 'Area (optional)',
-                                    hintText: 'Kothrud',
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: AppConstants.spacingLg),
-                  ElevatedButton(
-                    onPressed: _isSubmitting ? null : _submitAuth,
-                    child: _isSubmitting
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Text(
-                            _isRegisterMode ? 'Create Account' : AppStrings.login,
-                          ),
-                  ),
-                  const SizedBox(height: AppConstants.spacingSm),
-
-                  Row(
-                    children: [
-                      const Expanded(child: Divider()),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          'OR',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: AppColors.textTertiary,
-                          ),
-                        ),
-                      ),
-                      const Expanded(child: Divider()),
-                    ],
-                  ),
-                  const SizedBox(height: AppConstants.spacingSm),
-
-                  OutlinedButton(
-                    onPressed: _isSubmitting ? null : _continueAsGuest,
-                    child: Text(AppStrings.exploreAsGuest),
-                  ),
-                  const SizedBox(height: AppConstants.spacingXs),
-                  Text(
-                    'Guest mode allows read-only preview. Sign in or register for saved listings, pickups, and ScrapDNA tracking.',
+          Container(
+            padding: const EdgeInsets.all(AppConstants.spacingSm),
+            decoration: BoxDecoration(
+              color: AppColors.errorContainer,
+              borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+              border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: AppColors.error,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _errorMessage!,
                     style: textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
+                      color: AppColors.error,
                     ),
-                    textAlign: TextAlign.center,
                   ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppConstants.spacingMd),
+        ],
+
+        Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              if (_isRegisterMode) ...[
+                TextFormField(
+                  controller: _nameController,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: 'Full Name',
+                    hintText: 'e.g. Aarav Sharma',
+                    prefixIcon: Icon(Icons.person_outline_rounded),
+                  ),
+                  validator: (val) {
+                    if (!_isRegisterMode) return null;
+                    if (val == null || val.trim().length < 2) {
+                      return 'Enter at least 2 characters for full name';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: AppConstants.spacingMd),
+              ],
+              TextFormField(
+                controller: _identifierController,
+                textInputAction: TextInputAction.next,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(
+                  labelText: _isRegisterMode
+                      ? 'Email or Phone'
+                      : AppStrings.emailOrPhone,
+                  hintText: 'email@example.com or +919876543210',
+                  prefixIcon: const Icon(Icons.alternate_email_rounded),
+                ),
+                validator: (val) {
+                  if (val == null || val.trim().length < 3) {
+                    return 'Please enter your email or phone number';
+                  }
+                  return null;
+                },
+              ),
+              if (_isRegisterMode) ...[
+                const SizedBox(height: AppConstants.spacingMd),
+                TextFormField(
+                  controller: _phoneController,
+                  textInputAction: TextInputAction.next,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Phone Number (optional if email given)',
+                    hintText: '+919876543210',
+                    prefixIcon: Icon(Icons.phone_outlined),
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppConstants.spacingMd),
+              TextFormField(
+                controller: _passwordController,
+                obscureText: _obscurePassword,
+                textInputAction: _isRegisterMode
+                    ? TextInputAction.next
+                    : TextInputAction.done,
+                onFieldSubmitted: (_) {
+                  if (!_isRegisterMode) _submitAuth();
+                },
+                decoration: InputDecoration(
+                  labelText: _isRegisterMode
+                      ? 'Passphrase (15+ characters)'
+                      : AppStrings.password,
+                  helperText: _isRegisterMode
+                      ? 'Use a memorable passphrase of 15-128 characters'
+                      : null,
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                    onPressed: () {
+                      setState(() => _obscurePassword = !_obscurePassword);
+                    },
+                  ),
+                ),
+                validator: (val) {
+                  if (val == null || val.isEmpty) {
+                    return 'Please enter your password';
+                  }
+                  if (_isRegisterMode && val.length < 15) {
+                    return 'Passphrase must be at least 15 characters';
+                  }
+                  if (_isRegisterMode && val.length > 128) {
+                    return 'Passphrase cannot exceed 128 characters';
+                  }
+                  return null;
+                },
+              ),
+              if (!_isRegisterMode) ...[
+                const SizedBox(height: 4),
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  runAlignment: WrapAlignment.center,
+                  spacing: 4,
+                  runSpacing: 0,
+                  children: [
+                    TextButton(
+                      onPressed: () =>
+                          setState(() => _showMfaField = !_showMfaField),
+                      child: Text(
+                        _showMfaField
+                            ? 'Hide Admin MFA Code'
+                            : 'Admin MFA Code',
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _openPasswordResetDialog,
+                      child: const Text(
+                        'Forgot Passphrase?',
+                        style: TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_showMfaField)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: TextFormField(
+                      controller: _mfaCodeController,
+                      keyboardType: TextInputType.number,
+                      maxLength: 6,
+                      decoration: const InputDecoration(
+                        labelText: '6-digit Authenticator Code',
+                        prefixIcon: Icon(Icons.security_rounded),
+                        counterText: '',
+                      ),
+                    ),
+                  ),
+              ],
+              if (_isRegisterMode) ...[
+                const SizedBox(height: AppConstants.spacingMd),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _cityController,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(
+                          labelText: 'City (optional)',
+                          hintText: 'Pune',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppConstants.spacingSm),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _areaController,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _submitAuth(),
+                        decoration: const InputDecoration(
+                          labelText: 'Area (optional)',
+                          hintText: 'Kothrud',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+
+        const SizedBox(height: AppConstants.spacingLg),
+        ElevatedButton(
+          onPressed: _isSubmitting ? null : _submitAuth,
+          child: _isSubmitting
+              ? const SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : Text(_isRegisterMode ? 'Create Account' : AppStrings.login),
+        ),
+        const SizedBox(height: AppConstants.spacingSm),
+
+        Row(
+          children: [
+            const Expanded(child: Divider()),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                'OR',
+                style: textTheme.bodySmall?.copyWith(
+                  color: AppColors.textTertiary,
+                ),
+              ),
+            ),
+            const Expanded(child: Divider()),
+          ],
+        ),
+        const SizedBox(height: AppConstants.spacingSm),
+
+        OutlinedButton(
+          onPressed: _isSubmitting ? null : _continueAsGuest,
+          child: Text(AppStrings.exploreAsGuest),
+        ),
+        const SizedBox(height: AppConstants.spacingXs),
+        Text(
+          'Guest mode allows read-only preview. Sign in or register for saved listings, pickups, and ScrapDNA tracking.',
+          style: textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+          textAlign: TextAlign.center,
+        ),
       ],
     );
 
@@ -561,10 +758,7 @@ class _LoginFeatureHighlight extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12.5,
-                ),
+                style: const TextStyle(color: Colors.white70, fontSize: 12.5),
               ),
             ],
           ),
@@ -599,9 +793,9 @@ class _ModeTabButton extends StatelessWidget {
           label,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: selected ? AppColors.primary : AppColors.textSecondary,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
+            color: selected ? AppColors.primary : AppColors.textSecondary,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
         ),
       ),
     );

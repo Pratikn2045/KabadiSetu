@@ -1,4 +1,4 @@
-"""Targeted tests for Phase 6: AI Recognition Confirmation, Decimal Valuation, Negotiation & Net Return."""
+﻿"""Targeted tests for Phase 6: AI Recognition Confirmation, Decimal Valuation, Negotiation & Net Return."""
 
 from __future__ import annotations
 
@@ -84,7 +84,7 @@ def phase6_env(tmp_path: Path) -> Generator[tuple[TestClient, sessionmaker], Non
             User(
                 full_name="Phase6 Admin",
                 email="p6.admin@example.com",
-                password_hash=hash_password("Password123!"),
+                password_hash=hash_password("KabadiPassphrase2026!"),
                 role=UserRole.admin.value,
                 city="Pune",
                 is_active=True,
@@ -118,7 +118,7 @@ def _register(client: TestClient, email: str, role: str, name: str) -> dict:
         json={
             "full_name": name,
             "email": email,
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": role,
             "city": "Pune",
             "area": "Kothrud",
@@ -299,7 +299,7 @@ def test_negotiation_engine_sealed_bid_guard_and_net_return_channel_tradeoff(
     r1 = _register(client, "p6.rec@example.com", "recycler", "Pune Green Mill")
     admin = client.post(
         "/api/v1/auth/login",
-        json={"identifier": "p6.admin@example.com", "password": "Password123!"},
+        json={"identifier": "p6.admin@example.com", "password": "KabadiPassphrase2026!"},
     ).json()
 
     with session_factory() as db:

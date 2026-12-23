@@ -1,4 +1,4 @@
-"""Kabadi AI retrieval and LLM-backed assistant (OpenAI + Gemini) with RAG context and streaming."""
+"""Kabadi AI retrieval and LLM-backed conversational assistant (OpenAI + Gemini)."""
 
 from __future__ import annotations
 
@@ -12,9 +12,21 @@ from pathlib import Path
 from typing import Dict, Iterator, List, Optional
 
 try:
-    from openai import OpenAI  # type: ignore
+    from openai import (  # type: ignore
+        APIConnectionError as _OpenAIConnectionError,
+        APIStatusError as _OpenAIStatusError,
+        APITimeoutError as _OpenAITimeoutError,
+        AuthenticationError as _OpenAIAuthError,
+        OpenAI,
+        RateLimitError as _OpenAIRateLimitError,
+    )
 except ImportError:
     OpenAI = None  # type: ignore
+    _OpenAIConnectionError = None  # type: ignore
+    _OpenAIStatusError = None  # type: ignore
+    _OpenAITimeoutError = None  # type: ignore
+    _OpenAIAuthError = None  # type: ignore
+    _OpenAIRateLimitError = None  # type: ignore
 
 
 @dataclass
@@ -33,8 +45,8 @@ class KabadiAiConfig:
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.0-flash"
-    timeout_seconds: float = 15.0
+    gemini_model: str = "gemini-3.5-flash-lite"
+    timeout_seconds: float = 20.0
 
 
 _PLACEHOLDER_KEY_TOKENS = (
@@ -61,6 +73,7 @@ def is_valid_api_key(raw_key: Optional[str]) -> bool:
 
 
 BUILTIN_KNOWLEDGE_CHUNKS: List[KnowledgeChunk] = [
+    # English material recycling guides
     KnowledgeChunk(
         source="kabadisetu/guide/plastic",
         title="Plastic Preparation & Sorting",
@@ -90,10 +103,11 @@ BUILTIN_KNOWLEDGE_CHUNKS: List[KnowledgeChunk] = [
     ),
     KnowledgeChunk(
         source="kabadisetu/guide/ewaste",
-        title="Electronic Waste & Batteries",
+        title="Electronic Waste & Batteries (Plastic vs. E-Waste)",
         content=(
-            "Keep phones, chargers, circuit boards, cables, and batteries dry and out of "
-            "general household bins. Hand e-waste only to authorized recyclers."
+            "Unlike household plastic bottles (PET/HDPE) that are rinsed and remolded, electronic waste "
+            "(phones, chargers, circuit boards, cables, batteries) contains heavy metals, lithium cells, "
+            "and mixed polymers/precious metals that require certified dismantling—never bin with regular plastic."
         ),
         language="en",
     ),
@@ -106,7 +120,70 @@ BUILTIN_KNOWLEDGE_CHUNKS: List[KnowledgeChunk] = [
         ),
         language="en",
     ),
-    # Hindi recycling knowledge chunks
+    # English KabadiSetu platform workflows
+    KnowledgeChunk(
+        source="kabadisetu/features/overview",
+        title="KabadiSetu Ecosystem Capabilities",
+        content=(
+            "KabadiSetu supports Households (AI waste scanning, indicative valuation, waste listings, "
+            "pickup scheduling, ScrapDNA passports), Collectors (Business Hub ledger & stock, voice "
+            "accounting, collective scrap pooling, worker safety & welfare), and Recyclers (verified "
+            "facility profiles, sealed-bid scrap auctions, intake batch tracking)."
+        ),
+        language="en",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/features/pickup",
+        title="Household Scrap Pickup Scheduling",
+        content=(
+            "A household can scan or select scrap materials in KabadiSetu, check Valuation for indicative "
+            "rates, publish a Waste Listing with estimated weight and city/area, compare Kabadiwala offers, "
+            "accept an offer to schedule pickup, and confirm physical handover & final weight."
+        ),
+        language="en",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/features/collector_livelihood",
+        title="Improving Collector Earnings & Livelihood",
+        content=(
+            "Collectors can improve net margins by sorting clean higher-grade streams (e.g., separated PET, "
+            "copper, clean cardboard), tracking purchase/sale expenses in the Collector Business Hub, "
+            "joining Collective Scrap Pooling to reach bulk recycler thresholds, and using Net-Return "
+            "Optimization to compare direct buyer rates versus sealed-bid auctions."
+        ),
+        language="en",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/features/pooling",
+        title="Collective Scrap Pooling & Smart Matching",
+        content=(
+            "Collective Scrap Pooling lets verified collectors in a group combine compatible recyclable lots "
+            "(matching material category, grade, quality, and unit) with explicit consent, preserved "
+            "individual ownership shares, contributor commit approvals, and smart match recommendations."
+        ),
+        language="en",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/features/auctions",
+        title="Individual & Collective Scrap Auctions",
+        content=(
+            "Sellers (households, collectors, or approved collective pools) set reserve price and closing time "
+            "for scrap lots. Verified recyclers submit confidential sealed bids before closure; bids stay hidden "
+            "until the auction closes, after which the seller reviews offers, selects an award winner, and tracks settlement."
+        ),
+        language="en",
+    ),
+    KnowledgeChunk(
+        source="kabadisetu/features/scrap_dna",
+        title="ScrapDNA Digital Material Passport",
+        content=(
+            "ScrapDNA issues a tamper-evident digital passport with a signed QR code recording material "
+            "category, weight, custody transfers (household pickup -> collector -> pooling -> auction -> "
+            "recycler intake & processing stages), evidence files, and contributor provenance."
+        ),
+        language="en",
+    ),
+    # Hindi recycling & platform chunks
     KnowledgeChunk(
         source="kabadisetu/guide/hi/plastic",
         title="प्लास्टिक की तैयारी और छंटाई (Plastic)",
@@ -135,10 +212,10 @@ BUILTIN_KNOWLEDGE_CHUNKS: List[KnowledgeChunk] = [
     ),
     KnowledgeChunk(
         source="kabadisetu/guide/hi/ewaste",
-        title="ई-कचरा और बैटरियां (E-Waste)",
+        title="ई-कचरा और बैटरियां (E-Waste vs Plastic)",
         content=(
-            "पुराने फोन, चार्जर, केबल, सर्किट बोर्ड और बैटरियां कभी सामान्य कूड़ेदान में न डालें; "
-            "इन्हें सूखा रखकर केवल अधिकृत ई-वेस्ट रीसायकलर को दें।"
+            "पुराने फोन, चार्जर, केबल, सर्किट बोर्ड और बैटरियां सामान्य प्लास्टिक की तरह धोकर रीसायकल नहीं होतीं; "
+            "इनमें लिथियम और भारी धातु होते हैं, इसलिए इन्हें सूखा रखकर केवल अधिकृत ई-वेस्ट रीसायकलर को दें।"
         ),
         language="hi",
     ),
@@ -150,7 +227,17 @@ BUILTIN_KNOWLEDGE_CHUNKS: List[KnowledgeChunk] = [
         ),
         language="hi",
     ),
-    # Marathi recycling knowledge chunks
+    KnowledgeChunk(
+        source="kabadisetu/features/hi/platform",
+        title="कबाड़ीसेतु पिकअप, ScrapDNA, पूलिंग और नीलामी",
+        content=(
+            "परिवार ऐप में कचरा स्कैन कर लिस्टिंग बना सकते हैं, कबाड़ीवाले के ऑफर चुनकर पिकअप शेड्यूल कर सकते हैं। "
+            "ScrapDNA हर लॉट का डिजिटल पासपोर्ट व कस्टडी इतिहास सुरक्षित रखता है। कबाड़ी कलेक्टर सामूहिक पूलिंग व "
+            "सील्ड-बिड नीलामी से बेहतर शुद्ध आय पा सकते हैं।"
+        ),
+        language="hi",
+    ),
+    # Marathi recycling & platform chunks
     KnowledgeChunk(
         source="kabadisetu/guide/mr/plastic",
         title="प्लास्टिक स्वच्छता आणि वर्गीकरण (Plastic)",
@@ -179,10 +266,10 @@ BUILTIN_KNOWLEDGE_CHUNKS: List[KnowledgeChunk] = [
     ),
     KnowledgeChunk(
         source="kabadisetu/guide/mr/ewaste",
-        title="ई-कचरा आणि बॅटरी (E-Waste)",
+        title="ई-कचरा आणि बॅटरी (E-Waste vs Plastic)",
         content=(
-            "मोबाईल, चार्जर, केबल्स, सर्किट बोर्ड आणि बॅटरी घरगुती कचऱ्यात टाकू नका; "
-            "त्या कोरड्या ठेवून अधिकृत ई-वेस्ट रीसायकलरकडेच द्या."
+            "मोबाईल, चार्जर, केबल्स, सर्किट बोर्ड आणि बॅटरी घरगुती प्लास्टिकप्रमाणे धुवून पुनर्वापर करता येत नाहीत; "
+            "त्यात बॅटरी रसायने व धातू असतात, म्हणून त्या कोरड्या ठेवून अधिकृत ई-वेस्ट रीसायकलरकडेच द्या."
         ),
         language="mr",
     ),
@@ -194,6 +281,16 @@ BUILTIN_KNOWLEDGE_CHUNKS: List[KnowledgeChunk] = [
         ),
         language="mr",
     ),
+    KnowledgeChunk(
+        source="kabadisetu/features/mr/platform",
+        title="कबाडीसेतू पिकअप, ScrapDNA, पूलिंग आणि लिलाव",
+        content=(
+            "घरगुती वापरकर्ते कचरा स्कॅन करून लिस्टिंग टाकू शकतात व कबाडी ऑफर स्वीकारून पिकअप ठरवू शकतात. "
+            "ScrapDNA प्रत्येक मालाचा QR डिजिटल पासपोर्ट ठेवतो. कबाडी कामगार सामूहिक पूलिंग व सील्ड-बिड "
+            "लिलावातून चांगली कमाई करू शकतात."
+        ),
+        language="mr",
+    ),
 ]
 
 
@@ -201,20 +298,38 @@ SUPPORTED_LANGUAGES = {"en", "hi", "mr"}
 
 _MARATHI_MARKERS = (
     "आहे",
+    "आहेत",
+    "आहात",
     "नाही",
+    "नाहीत",
+    "तुम्ही",
+    "मला",
+    "माझ्याकडे",
+    "सांगा",
+    "कसा",
     "कसे",
     "कशा",
     "कशी",
     "करावे",
     "कराव्यात",
+    "करू",
     "पुठ्ठा",
     "बाटल्या",
     "कचऱ्या",
     "ठेवा",
     "वेगळे",
+    "वेगळी",
     "भंगार",
     "काय",
     "येते",
+    "येतो",
+    "पुनर्वापर",
+    "म्हणजे",
+    "मिळेल",
+    "शिल्लक",
+    "नोंदवा",
+    "शकता",
+    "नमस्कार",
 )
 
 
@@ -228,10 +343,28 @@ def detect_question_language(text: str) -> str:
     return "hi"
 
 
-def _normalize_language(language: Optional[str], question: Optional[str] = None) -> str:
-    cleaned = (language or "en").strip().lower()
-    if cleaned == "auto" and question:
+def _normalize_language(
+    language: Optional[str],
+    question: Optional[str] = None,
+    history: Optional[List[Dict[str, str]]] = None,
+) -> str:
+    cleaned = (language or "auto").strip().lower()
+    if question and re.search(r"[\u0900-\u097F]", question):
         return detect_question_language(question)
+    if cleaned == "auto":
+        if question:
+            detected = detect_question_language(question)
+            if detected != "en":
+                return detected
+        # Preserve prior Devanagari session language only for non-alphabetic follow-ups (numbers/symbols).
+        if history and not re.search(r"[a-zA-Z]{2,}", question or ""):
+            for turn in reversed(history):
+                if turn.get("role") == "user":
+                    prev_detected = detect_question_language(turn.get("content", ""))
+                    if prev_detected != "en":
+                        return prev_detected
+                    break
+        return "en"
     if cleaned.startswith("hi"):
         return "hi"
     if cleaned.startswith("mr"):
@@ -240,7 +373,6 @@ def _normalize_language(language: Optional[str], question: Optional[str] = None)
 
 
 def _tokenize(text: str) -> set[str]:
-    # Support both ASCII alphanumerics and Devanagari tokens (Hindi / Marathi).
     return {t for t in re.findall(r"[a-z0-9\u0900-\u097F]+", text.lower()) if len(t) >= 2}
 
 
@@ -266,16 +398,17 @@ class KabadiAiService:
             os.getenv("OPENAI_MODEL", base.openai_model if base else "gpt-4o-mini"),
         ).strip()
         gemini_key = os.getenv("GEMINI_API_KEY", base.gemini_api_key if base else "").strip()
-        gemini_model = os.getenv(
-            "GEMINI_MODEL", base.gemini_model if base else "gemini-2.0-flash"
+        raw_gemini_model = os.getenv(
+            "GEMINI_MODEL", base.gemini_model if base else "gemini-3.5-flash-lite"
         ).strip()
+        gemini_model = raw_gemini_model.removeprefix("models/").strip() or "gemini-3.5-flash-lite"
         return KabadiAiConfig(
             provider=provider or "auto",
             openai_api_key=openai_key,
             openai_model=openai_model or "gpt-4o-mini",
             gemini_api_key=gemini_key,
-            gemini_model=gemini_model or "gemini-2.0-flash",
-            timeout_seconds=base.timeout_seconds if base else 15.0,
+            gemini_model=gemini_model,
+            timeout_seconds=base.timeout_seconds if base else 20.0,
         )
 
     def _load_markdown_docs(self) -> None:
@@ -358,6 +491,11 @@ class KabadiAiService:
             validation_error = "OPENAI_API_KEY appears malformed or is a placeholder."
         elif cfg.gemini_api_key and not self.gemini_key_present:
             validation_error = "GEMINI_API_KEY appears malformed or is a placeholder."
+        elif provider == "gemini" and cfg.gemini_model == "gemini-2.0-flash":
+            validation_error = (
+                "Configured GEMINI_MODEL 'gemini-2.0-flash' has been shut down; "
+                "set GEMINI_MODEL=gemini-3.5-flash-lite on the backend."
+            )
 
         return {
             "module": "Kabadi AI & Document Retrieval",
@@ -382,23 +520,37 @@ class KabadiAiService:
             ),
         }
 
-    def retrieve(self, query: str, top_k: int = 3, language: str = "en") -> List[KnowledgeChunk]:
-        lang = _normalize_language(language)
+    def retrieve(
+        self,
+        query: str,
+        top_k: int = 3,
+        language: str = "en",
+        history: Optional[List[Dict[str, str]]] = None,
+    ) -> List[KnowledgeChunk]:
+        lang = _normalize_language(language, question=query, history=history)
         q_tokens = _tokenize(query)
+        history_tokens: set[str] = set()
+        if history:
+            recent_user_turns = [t["content"] for t in history if t.get("role") == "user"][-2:]
+            for ut in recent_user_turns:
+                history_tokens |= _tokenize(ut)
+
         lang_chunks = [c for c in self.chunks if c.language == lang]
-        if not q_tokens:
-            return (lang_chunks or self.chunks)[:top_k]
+        if not q_tokens and not history_tokens:
+            return []
 
         scored: List[tuple[int, KnowledgeChunk]] = []
         for chunk in self.chunks:
             chunk_tokens = _tokenize(f"{chunk.title} {chunk.content}")
-            overlap = len(q_tokens & chunk_tokens)
-            if overlap > 0:
-                lang_bonus = 2 if chunk.language == lang else 0
-                scored.append((overlap * 10 + lang_bonus, chunk))
+            direct_overlap = len(q_tokens & chunk_tokens)
+            hist_overlap = len(history_tokens & chunk_tokens)
+            total_score = direct_overlap * 10 + hist_overlap * 3
+            if total_score > 0:
+                lang_bonus = 4 if chunk.language == lang else 0
+                scored.append((total_score + lang_bonus, chunk))
 
-        if not scored and lang_chunks:
-            return lang_chunks[:top_k]
+        if not scored:
+            return []
 
         scored.sort(key=lambda item: item[0], reverse=True)
         return [c for _, c in scored[:top_k]]
@@ -408,13 +560,13 @@ class KabadiAiService:
         if not history:
             return []
         cleaned: List[Dict[str, str]] = []
-        for item in history[-6:]:
+        for item in history[-12:]:
             if not isinstance(item, dict):
                 continue
             role = str(item.get("role", "")).strip().lower()
             content = str(item.get("content", "")).strip()
             if role in {"user", "assistant"} and content:
-                cleaned.append({"role": role, "content": content[:500]})
+                cleaned.append({"role": role, "content": content[:1200]})
         return cleaned
 
     def _generate_with_provider(
@@ -429,12 +581,25 @@ class KabadiAiService:
         cfg = self._effective_config()
         lang_label = {"en": "English", "hi": "Hindi", "mr": "Marathi"}.get(language, "English")
         system_prompt = (
-            f"You are Kabadi AI for KabadiSetu. Answer accurately in {lang_label} "
-            f"('{language}') using the provided context when relevant. "
-            "Never invent scrap market prices."
+            f"You are Kabadi AI, the friendly, knowledgeable conversational assistant for KabadiSetu "
+            f"(an AI-powered digital recycling ecosystem for Households, Collectors/Kabadiwalas, Recyclers, and Admins).\n"
+            f"Instructions:\n"
+            f"- Respond naturally and conversationally in {lang_label} (code: '{language}'). "
+            f"Handle greetings warmly, answer follow-ups directly using the conversation history, and answer harmless general questions briefly and accurately.\n"
+            f"- Use the provided KabadiSetu Retrieval Context when relevant to explain KabadiSetu features "
+            f"(ScrapDNA, Collective Scrap Pooling, Scrap Auctions, Pickup Scheduling, Collector Business Hub, AI Scan, Valuation, Worker Welfare) "
+            f"and practical recycling guidance.\n"
+            f"- Strict honesty rules: NEVER invent or guess live scrap market prices, government welfare schemes or eligibility, "
+            f"live recycler availability, pickup availability, or user account/transaction metrics. Tell users to open the relevant "
+            f"live KabadiSetu screen (Valuation, Recyclers, Pickups, Collector Business Hub, or Worker Welfare) for verified live records. "
+            f"If you are uncertain or lack reliable facts, state that honestly."
         )
         safe_history = self._sanitize_history(history)
-        user_prompt = f"Context:\n{context_block}\n\nQuestion: {question}"
+        user_prompt = (
+            f"Retrieved KabadiSetu Context:\n{context_block}\n\nUser Message: {question}"
+            if context_block.strip()
+            else question
+        )
 
         if provider == "openai":
             messages = [{"role": "system", "content": system_prompt}, *safe_history, {"role": "user", "content": user_prompt}]
@@ -443,8 +608,8 @@ class KabadiAiService:
                 completion = client.chat.completions.create(
                     model=cfg.openai_model,
                     messages=messages,
-                    temperature=0.2,
-                    max_tokens=400,
+                    temperature=0.45,
+                    max_tokens=700,
                 )
                 return (completion.choices[0].message.content or "").strip()
 
@@ -454,8 +619,8 @@ class KabadiAiService:
                     {
                         "model": cfg.openai_model,
                         "messages": messages,
-                        "temperature": 0.2,
-                        "max_tokens": 400,
+                        "temperature": 0.45,
+                        "max_tokens": 700,
                     }
                 ).encode("utf-8"),
                 headers={
@@ -480,9 +645,10 @@ class KabadiAiService:
                 for turn in safe_history
             ]
             contents.append({"role": "user", "parts": [{"text": user_prompt}]})
+            model_id = cfg.gemini_model.removeprefix("models/").strip() or "gemini-3.5-flash-lite"
             url = (
                 f"https://generativelanguage.googleapis.com/v1beta/models/"
-                f"{cfg.gemini_model}:generateContent?key={cfg.gemini_api_key}"
+                f"{model_id}:generateContent"
             )
             req = urllib.request.Request(
                 url,
@@ -490,10 +656,13 @@ class KabadiAiService:
                     {
                         "system_instruction": {"parts": [{"text": system_prompt}]},
                         "contents": contents,
-                        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 400},
+                        "generationConfig": {"temperature": 0.45, "maxOutputTokens": 1024},
                     }
                 ).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": cfg.gemini_api_key,
+                },
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=cfg.timeout_seconds) as resp:
@@ -507,16 +676,30 @@ class KabadiAiService:
         raise RuntimeError(f"Unsupported LLM provider '{provider}'.")
 
     @staticmethod
-    def _safe_error_summary(exc: Exception) -> str:
+    def _classify_error(exc: Exception) -> tuple[str, str]:
+        if _OpenAIAuthError is not None and isinstance(exc, _OpenAIAuthError):
+            return ("auth_failed", "Upstream OpenAI provider rejected API credentials (HTTP 401).")
+        if _OpenAIRateLimitError is not None and isinstance(exc, _OpenAIRateLimitError):
+            return ("rate_limited", "Upstream LLM rate limit reached (HTTP 429).")
+        if _OpenAITimeoutError is not None and isinstance(exc, _OpenAITimeoutError):
+            return ("timeout", "Upstream LLM request timed out.")
+        if _OpenAIConnectionError is not None and isinstance(exc, _OpenAIConnectionError):
+            return ("upstream_error", "Upstream LLM connection failed.")
+        if _OpenAIStatusError is not None and isinstance(exc, _OpenAIStatusError):
+            code = getattr(exc, "status_code", 502)
+            return ("upstream_error", f"Upstream OpenAI API error (HTTP {code}).")
+
         if isinstance(exc, urllib.error.HTTPError):
-            if exc.code in (401, 403):
-                return f"Upstream provider rejected API credentials (HTTP {exc.code})."
+            if exc.code in (400, 401, 403):
+                return ("auth_failed", f"Upstream provider rejected request or API credentials (HTTP {exc.code}).")
+            if exc.code == 404:
+                return ("model_not_found", "Configured upstream LLM model was not found or has been retired (HTTP 404).")
             if exc.code == 429:
-                return "Upstream LLM rate limit reached (HTTP 429)."
-            return f"Upstream LLM HTTP error ({exc.code})."
+                return ("rate_limited", "Upstream LLM rate limit reached (HTTP 429).")
+            return ("upstream_error", f"Upstream LLM HTTP error ({exc.code}).")
         if isinstance(exc, (TimeoutError, urllib.error.URLError)):
-            return "Upstream LLM network error or request timeout."
-        return "Upstream LLM service error."
+            return ("timeout", "Upstream LLM network error or request timeout.")
+        return ("upstream_error", "Upstream LLM service error.")
 
     def ask(
         self,
@@ -524,9 +707,9 @@ class KabadiAiService:
         language: str = "en",
         history: Optional[List[Dict[str, str]]] = None,
     ) -> dict:
-        lang = _normalize_language(language, question=question)
         safe_history = self._sanitize_history(history)
-        matches = self.retrieve(question, top_k=3, language=lang)
+        lang = _normalize_language(language, question=question, history=safe_history)
+        matches = self.retrieve(question, top_k=3, language=lang, history=safe_history)
         citations = [
             {"source": m.source, "title": m.title, "excerpt": m.content}
             for m in matches
@@ -555,9 +738,11 @@ class KabadiAiService:
                     "language": lang,
                     "history_turns_used": len(safe_history),
                     "citations": citations,
+                    "error_code": None,
+                    "error_detail": None,
                 }
             except Exception as exc:
-                err_msg = self._safe_error_summary(exc)
+                err_code, err_msg = self._classify_error(exc)
                 return {
                     "answer": self._format_retrieval_answer(
                         matches,
@@ -571,12 +756,23 @@ class KabadiAiService:
                     "language": lang,
                     "history_turns_used": len(safe_history),
                     "citations": citations,
+                    "error_code": err_code,
+                    "error_detail": err_msg,
                 }
 
         retrieval_notes = {
-            "en": "Live LLM credentials are not configured; returning verified retrieval matches without fabricated AI prose.",
-            "hi": "लाइव LLM API कुंजी कॉन्फ़िगर नहीं है; सत्यापित रीसाइक्लिंग गाइड परिणाम दिखाए जा रहे हैं।",
-            "mr": "लाइव्ह LLM API की कॉन्फिगर केलेली नाही; सत्यापित पुनर्वापर मार्गदर्शक माहिती दाखवत आहे.",
+            "en": (
+                "Live conversational AI is currently unavailable because neither OPENAI_API_KEY nor "
+                "GEMINI_API_KEY is configured on the backend."
+            ),
+            "hi": (
+                "लाइव संवादात्मक AI अभी उपलब्ध नहीं है क्योंकि बैकएंड पर OPENAI_API_KEY या "
+                "GEMINI_API_KEY कॉन्फ़िगर नहीं है।"
+            ),
+            "mr": (
+                "लाइव्ह संवादात्मक AI सध्या उपलब्ध नाही कारण बॅकएंडवर OPENAI_API_KEY किंवा "
+                "GEMINI_API_KEY कॉन्फिगर केलेली नाही."
+            ),
         }
         return {
             "answer": self._format_retrieval_answer(
@@ -591,6 +787,8 @@ class KabadiAiService:
             "language": lang,
             "history_turns_used": len(safe_history),
             "citations": citations,
+            "error_code": "missing_credentials",
+            "error_detail": retrieval_notes[lang],
         }
 
     def ask_stream(
@@ -619,9 +817,19 @@ class KabadiAiService:
     ) -> str:
         if not matches:
             empty_msgs = {
-                "en": "No specific recycling documentation snippet matched your query.",
-                "hi": "आपके प्रश्न से संबंधित कोई विशिष्ट दस्तावेज़ नहीं मिला।",
-                "mr": "तुमच्या प्रश्नाशी जुळणारी विशिष्ट माहिती आढळली नाही.",
+                "en": (
+                    "Free-form greetings, follow-ups, and general questions require a live backend LLM key "
+                    "(OPENAI_API_KEY or GEMINI_API_KEY). Ask about KabadiSetu topics (plastic, paper, metals, "
+                    "e-waste, glass, ScrapDNA, pickup scheduling, pooling, or auctions) to view verified documentation."
+                ),
+                "hi": (
+                    "मुक्त बातचीत या सामान्य प्रश्नों के लिए बैकएंड में वैध OPENAI_API_KEY या GEMINI_API_KEY आवश्यक है। "
+                    "प्लास्टिक, कागज, धातु, ई-कचरा, कांच, पिकअप, ScrapDNA, पूलिंग या नीलामी के बारे में सत्यापित गाइड पूछ सकते हैं।"
+                ),
+                "mr": (
+                    "मुक्त संवादासाठी बॅकएंडवर वैध OPENAI_API_KEY किंवा GEMINI_API_KEY आवश्यक आहे. "
+                    "प्लास्टिक, कागद, धातू, ई-कचरा, काच, पिकअप, ScrapDNA, पूलिंग किंवा लिलावाबद्दल सत्यापित मार्गदर्शक विचारू शकता."
+                ),
             }
             return f"{note}\n\n{empty_msgs.get(language, empty_msgs['en'])}"
         lines = [note, ""]

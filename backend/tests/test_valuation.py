@@ -1,4 +1,4 @@
-"""Tests for Phase 3 DB-backed Material Pricing and Valuation API."""
+﻿"""Tests for Phase 3 DB-backed Material Pricing and Valuation API."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def valuation_client(
             User(
                 email="admin@kabadisetu.in",
                 full_name="Pricing Admin",
-                password_hash=hash_password("AdminPass123!"),
+                password_hash=hash_password("KabadiAdminPassphrase123!"),
                 role=UserRole.admin.value,
                 is_active=True,
                 is_verified=True,
@@ -90,7 +90,7 @@ def test_admin_publishes_rate_and_calculates_with_city_and_quality(
         json={
             "full_name": "Household Member",
             "email": "user@example.com",
-            "password": "Password123!",
+            "password": "KabadiPassphrase2026!",
             "role": "household",
         },
     ).json()["access_token"]
@@ -104,7 +104,7 @@ def test_admin_publishes_rate_and_calculates_with_city_and_quality(
 
     admin_token = client.post(
         "/api/v1/auth/login",
-        json={"identifier": "admin@kabadisetu.in", "password": "AdminPass123!"},
+        json={"identifier": "admin@kabadisetu.in", "password": "KabadiAdminPassphrase123!"},
     ).json()["access_token"]
 
     # Admin publishes default rate + quality multipliers

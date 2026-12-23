@@ -803,6 +803,44 @@ class EcosystemService {
     }
   }
 
+  Future<RecyclerProfileModel> uploadRecyclerEvidence({
+    required Uint8List bytes,
+    required String fileName,
+  }) async {
+    try {
+      final token = AuthService.instance.accessToken;
+      if (token == null || token.isEmpty) {
+        throw const EcosystemException('Sign in as a recycler first.', statusCode: 401);
+      }
+      final req = http.MultipartRequest('POST', _uri('/recyclers/me/evidence'));
+      req.headers['Authorization'] = 'Bearer $token';
+      req.files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          bytes,
+          filename: fileName.isEmpty ? 'facility_license.jpg' : fileName,
+        ),
+      );
+      final streamed = await _client.send(req).timeout(AppConstants.apiTimeout);
+      final resp = await http.Response.fromStream(streamed);
+      if (resp.statusCode == 200) {
+        return RecyclerProfileModel.fromJson(
+          jsonDecode(resp.body) as Map<String, dynamic>,
+        );
+      }
+      throw EcosystemException(
+        _extractError(resp, 'Failed to upload verification document.'),
+        statusCode: resp.statusCode,
+      );
+    } on EcosystemException {
+      rethrow;
+    } on TimeoutException {
+      throw const EcosystemException('Timed out uploading verification evidence.');
+    } catch (_) {
+      throw EcosystemException('Could not reach backend server at $baseUrl.');
+    }
+  }
+
   Future<List<RecyclerBatchModel>> fetchRecyclerBatches() async {
     try {
       final resp = await _authedRequest(
@@ -951,13 +989,17 @@ class EcosystemService {
   Future<UserModel> updateAdminUserRole({
     required String userId,
     required UserRole role,
+    String? reason,
   }) async {
     try {
       final resp = await _authedRequest(
         (h) => _client.patch(
           _uri('/admin/users/$userId/role'),
           headers: h,
-          body: jsonEncode({'role': role.apiValue}),
+          body: jsonEncode({
+            'role': role.apiValue,
+            if (reason != null && reason.isNotEmpty) 'reason': reason,
+          }),
         ),
       );
       if (resp.statusCode == 200) {
@@ -1011,13 +1053,21 @@ class EcosystemService {
   Future<RecyclerProfileModel> verifyRecycler({
     required String recyclerId,
     required bool isVerified,
+    String? verificationStatus,
+    String? adminRemarks,
   }) async {
     try {
       final resp = await _authedRequest(
         (h) => _client.post(
           _uri('/recyclers/$recyclerId/verify'),
           headers: h,
-          body: jsonEncode({'is_verified': isVerified}),
+          body: jsonEncode({
+            'is_verified': isVerified,
+            if (verificationStatus != null)
+              'verification_status': verificationStatus,
+            if (adminRemarks != null && adminRemarks.isNotEmpty)
+              'admin_remarks': adminRemarks,
+          }),
         ),
       );
       if (resp.statusCode == 200) {
@@ -1222,10 +1272,21 @@ class EcosystemService {
     }
   }
 
-  Future<List<AuditLogModel>> fetchAdminAuditLogs({int limit = 50}) async {
+  Future<List<AuditLogModel>> fetchAdminAuditLogs({
+    int limit = 50,
+    int offset = 0,
+    String? action,
+    String? q,
+  }) async {
     try {
+      final params = <String, String>{
+        'limit': '$limit',
+        'offset': '$offset',
+        if (action != null && action.isNotEmpty) 'action': action,
+        if (q != null && q.isNotEmpty) 'q': q,
+      };
       final uri = _uri('/admin/audit-logs').replace(
-        queryParameters: {'limit': '$limit'},
+        queryParameters: params,
       );
       final resp = await _authedRequest((h) => _client.get(uri, headers: h));
       if (resp.statusCode == 200) {

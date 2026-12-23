@@ -336,6 +336,7 @@ class AdaptiveAppShell extends StatefulWidget {
   final String? userRoleLabel;
   final String? userName;
   final List<AdaptiveWorkspaceShortcut> shortcuts;
+  final Widget? floatingOverlay;
 
   const AdaptiveAppShell({
     super.key,
@@ -347,6 +348,7 @@ class AdaptiveAppShell extends StatefulWidget {
     this.userRoleLabel,
     this.userName,
     this.shortcuts = const [],
+    this.floatingOverlay,
   });
 
   @override
@@ -361,10 +363,19 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
     final width = MediaQuery.sizeOf(context).width;
     final screen = ScreenSize.fromWidth(width);
 
+    final Widget bodyWithOverlay = widget.floatingOverlay == null
+        ? widget.body
+        : Stack(
+            children: [
+              Positioned.fill(child: widget.body),
+              widget.floatingOverlay!,
+            ],
+          );
+
     if (screen == ScreenSize.mobile) {
       return Scaffold(
         backgroundColor: AppColors.background,
-        body: widget.body,
+        body: bodyWithOverlay,
         bottomNavigationBar: NavigationBar(
           selectedIndex: widget.selectedIndex,
           onDestinationSelected: widget.onDestinationSelected,
@@ -413,7 +424,7 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
                     .toList(),
               ),
               const VerticalDivider(width: 1, color: AppColors.borderLight),
-              Expanded(child: widget.body),
+              Expanded(child: bodyWithOverlay),
             ],
           ),
         ),
@@ -548,7 +559,7 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
                     userName: widget.userName,
                     userRoleLabel: widget.userRoleLabel,
                   ),
-                  Expanded(child: widget.body),
+                  Expanded(child: bodyWithOverlay),
                 ],
               ),
             ),

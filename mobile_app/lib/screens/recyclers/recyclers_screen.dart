@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
@@ -10,6 +11,7 @@ import '../../services/ecosystem_service.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/responsive_layout.dart';
+import '../auctions/auctions_screen.dart';
 import '../listings/waste_listings_screen.dart';
 import '../pickups/pickups_screen.dart';
 
@@ -210,12 +212,19 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
     final hoursCtrl = TextEditingController(
       text: existing?.operatingHours ?? '9:00 AM - 6:00 PM',
     );
+    final licenseCtrl = TextEditingController(
+      text: existing?.licenseNumber ?? '',
+    );
     final catsCtrl = TextEditingController(
       text: (existing?.acceptedCategories.isNotEmpty ?? false)
           ? existing!.acceptedCategories.join(', ')
           : 'Plastic, Metal',
     );
     bool doorstep = existing?.doorstepPickup ?? true;
+    String verificationStatus =
+        existing?.verificationStatus ?? 'submitted';
+    String? adminRemarks = existing?.adminRemarks;
+    bool hasEvidence = existing?.hasEvidence ?? false;
     final batchCatCtrl = TextEditingController(text: 'Plastic');
     final batchWeightCtrl = TextEditingController();
     String? selectedPickupId;
@@ -238,10 +247,40 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'My Recycling Facility Profile',
-                    style: Theme.of(ctx).textTheme.titleLarge,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'My Recycling Facility Profile',
+                          style: Theme.of(ctx).textTheme.titleLarge,
+                        ),
+                      ),
+                      Chip(
+                        label: Text(verificationStatus.toUpperCase()),
+                        backgroundColor: verificationStatus == 'verified'
+                            ? AppColors.successContainer
+                            : verificationStatus == 'rejected'
+                                ? AppColors.errorContainer
+                                : AppColors.warningContainer,
+                      ),
+                    ],
                   ),
+                  if (adminRemarks != null && adminRemarks!.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: verificationStatus == 'rejected'
+                            ? AppColors.errorContainer
+                            : AppColors.secondaryLight,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        'Admin Review Note: $adminRemarks',
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   TextField(
                     controller: nameCtrl,
@@ -281,46 +320,118 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                       labelText: 'Operating Hours',
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: licenseCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Authorization / Pollution Board License No.',
+                    ),
+                  ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Doorstep Pickup Available'),
                     value: doorstep,
                     onChanged: (v) => setSheetState(() => doorstep = v),
                   ),
-                  ElevatedButton(
-                    onPressed: saving
-                        ? null
-                        : () async {
-                            if (nameCtrl.text.trim().length < 2) return;
-                            setSheetState(() => saving = true);
-                            try {
-                              await _service.upsertMyRecyclerProfile(
-                                facilityName: nameCtrl.text.trim(),
-                                city: cityCtrl.text.trim(),
-                                area: areaCtrl.text.trim(),
-                                acceptedCategories: catsCtrl.text
-                                    .split(',')
-                                    .map((s) => s.trim())
-                                    .where((s) => s.isNotEmpty)
-                                    .toList(),
-                                operatingHours: hoursCtrl.text.trim(),
-                                doorstepPickup: doorstep,
-                              );
-                              if (!ctx.mounted) return;
-                              Navigator.of(ctx).pop();
-                              await _loadRecyclers();
-                            } on EcosystemException catch (e) {
-                              setSheetState(() => saving = false);
-                              if (!mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(e.message),
-                                  backgroundColor: AppColors.error,
-                                ),
-                              );
-                            }
-                          },
-                    child: Text(saving ? 'Saving...' : 'Save Facility Profile'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ElevatedButton(
+                        onPressed: saving
+                            ? null
+                            : () async {
+                                if (nameCtrl.text.trim().length < 2) return;
+                                setSheetState(() => saving = true);
+                                try {
+                                  final updated = await _service
+                                      .upsertMyRecyclerProfile(
+                                        facilityName: nameCtrl.text.trim(),
+                                        city: cityCtrl.text.trim(),
+                                        area: areaCtrl.text.trim(),
+                                        acceptedCategories: catsCtrl.text
+                                            .split(',')
+                                            .map((s) => s.trim())
+                                            .where((s) => s.isNotEmpty)
+                                            .toList(),
+                                        operatingHours: hoursCtrl.text.trim(),
+                                        doorstepPickup: doorstep,
+                                        licenseNumber: licenseCtrl.text.trim(),
+                                      );
+                                  setSheetState(() {
+                                    saving = false;
+                                    verificationStatus =
+                                        updated.verificationStatus;
+                                    adminRemarks = updated.adminRemarks;
+                                    hasEvidence = updated.hasEvidence;
+                                  });
+                                  await _loadRecyclers();
+                                } on EcosystemException catch (e) {
+                                  setSheetState(() => saving = false);
+                                  if (!mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(e.message),
+                                      backgroundColor: AppColors.error,
+                                    ),
+                                  );
+                                }
+                              },
+                        child: Text(
+                          saving ? 'Saving...' : 'Save Facility Profile',
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: saving
+                            ? null
+                            : () async {
+                                final picker = ImagePicker();
+                                final xfile = await picker.pickImage(
+                                  source: ImageSource.gallery,
+                                );
+                                if (xfile == null) return;
+                                setSheetState(() => saving = true);
+                                try {
+                                  final bytes = await xfile.readAsBytes();
+                                  final updated = await _service
+                                      .uploadRecyclerEvidence(
+                                        bytes: bytes,
+                                        fileName: xfile.name,
+                                      );
+                                  setSheetState(() {
+                                    saving = false;
+                                    hasEvidence = updated.hasEvidence;
+                                    verificationStatus =
+                                        updated.verificationStatus;
+                                  });
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Verification evidence uploaded securely for Admin review.',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                } on EcosystemException catch (e) {
+                                  setSheetState(() => saving = false);
+                                  if (!mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(e.message),
+                                      backgroundColor: AppColors.error,
+                                    ),
+                                  );
+                                }
+                              },
+                        icon: const Icon(Icons.upload_file_rounded, size: 17),
+                        label: Text(
+                          hasEvidence
+                              ? 'Replace Evidence Photo'
+                              : 'Upload License Evidence',
+                        ),
+                      ),
+                    ],
                   ),
                   const Divider(height: 24),
                   Wrap(
@@ -332,12 +443,12 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                           Navigator.of(ctx).pop();
                           Navigator.of(context).push(
                             PageTransitions.slideFadeRoute(
-                              const WasteListingsScreen(),
+                              const AuctionsScreen(),
                             ),
                           );
                         },
-                        icon: const Icon(Icons.inventory_2_outlined, size: 16),
-                        label: const Text('Eligible Listings'),
+                        icon: const Icon(Icons.gavel_rounded, size: 16),
+                        label: const Text('Collector Auctions'),
                       ),
                       OutlinedButton.icon(
                         onPressed: () {
@@ -349,7 +460,7 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                           );
                         },
                         icon: const Icon(Icons.receipt_long_outlined, size: 16),
-                        label: const Text('Pickups & Transactions'),
+                        label: const Text('Intake Pickups & Transactions'),
                       ),
                     ],
                   ),

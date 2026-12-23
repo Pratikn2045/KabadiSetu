@@ -288,15 +288,41 @@ class DeviceVoiceAssistantService implements OfflineCapableVoiceClient {
     _tts.setErrorHandler((msg) => onError?.call(msg.toString()));
   }
 
+  String _normalizeForSpeech(String raw, String localeId) {
+    var cleaned = raw
+        .replaceAll(RegExp(r'\*\*|\*|`|#'), '')
+        .replaceAll('•', ', ')
+        .replaceAll('—', ', ')
+        .replaceAll('\n\n', '. ')
+        .replaceAll('\n', '. ');
+    if (localeId.startsWith('en')) {
+      cleaned = cleaned
+          .replaceAll('₹', 'rupees ')
+          .replaceAll(RegExp(r'\bINR\b'), 'rupees')
+          .replaceAll(RegExp(r'\bkg\b', caseSensitive: false), 'kilograms');
+    } else if (localeId.startsWith('hi') || localeId.startsWith('mr')) {
+      cleaned = cleaned.replaceAll('₹', 'रुपये ');
+    }
+    return cleaned.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
   @override
   Future<bool> speak({
     required String text,
     required String localeId,
   }) async {
+    final normalized = _normalizeForSpeech(text, localeId);
+    if (normalized.isEmpty) return false;
     try {
+      await _tts.stop();
+      try {
+        await _tts.awaitSpeakCompletion(true);
+      } catch (_) {}
       await _tts.setLanguage(localeId);
-      await _tts.setSpeechRate(0.5);
-      final res = await _tts.speak(text);
+      await _tts.setPitch(1.0);
+      await _tts.setVolume(1.0);
+      await _tts.setSpeechRate(kIsWeb ? 0.92 : 0.48);
+      final res = await _tts.speak(normalized);
       return res == 1 || res == null;
     } catch (_) {
       return false;

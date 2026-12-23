@@ -54,6 +54,21 @@ class RecyclerProfile(Base):
     doorstep_pickup: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     license_number: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
     is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
+    verification_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="pending", index=True
+    )
+    admin_remarks: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    reviewed_by_user_id: Mapped[Optional[str]] = mapped_column(
+        String(36), nullable=True
+    )
+    reviewed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    evidence_path: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    evidence_mime: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    submitted_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
