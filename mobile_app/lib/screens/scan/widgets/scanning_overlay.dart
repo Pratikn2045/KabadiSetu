@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/motion_tokens.dart';
 
 /// Animated AI scanning beam overlay displayed while waste analysis is running.
@@ -131,9 +132,9 @@ class _ScanningOverlayState extends State<ScanningOverlay>
                     Flexible(
                       child: Text(
                         widget.statusText,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Colors.white,
-                          fontSize: 13.5,
+                          fontSize: AppTypography.of(context).secondary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),

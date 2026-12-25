@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../models/valuation_models.dart';
 import '../../providers/valuation_controller.dart';
 import '../../services/auth_service.dart';
@@ -109,7 +111,9 @@ class _ValuationScreenState extends State<ValuationScreen> {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
-        return Scaffold(
+        return Theme(
+          data: AppTheme.themeForContext(context),
+          child: Scaffold(
           backgroundColor: AppColors.background,
           appBar: AppBar(title: const Text('Scrap Valuation')),
           body: SafeArea(
@@ -143,6 +147,7 @@ class _ValuationScreenState extends State<ValuationScreen> {
                 ),
               ),
             ),
+          ),
           ),
         );
       },
@@ -179,23 +184,23 @@ class _ValuationScreenState extends State<ValuationScreen> {
             ),
           ),
           const SizedBox(width: 14),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Estimate Scrap Value',
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: AppTypography.of(context).cardHeading,
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
                   ),
                 ),
-                SizedBox(height: 3),
+                const SizedBox(height: 3),
                 Text(
                   'Select a material and weight in kilograms to calculate value using backend rates.',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppTypography.of(context).secondary,
                     color: Colors.white,
                     height: 1.35,
                   ),
@@ -220,8 +225,8 @@ class _ValuationScreenState extends State<ValuationScreen> {
           Expanded(
             child: Text(
               'Pre-selected from scan: ${widget.initialMaterial ?? widget.initialCategory}',
-              style: const TextStyle(
-                fontSize: 13,
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
               ),
@@ -236,18 +241,18 @@ class _ValuationScreenState extends State<ValuationScreen> {
     return Semantics(
       liveRegion: true,
       label: 'Loading waste categories and backend pricing rates',
-      child: const AppCard(
-        padding: EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
         child: Column(
           children: [
-            CircularProgressIndicator(
+            const CircularProgressIndicator(
               valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
             ),
-            SizedBox(height: 16),
+            const SizedBox(height: 16),
             Text(
               'Loading material categories...',
               style: TextStyle(
-                fontSize: 14,
+                fontSize: AppTypography.of(context).body,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
               ),
@@ -274,20 +279,20 @@ class _ValuationScreenState extends State<ValuationScreen> {
                 color: AppColors.surfaceVariant,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Row(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.info_outline_rounded,
                     size: 17,
                     color: AppColors.primary,
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Showing backend-supported waste categories. Live per-kg market rates will apply once backend pricing is active.',
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: AppTypography.of(context).secondary,
                         color: AppColors.textSecondary,
                         height: 1.35,
                       ),
@@ -300,10 +305,10 @@ class _ValuationScreenState extends State<ValuationScreen> {
           ],
 
           // 1. Material Category Dropdown
-          const Text(
+          Text(
             'Material Category',
             style: TextStyle(
-              fontSize: 13.5,
+              fontSize: AppTypography.of(context).formLabel,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
@@ -336,10 +341,10 @@ class _ValuationScreenState extends State<ValuationScreen> {
           const SizedBox(height: 16),
 
           // 2. Quantity Input (kg)
-          const Text(
+          Text(
             'Quantity (kg)',
             style: TextStyle(
-              fontSize: 13.5,
+              fontSize: AppTypography.of(context).formLabel,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
@@ -361,10 +366,10 @@ class _ValuationScreenState extends State<ValuationScreen> {
           // 3. Optional Condition / Quality Selector (only if backend supplies multipliers)
           if (_controller.showQualitySelector && selected != null) ...[
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Material Condition / Quality',
               style: TextStyle(
-                fontSize: 13.5,
+                fontSize: AppTypography.of(context).formLabel,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
               ),
@@ -405,11 +410,11 @@ class _ValuationScreenState extends State<ValuationScreen> {
                     color: AppColors.primary,
                   ),
                   const SizedBox(width: 6),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Expenses, Contamination & Indicative Rate (Optional)',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: AppTypography.of(context).secondary,
                         fontWeight: FontWeight.w700,
                         color: AppColors.primary,
                       ),
@@ -592,12 +597,12 @@ class _ValuationScreenState extends State<ValuationScreen> {
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 '• Final payout depends on verified digital weighing at handover.\n'
                 '• Optional contamination, labor, and transport adjustments model real net return.\n'
                 '• Compare direct pickup vs. pooling or auction returns in Smart Negotiation.',
                 style: TextStyle(
-                  fontSize: 13.5,
+                  fontSize: AppTypography.of(context).secondary,
                   color: AppColors.textSecondary,
                   height: 1.5,
                 ),
@@ -610,11 +615,11 @@ class _ValuationScreenState extends State<ValuationScreen> {
         return Semantics(
           liveRegion: true,
           label: 'Fetching backend pricing and calculating scrap value',
-          child: const AppCard(
-            padding: EdgeInsets.all(20),
+          child: AppCard(
+            padding: const EdgeInsets.all(20),
             child: Row(
               children: [
-                SizedBox(
+                const SizedBox(
                   width: 22,
                   height: 22,
                   child: CircularProgressIndicator(
@@ -624,12 +629,12 @@ class _ValuationScreenState extends State<ValuationScreen> {
                     ),
                   ),
                 ),
-                SizedBox(width: 14),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Text(
                     'Requesting valuation calculation from backend...',
                     style: TextStyle(
-                      fontSize: 13.5,
+                      fontSize: AppTypography.of(context).body,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
                     ),
@@ -741,10 +746,10 @@ class _ValuationScreenState extends State<ValuationScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Backend Pricing Currently Unavailable',
                             style: TextStyle(
-                              fontSize: 14.5,
+                              fontSize: AppTypography.of(context).cardHeading,
                               fontWeight: FontWeight.bold,
                               color: AppColors.textPrimary,
                             ),
@@ -753,8 +758,8 @@ class _ValuationScreenState extends State<ValuationScreen> {
                           Text(
                             _controller.unavailableMessage ??
                                 'No active scrap pricing service was found.',
-                            style: const TextStyle(
-                              fontSize: 12.5,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).secondary,
                               color: AppColors.textPrimary,
                               height: 1.35,
                             ),
@@ -763,8 +768,8 @@ class _ValuationScreenState extends State<ValuationScreen> {
                             const SizedBox(height: 6),
                             Text(
                               _controller.technicalDetail!,
-                              style: const TextStyle(
-                                fontSize: 11,
+                              style: TextStyle(
+                                fontSize: AppTypography.of(context).caption,
                                 color: AppColors.textSecondary,
                               ),
                             ),
@@ -776,10 +781,10 @@ class _ValuationScreenState extends State<ValuationScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'KabadiSetu does not display fabricated market prices or estimated totals when backend rate data is unavailable.',
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: AppTypography.of(context).secondary,
                   color: AppColors.textSecondary,
                   height: 1.4,
                 ),
@@ -824,10 +829,10 @@ class _ValuationScreenState extends State<ValuationScreen> {
                 size: 30,
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 'Calculation Error',
                 style: TextStyle(
-                  fontSize: 15.5,
+                  fontSize: AppTypography.of(context).cardHeading,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
                 ),
@@ -836,8 +841,8 @@ class _ValuationScreenState extends State<ValuationScreen> {
               Text(
                 _controller.errorMessage ?? 'Unable to compute valuation.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13,
+                style: TextStyle(
+                  fontSize: AppTypography.of(context).secondary,
                   color: AppColors.textSecondary,
                 ),
               ),

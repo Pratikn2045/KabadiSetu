@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/auction_models.dart';
 import '../../models/collector_business_models.dart';
@@ -236,9 +237,9 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
                       if (activePickups.isNotEmpty) ...[
                         Text(
                           'Active Pickups (${activePickups.length})',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 13.5,
+                            fontSize: AppTypography.of(context).body,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -262,9 +263,9 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
                         if (activePickups.isNotEmpty) const Divider(height: 16),
                         Text(
                           'Pending Offers (${pendingOffers.length})',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 13.5,
+                            fontSize: AppTypography.of(context).body,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -427,18 +428,19 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
             Text(
               '${_greeting()} $userName',
               style: TextStyle(
-                fontSize: ScreenSize.of(context) == ScreenSize.desktop
-                    ? 28
-                    : 22,
+                fontSize: AppTypography.of(context).mainHeading,
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
                 letterSpacing: -0.3,
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Field Collection, Inventory, Pooling & Livelihood Operations',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             ),
           ],
         ),
@@ -471,21 +473,23 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
                   Positioned(
                     right: -2,
                     top: -2,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.error,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '$_notificationCount',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.error,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '$_notificationCount',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: AppTypography.of(context).statusChip,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
@@ -520,7 +524,10 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
           Expanded(
             child: Text(
               '$_pendingVoiceOpsCount offline voice record(s) queued on this device awaiting sync.',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -545,10 +552,10 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
           Expanded(
             child: Text(
               error,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.error,
                 fontWeight: FontWeight.w600,
-                fontSize: 13,
+                fontSize: AppTypography.of(context).secondary,
               ),
             ),
           ),
@@ -674,7 +681,7 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
                       'Accept household scrap, verify weighment, or log deals by voice (Marathi / Hindi / English)',
                       style: TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 12.5,
+                        fontSize: AppTypography.of(context).secondary,
                       ),
                     ),
                   ],
@@ -830,9 +837,9 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
                                 children: [
                                   Text(
                                     m.title,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.w700,
-                                      fontSize: 14.5,
+                                      fontSize: AppTypography.of(context).body,
                                     ),
                                   ),
                                   const SizedBox(height: 4),
@@ -840,7 +847,8 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
                                     m.subtitle,
                                     style: TextStyle(
                                       color: AppColors.textSecondary,
-                                      fontSize: 12.5,
+                                      fontSize: AppTypography.of(context)
+                                          .secondary,
                                       height: 1.35,
                                     ),
                                   ),
@@ -859,7 +867,8 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
                                         m.badge!,
                                         style: TextStyle(
                                           color: m.color,
-                                          fontSize: 11,
+                                          fontSize: AppTypography.of(context)
+                                              .statusChip,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
@@ -896,10 +905,13 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
             children: [
               const Icon(Icons.category_outlined, color: AppColors.primary),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Available Material Inventory',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: AppTypography.of(context).cardHeading,
+                  ),
                 ),
               ),
               TextButton(
@@ -915,7 +927,10 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
               _business == null
                   ? 'Sign in and connect to load collector inventory lots.'
                   : 'No active inventory lots recorded yet. Complete pickups, add stock in Business Hub, or record collections with Voice Assistant.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             )
           else
             Wrap(
@@ -940,18 +955,18 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
                         children: [
                           Text(
                             mat.materialCategory.toUpperCase(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.bold,
-                              fontSize: 11.5,
+                              fontSize: AppTypography.of(context).statusChip,
                               color: AppColors.primary,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             '${mat.availableQuantity.toStringAsFixed(1)} ${mat.unit} (${mat.lotCount} lot${mat.lotCount == 1 ? '' : 's'})',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w600,
-                              fontSize: 13,
+                              fontSize: AppTypography.of(context).secondary,
                             ),
                           ),
                         ],
@@ -979,10 +994,13 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
                 color: AppColors.primary,
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Assigned & Active Pickups',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: AppTypography.of(context).cardHeading,
+                  ),
                 ),
               ),
               TextButton(
@@ -995,7 +1013,10 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
           if (active.isEmpty)
             Text(
               'No active pickups assigned. Browse open household listings to submit offers.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             )
           else
             ...active
@@ -1025,10 +1046,13 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
             children: [
               const Icon(Icons.recycling_rounded, color: AppColors.accent),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Open Household Listings',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: AppTypography.of(context).cardHeading,
+                  ),
                 ),
               ),
               TextButton(
@@ -1041,7 +1065,10 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
           if (_openListings.isEmpty)
             Text(
               'No open household scrap listings visible right now.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             )
           else
             ..._openListings
@@ -1071,10 +1098,13 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
             children: [
               const Icon(Icons.auto_awesome_outlined, color: Color(0xFF00695C)),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Smart Pooling Recommendations',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: AppTypography.of(context).cardHeading,
+                  ),
                 ),
               ),
               TextButton(
@@ -1088,7 +1118,10 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
           if (_poolMatches.isEmpty)
             Text(
               'No active pooling recommendations for your current inventory yet.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             )
           else
             ..._poolMatches
@@ -1122,10 +1155,13 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
             children: [
               const Icon(Icons.receipt_long_outlined, color: AppColors.primary),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Recent Ledger & Cashbook',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: AppTypography.of(context).cardHeading,
+                  ),
                 ),
               ),
               TextButton(
@@ -1139,7 +1175,10 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
           if (recent.isEmpty)
             Text(
               'No ledger or cashbook records logged yet.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             )
           else
             ...recent
@@ -1213,7 +1252,7 @@ class _CollectorKpiCard extends StatelessWidget {
                   kpi.label,
                   style: TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 12.5,
+                    fontSize: AppTypography.of(context).secondary,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1223,16 +1262,19 @@ class _CollectorKpiCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             kpi.value,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            style: TextStyle(
+              fontSize: AppTypography.of(context).kpiValue,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             kpi.subtitle,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.textSecondary,
-              fontSize: 12.5,
+              fontSize: AppTypography.of(context).secondary,
             ),
           ),
         ],
@@ -1298,18 +1340,18 @@ class _CollectorQueueRow extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        fontSize: 14,
+                        fontSize: AppTypography.of(context).body,
                       ),
                     ),
                     Text(
                       subtitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 12.5,
+                        fontSize: AppTypography.of(context).secondary,
                       ),
                     ),
                   ],

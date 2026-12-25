@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/ecosystem_models.dart';
 import '../../models/user_model.dart';
@@ -347,8 +348,8 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
             children: [
               Text(
                 _getTimeGreeting(),
-                style: const TextStyle(
-                  fontSize: 13,
+                style: TextStyle(
+                  fontSize: AppTypography.of(context).secondary,
                   fontWeight: FontWeight.w500,
                   color: AppColors.textSecondary,
                   letterSpacing: 0.2,
@@ -359,18 +360,18 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
                 displayName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 22,
+                style: TextStyle(
+                  fontSize: AppTypography.of(context).mainHeading,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
                   letterSpacing: -0.2,
                 ),
               ),
               const SizedBox(height: 2),
-              const Text(
+              Text(
                 "Let's make a difference today 🌱",
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: AppTypography.of(context).secondary,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -499,13 +500,13 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    const Flexible(
+                    Flexible(
                       child: Text(
                         'My Eco Impact',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: AppTypography.of(context).cardHeading,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
                           letterSpacing: 0.2,
@@ -524,8 +525,8 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
                 ),
                 child: Text(
                   statusBadge,
-                  style: const TextStyle(
-                    fontSize: 11,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).statusChip,
                     fontWeight: FontWeight.w500,
                     color: AppColors.accent,
                   ),
@@ -570,7 +571,7 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
             Text(
               _analytics!.co2MethodologyNote,
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: AppTypography.of(context).caption,
                 color: Colors.white.withValues(alpha: 0.8),
               ),
             ),
@@ -585,7 +586,10 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
               ),
               label: Text(
                 'Retry analytics sync ($_analyticsError)',
-                style: const TextStyle(color: Colors.white, fontSize: 11.5),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: AppTypography.of(context).caption,
+                ),
               ),
             ),
           ],
@@ -615,8 +619,8 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
           fit: BoxFit.scaleDown,
           child: Text(
             value,
-            style: const TextStyle(
-              fontSize: 18,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).kpiValue,
               fontWeight: FontWeight.bold,
               color: Colors.white,
               letterSpacing: -0.2,
@@ -630,7 +634,7 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: AppTypography.of(context).secondary,
               fontWeight: FontWeight.w400,
               color: Colors.white.withValues(alpha: 0.85),
             ),
@@ -696,20 +700,20 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Identify Your Waste',
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: AppTypography.of(context).cardHeading,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textPrimary,
                     letterSpacing: -0.1,
                   ),
                 ),
                 const SizedBox(height: 3),
-                const Text(
+                Text(
                   'Scan an item to identify recyclable materials',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppTypography.of(context).secondary,
                     color: AppColors.textSecondary,
                     height: 1.35,
                   ),
@@ -717,26 +721,26 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
                 const SizedBox(height: 10),
 
                 // Button CTA
-                SizedBox(
-                  height: 36,
-                  child: ElevatedButton.icon(
-                    onPressed: () => onSelectTab(1),
-                    icon: const Icon(Icons.qr_code_scanner_rounded, size: 16),
-                    label: const Text(
-                      'Scan Waste',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
+                ElevatedButton.icon(
+                  onPressed: () => onSelectTab(1),
+                  icon: const Icon(Icons.qr_code_scanner_rounded, size: 16),
+                  label: Text(
+                    'Scan Waste',
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).buttonText,
+                      fontWeight: FontWeight.w600,
                     ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
                     ),
                   ),
                 ),
@@ -902,10 +906,10 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Quick Actions',
           style: TextStyle(
-            fontSize: 17,
+            fontSize: AppTypography.of(context).sectionHeading,
             fontWeight: FontWeight.bold,
             color: AppColors.textPrimary,
           ),
@@ -951,8 +955,8 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    fontSize: 14.5,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).body,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
@@ -960,8 +964,8 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
                 const SizedBox(height: 2),
                 Text(
                   description,
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).secondary,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -988,13 +992,13 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
                 'Recent Activity',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 17,
+                  fontSize: AppTypography.of(context).sectionHeading,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
                 ),
@@ -1010,8 +1014,8 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
               ),
               child: Text(
                 isAuthenticated ? 'Database' : 'Sign In Required',
-                style: const TextStyle(
-                  fontSize: 11,
+                style: TextStyle(
+                  fontSize: AppTypography.of(context).statusChip,
                   fontWeight: FontWeight.w500,
                   color: AppColors.textSecondary,
                 ),
@@ -1023,17 +1027,23 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
         if (!isAuthenticated)
           AppCard(
             padding: const EdgeInsets.all(14),
-            child: const Text(
+            child: Text(
               'No recorded recycling activity yet. Sign in to view persisted listings and verified settlements.',
-              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
+                color: AppColors.textSecondary,
+              ),
             ),
           )
         else if (activities.isEmpty)
           AppCard(
             padding: const EdgeInsets.all(14),
-            child: const Text(
+            child: Text(
               'No recorded recycling activity yet. Post a scrap listing or complete a pickup to track impact.',
-              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
+                color: AppColors.textSecondary,
+              ),
             ),
           )
         else
@@ -1070,8 +1080,8 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
                             activity.weightKg != null
                                 ? '${activity.title} (${activity.weightKg!.toStringAsFixed(1)} kg)'
                                 : activity.title,
-                            style: const TextStyle(
-                              fontSize: 14,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).body,
                               fontWeight: FontWeight.w600,
                               color: AppColors.textPrimary,
                             ),
@@ -1079,8 +1089,8 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
                           const SizedBox(height: 2),
                           Text(
                             'Status: ${activity.status}',
-                            style: const TextStyle(
-                              fontSize: 12,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).secondary,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -1090,8 +1100,8 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
                     if (activity.amountInr != null)
                       Text(
                         'INR ${activity.amountInr!.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                          fontSize: 12.5,
+                        style: TextStyle(
+                          fontSize: AppTypography.of(context).secondary,
                           fontWeight: FontWeight.w700,
                           color: AppColors.primary,
                         ),

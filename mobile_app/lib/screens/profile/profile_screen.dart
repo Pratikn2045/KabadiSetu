@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/local_storage.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/user_model.dart';
@@ -261,7 +263,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: 8),
                     Text(
                       err!,
-                      style: const TextStyle(color: AppColors.error, fontSize: 12.5),
+                      style: TextStyle(
+                        color: AppColors.error,
+                        fontSize: AppTypography.of(ctx).secondary,
+                      ),
                     ),
                   ],
                 ],
@@ -337,17 +342,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   'Add this secret key in your authenticator app (Google Authenticator, 1Password, or Bitwarden), then enter the 6-digit code to activate MFA:',
-                  style: TextStyle(fontSize: 13.5),
+                  style: TextStyle(fontSize: AppTypography.of(ctx).secondary),
                 ),
                 const SizedBox(height: 10),
                 SelectableText(
                   secret,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontFamily: 'monospace',
-                    fontSize: 15,
+                    fontSize: AppTypography.of(ctx).body,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -364,7 +369,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 6),
                   Text(
                     err!,
-                    style: const TextStyle(color: AppColors.error, fontSize: 13),
+                    style: TextStyle(
+                      color: AppColors.error,
+                      fontSize: AppTypography.of(ctx).secondary,
+                    ),
                   ),
                 ],
               ],
@@ -645,19 +653,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
 
     if (suppressInnerAppBar) {
-      return Material(
-        color: AppColors.background,
-        child: bodyContent,
+      return Theme(
+        data: AppTheme.themeForContext(context),
+        child: Material(
+          color: AppColors.background,
+          child: bodyContent,
+        ),
       );
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('My Profile'),
-        automaticallyImplyLeading: false,
+    return Theme(
+      data: AppTheme.themeForContext(context),
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          title: const Text('My Profile'),
+          automaticallyImplyLeading: false,
+        ),
+        body: bodyContent,
       ),
-      body: bodyContent,
     );
   }
 }

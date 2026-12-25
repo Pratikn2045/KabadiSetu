@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../models/ecosystem_models.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
@@ -675,7 +677,10 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Code: ${pp.passportCode}', style: const TextStyle(fontWeight: FontWeight.bold)),
-              Text('QR URI: ${pp.qrPayload}', style: const TextStyle(fontSize: 12)),
+              Text(
+                'QR URI: ${pp.qrPayload}',
+                style: TextStyle(fontSize: AppTypography.of(ctx).secondary),
+              ),
               const Divider(height: 16),
               Text('Material: ${pp.materialCategory}${pp.materialGrade != null ? " (${pp.materialGrade})" : ""}'),
               Text('Quantity: ${pp.currentQuantity ?? pp.weightKg} ${pp.unit} • Origin City: ${pp.originCity ?? "Undisclosed"}'),
@@ -886,8 +891,8 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
                             if (_passport!.processingStatus != 'not_started')
                               Text(
                                 'Processing: ${_passport!.processingStatus} (${_passport!.processingClaimLevel.replaceAll("_", " ")})',
-                                style: const TextStyle(
-                                  fontSize: 12,
+                                style: TextStyle(
+                                  fontSize: AppTypography.of(context).secondary,
                                   color: AppColors.textSecondary,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -895,12 +900,18 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
                             if (_passport!.auctionCode != null)
                               Text(
                                 'Auction: ${_passport!.auctionCode} (Payment: ${_passport!.auctionPaymentStatus ?? "unpaid"})',
-                                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                style: TextStyle(
+                                  fontSize: AppTypography.of(context).secondary,
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
                             if (_passport!.declaredVsReceivedDiffKg != null)
                               Text(
                                 'Weighbridge Variance: ${_passport!.declaredVsReceivedDiffKg} kg',
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                style: TextStyle(
+                                  fontSize: AppTypography.of(context).secondary,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             const SizedBox(height: 4),
                             Wrap(
@@ -942,10 +953,10 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
                               ],
                             ),
                             const SizedBox(height: 6),
-                            const Text(
+                            Text(
                               'Digital Integrity (HMAC/Event Chain) verifies record authenticity; Custody/Audit status reflects physical verification; Weighment and Financial Settlement are tracked independently.',
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: AppTypography.of(context).caption,
                                 color: AppColors.textSecondary,
                                 height: 1.35,
                               ),
@@ -1076,7 +1087,9 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
             ),
           );
 
-    return Scaffold(
+    return Theme(
+      data: AppTheme.themeForContext(context),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('ScrapDNA QR Passport')),
       body: SafeArea(
@@ -1128,6 +1141,7 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

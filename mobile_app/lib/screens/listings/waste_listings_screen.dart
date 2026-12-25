@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/ecosystem_models.dart';
 import '../../models/listing_model.dart';
@@ -611,9 +613,9 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
               Expanded(
                 child: Text(
                   'Listing Published: ${item.title}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 13.5,
+                    fontSize: AppTypography.of(context).cardHeading,
                     color: AppColors.textPrimary,
                   ),
                 ),
@@ -626,9 +628,12 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Choose your next household recycling action:',
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: AppTypography.of(context).secondary,
+              color: AppColors.textSecondary,
+            ),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -690,7 +695,9 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
         user != null &&
         (user.role == UserRole.household || user.role == UserRole.admin);
 
-    return Scaffold(
+    return Theme(
+      data: AppTheme.themeForContext(context),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Waste Listings'),
@@ -761,8 +768,8 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                             Expanded(
                               child: Text(
                                 _duplicateScanNotice!,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
+                                style: TextStyle(
+                                  fontSize: AppTypography.of(context).secondary,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -890,6 +897,7 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                   ],
                 ),
               ),
+      ),
       ),
     );
   }

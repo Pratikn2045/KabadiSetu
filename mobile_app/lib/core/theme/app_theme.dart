@@ -2,12 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_constants.dart';
+import 'app_typography.dart';
 
-/// App-wide theme configuration for KabadiSetu adhering to Material 3.
+/// App-wide theme configuration for KabadiSetu adhering to Material 3
+/// with viewport-adaptive desktop & mobile typography tokens.
 class AppTheme {
   AppTheme._();
 
-  static ThemeData get lightTheme {
+  static ThemeData get lightTheme => themeForWidth(390.0);
+
+  static ThemeData themeForContext(BuildContext context) {
+    return themeForWidth(MediaQuery.sizeOf(context).width);
+  }
+
+  static ThemeData themeForWidth(double width) {
+    final typo = AppTypography.fromWidth(width);
+    final isWideDesktop = width >= 1200.0;
     final colorScheme = ColorScheme(
       brightness: Brightness.light,
       primary: AppColors.primary,
@@ -38,24 +48,25 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.background,
       fontFamily: 'Roboto',
-      
+      extensions: [typo],
+
       // App Bar Styling
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: AppColors.background,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        systemOverlayStyle: SystemUiOverlayStyle(
+        systemOverlayStyle: const SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
           statusBarIconBrightness: Brightness.dark,
           statusBarBrightness: Brightness.light,
         ),
         titleTextStyle: TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
+          fontSize: isWideDesktop ? 22 : 18.5,
+          fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
-          letterSpacing: 0.15,
+          letterSpacing: 0.1,
         ),
       ),
 
@@ -82,8 +93,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppConstants.radiusMd),
           ),
-          textStyle: const TextStyle(
-            fontSize: 15.5,
+          textStyle: TextStyle(
+            fontSize: typo.buttonText,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.2,
           ),
@@ -101,8 +112,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppConstants.radiusMd),
           ),
-          textStyle: const TextStyle(
-            fontSize: 15.5,
+          textStyle: TextStyle(
+            fontSize: typo.buttonText,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.2,
           ),
@@ -115,8 +126,8 @@ class AppTheme {
           foregroundColor: AppColors.primary,
           minimumSize: const Size(0, AppConstants.minTouchTarget),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          textStyle: const TextStyle(
-            fontSize: 14.5,
+          textStyle: TextStyle(
+            fontSize: typo.buttonText,
             fontWeight: FontWeight.w600,
           ),
           shape: RoundedRectangleBorder(
@@ -130,25 +141,88 @@ class AppTheme {
         headingRowColor: WidgetStatePropertyAll(
           AppColors.surfaceVariant.withValues(alpha: 0.72),
         ),
-        headingTextStyle: const TextStyle(
-          fontSize: 14.5,
+        headingTextStyle: TextStyle(
+          fontSize: typo.tableHeader,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
         ),
-        dataTextStyle: const TextStyle(
-          fontSize: 14.5,
+        dataTextStyle: TextStyle(
+          fontSize: typo.tableBody,
           fontWeight: FontWeight.w400,
           color: AppColors.textPrimary,
+          height: 1.45,
+        ),
+        headingRowHeight: isWideDesktop ? 56 : 50,
+        dataRowMinHeight: isWideDesktop ? 58 : 52,
+        dataRowMaxHeight: double.infinity,
+      ),
+
+      // Chip, TabBar, Navigation & ListTile typography
+      chipTheme: ChipThemeData(
+        labelStyle: TextStyle(
+          fontSize: typo.statusChip,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+        ),
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelStyle: TextStyle(
+          fontSize: typo.navLabel,
+          fontWeight: FontWeight.w700,
+        ),
+        unselectedLabelStyle: TextStyle(
+          fontSize: typo.navLabel,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        labelTextStyle: WidgetStatePropertyAll(
+          TextStyle(
+            fontSize: typo.navLabel,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      navigationRailTheme: NavigationRailThemeData(
+        selectedLabelTextStyle: TextStyle(
+          fontSize: typo.navLabel,
+          fontWeight: FontWeight.w700,
+          color: AppColors.primaryDark,
+        ),
+        unselectedLabelTextStyle: TextStyle(
+          fontSize: typo.navLabel,
+          fontWeight: FontWeight.w500,
+          color: AppColors.textSecondary,
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        titleTextStyle: TextStyle(
+          fontSize: typo.body,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+          height: 1.35,
+        ),
+        subtitleTextStyle: TextStyle(
+          fontSize: typo.secondary,
+          color: AppColors.textSecondary,
           height: 1.4,
         ),
-        dataRowMinHeight: 52,
-        dataRowMaxHeight: double.infinity,
       ),
 
       // Dialog & BottomSheet defaults
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
+        titleTextStyle: TextStyle(
+          fontSize: typo.cardHeading + 1,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+        ),
+        contentTextStyle: TextStyle(
+          fontSize: typo.body,
+          color: AppColors.textPrimary,
+          height: 1.45,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppConstants.radiusLg),
         ),
@@ -165,15 +239,31 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        hintStyle: const TextStyle(
-          color: AppColors.textTertiary,
-          fontSize: 14,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: isWideDesktop ? 18 : 16,
         ),
-        labelStyle: const TextStyle(
+        hintStyle: TextStyle(
+          color: AppColors.textTertiary,
+          fontSize: typo.secondary,
+        ),
+        labelStyle: TextStyle(
           color: AppColors.textSecondary,
-          fontSize: 14,
+          fontSize: typo.formLabel,
           fontWeight: FontWeight.w500,
+        ),
+        floatingLabelStyle: TextStyle(
+          color: AppColors.primary,
+          fontSize: typo.formLabel,
+          fontWeight: FontWeight.w600,
+        ),
+        helperStyle: TextStyle(
+          color: AppColors.textSecondary,
+          fontSize: typo.caption,
+        ),
+        errorStyle: TextStyle(
+          color: AppColors.error,
+          fontSize: typo.caption,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppConstants.radiusMd),
@@ -194,71 +284,77 @@ class AppTheme {
       ),
 
       // Centralized Typography Scale (V1.1 Readable Desktop & Mobile System)
-      textTheme: const TextTheme(
+      textTheme: TextTheme(
         displayLarge: TextStyle(
-          fontSize: 32,
+          fontSize: typo.mainHeading,
           fontWeight: FontWeight.bold,
           color: AppColors.textPrimary,
           letterSpacing: -0.5,
           height: 1.2,
         ),
         displayMedium: TextStyle(
-          fontSize: 28,
+          fontSize: typo.mainHeading,
           fontWeight: FontWeight.bold,
           color: AppColors.textPrimary,
-          letterSpacing: -0.35,
-          height: 1.25,
+          letterSpacing: -0.4,
+          height: 1.22,
         ),
         headlineMedium: TextStyle(
-          fontSize: 23,
+          fontSize: typo.sectionHeading,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
           letterSpacing: -0.2,
-          height: 1.3,
+          height: 1.28,
         ),
         headlineSmall: TextStyle(
-          fontSize: 21,
+          fontSize: typo.sectionHeading,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
           height: 1.3,
         ),
         titleLarge: TextStyle(
-          fontSize: 19,
+          fontSize: typo.cardHeading,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
           height: 1.35,
         ),
         titleMedium: TextStyle(
-          fontSize: 17,
+          fontSize: typo.cardHeading,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+          height: 1.35,
+        ),
+        titleSmall: TextStyle(
+          fontSize: typo.body,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
           height: 1.35,
         ),
         bodyLarge: TextStyle(
-          fontSize: 16.5,
+          fontSize: typo.inputText,
           fontWeight: FontWeight.w400,
           color: AppColors.textPrimary,
           height: 1.5,
         ),
         bodyMedium: TextStyle(
-          fontSize: 14.5,
+          fontSize: typo.body,
           fontWeight: FontWeight.w400,
-          color: AppColors.textSecondary,
+          color: AppColors.textPrimary,
           height: 1.48,
         ),
         bodySmall: TextStyle(
-          fontSize: 13,
+          fontSize: typo.secondary,
           fontWeight: FontWeight.w400,
           color: AppColors.textSecondary,
-          height: 1.4,
+          height: 1.42,
         ),
         labelLarge: TextStyle(
-          fontSize: 14.5,
+          fontSize: typo.buttonText,
           fontWeight: FontWeight.w600,
           letterSpacing: 0.1,
         ),
         labelMedium: TextStyle(
-          fontSize: 12.5,
+          fontSize: typo.statusChip,
           fontWeight: FontWeight.w600,
           color: AppColors.textSecondary,
           letterSpacing: 0.1,

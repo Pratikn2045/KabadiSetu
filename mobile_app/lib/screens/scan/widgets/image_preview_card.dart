@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../services/waste_image_picker_service.dart';
 import '../../../widgets/app_button.dart';
 import '../../../widgets/app_card.dart';
@@ -62,8 +63,8 @@ class ImagePreviewCard extends StatelessWidget {
                   image.fileName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).secondary,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
                   ),
@@ -79,8 +80,8 @@ class ImagePreviewCard extends StatelessWidget {
                 ),
                 child: Text(
                   '${image.format} • ${image.formattedSize}',
-                  style: const TextStyle(
-                    fontSize: 11.5,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).statusChip,
                     fontWeight: FontWeight.w600,
                     color: AppColors.primary,
                   ),

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
@@ -183,8 +185,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 8),
                     Text(
                       dialogMsg!,
-                      style: const TextStyle(
-                        fontSize: 13,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(ctx).secondary,
                         color: AppColors.primary,
                       ),
                     ),
@@ -516,14 +518,18 @@ class _LoginScreenState extends State<LoginScreen> {
                         _showMfaField
                             ? 'Hide Admin MFA Code'
                             : 'Admin MFA Code',
-                        style: const TextStyle(fontSize: 12.5),
+                        style: TextStyle(
+                          fontSize: AppTypography.of(context).buttonText,
+                        ),
                       ),
                     ),
                     TextButton(
                       onPressed: _openPasswordResetDialog,
-                      child: const Text(
+                      child: Text(
                         'Forgot Passphrase?',
-                        style: TextStyle(fontSize: 12.5),
+                        style: TextStyle(
+                          fontSize: AppTypography.of(context).buttonText,
+                        ),
                       ),
                     ),
                   ],
@@ -622,7 +628,9 @@ class _LoginScreenState extends State<LoginScreen> {
       ],
     );
 
-    return Scaffold(
+    return Theme(
+      data: AppTheme.themeForContext(context),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: LayoutBuilder(
@@ -665,43 +673,43 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ],
                       ),
-                      child: const Column(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          AppLogo(size: 54, showText: false),
-                          SizedBox(height: 24),
+                          const AppLogo(size: 54, showText: false),
+                          const SizedBox(height: 24),
                           Text(
                             'KabadiSetu Circular Supply Chain',
                             style: TextStyle(
                               color: Colors.white,
-                              fontSize: 28,
+                              fontSize: AppTypography.of(context).mainHeading,
                               fontWeight: FontWeight.w800,
                               height: 1.2,
                             ),
                           ),
-                          SizedBox(height: 12),
+                          const SizedBox(height: 12),
                           Text(
                             'Connect households, informal scrap collectors, and verified recyclers with AI waste identification, collective pooling, and ScrapDNA QR custody traceability.',
                             style: TextStyle(
                               color: Colors.white70,
-                              fontSize: 15,
+                              fontSize: AppTypography.of(context).body,
                               height: 1.5,
                             ),
                           ),
-                          SizedBox(height: 28),
-                          _LoginFeatureHighlight(
+                          const SizedBox(height: 28),
+                          const _LoginFeatureHighlight(
                             icon: Icons.account_balance_wallet_outlined,
                             title: 'Worker-First Business Hub',
                             subtitle: 'Real inventory lots, ledgers & daily cashbook.',
                           ),
-                          SizedBox(height: 14),
-                          _LoginFeatureHighlight(
+                          const SizedBox(height: 14),
+                          const _LoginFeatureHighlight(
                             icon: Icons.workspaces_outline,
                             title: 'Collective Scrap Pooling',
                             subtitle: 'Combine compatible scrap with fair share attribution.',
                           ),
-                          SizedBox(height: 14),
-                          _LoginFeatureHighlight(
+                          const SizedBox(height: 14),
+                          const _LoginFeatureHighlight(
                             icon: Icons.qr_code_2_rounded,
                             title: 'ScrapDNA Traceability',
                             subtitle: 'Signed chain-of-custody from household to mill.',
@@ -724,6 +732,7 @@ class _LoginScreenState extends State<LoginScreen> {
             );
           },
         ),
+      ),
       ),
     );
   }
@@ -760,16 +769,19 @@ class _LoginFeatureHighlight extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   color: Colors.white,
-                  fontSize: 14,
+                  fontSize: AppTypography.of(context).body,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: AppTypography.of(context).secondary,
+                ),
               ),
             ],
           ),

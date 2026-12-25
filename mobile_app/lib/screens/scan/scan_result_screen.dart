@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../models/waste_detection_result.dart';
 import '../../services/auth_service.dart';
 import '../../services/waste_detection_service.dart';
@@ -209,7 +211,9 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
               .recyclable
         : result.isRecyclable;
 
-    return Scaffold(
+    return Theme(
+      data: AppTheme.themeForContext(context),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(title: const Text('Detection Results')),
       body: SafeArea(
@@ -237,12 +241,14 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Expanded(
+                                  Expanded(
                                     child: Text(
                                       'Uploaded Image',
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontSize: 14,
+                                        fontSize: AppTypography.of(
+                                          context,
+                                        ).cardHeading,
                                         fontWeight: FontWeight.w700,
                                         color: AppColors.textPrimary,
                                       ),
@@ -263,7 +269,9 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                                     child: Text(
                                       'Detected Objects: ${result.detectionCount}',
                                       style: TextStyle(
-                                        fontSize: 12,
+                                        fontSize: AppTypography.of(
+                                          context,
+                                        ).statusChip,
                                         fontWeight: FontWeight.bold,
                                         color: hasDetections
                                             ? AppColors.primary
@@ -290,10 +298,10 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                               ),
                               if (detections.length > 1) ...[
                                 const SizedBox(height: 8),
-                                const Text(
+                                Text(
                                   'Tip: Tap a bounding box or list item below to inspect its coordinates and score.',
                                   style: TextStyle(
-                                    fontSize: 11.5,
+                                    fontSize: AppTypography.of(context).caption,
                                     color: AppColors.textSecondary,
                                   ),
                                 ),
@@ -342,10 +350,12 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
+                                Text(
                                   'Material Description',
                                   style: TextStyle(
-                                    fontSize: 15,
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).cardHeading,
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.textPrimary,
                                   ),
@@ -353,8 +363,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                                 const SizedBox(height: 8),
                                 Text(
                                   result.materialDescription!,
-                                  style: const TextStyle(
-                                    fontSize: 13.5,
+                                  style: TextStyle(
+                                    fontSize: AppTypography.of(context).body,
                                     color: AppColors.textSecondary,
                                     height: 1.45,
                                   ),
@@ -383,10 +393,12 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
+                                      Text(
                                         'Estimated Value',
                                         style: TextStyle(
-                                          fontSize: 12,
+                                          fontSize: AppTypography.of(
+                                            context,
+                                          ).secondary,
                                           fontWeight: FontWeight.w600,
                                           color: AppColors.primary,
                                         ),
@@ -394,8 +406,10 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                                       const SizedBox(height: 2),
                                       Text(
                                         result.estimatedValueDisplay!,
-                                        style: const TextStyle(
-                                          fontSize: 17,
+                                        style: TextStyle(
+                                          fontSize: AppTypography.of(
+                                            context,
+                                          ).cardHeading,
                                           fontWeight: FontWeight.bold,
                                           color: AppColors.textPrimary,
                                         ),
@@ -524,6 +538,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -559,7 +574,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: AppTypography.of(context).body,
                     fontWeight: FontWeight.bold,
                     color: color,
                   ),
@@ -569,8 +584,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                   Text(
                     'Model: ${widget.result.modelVersion}'
                     '${widget.result.modelClasses.isNotEmpty ? ' • Classes: ${widget.result.modelClasses.join(', ')}' : ''}',
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).secondary,
                       color: AppColors.textPrimary,
                     ),
                   ),
@@ -582,8 +597,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                     widget.result.requiresManualConfirmation
                         ? 'Confidence Tier: ${widget.result.confidenceTier.toUpperCase()} — Please confirm or correct the material before listing.'
                         : 'Confidence Tier: HIGH — High-confidence AI suggestion (verify visually).',
-                    style: const TextStyle(
-                      fontSize: 11.5,
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).caption,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textSecondary,
                     ),
@@ -614,20 +629,20 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'No Waste Objects Detected',
             style: TextStyle(
-              fontSize: 16,
+              fontSize: AppTypography.of(context).cardHeading,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'The model analyzed this photo and returned 0 detections above the confidence threshold. Try centering one waste item in brighter lighting.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: AppTypography.of(context).secondary,
               color: AppColors.textSecondary,
               height: 1.4,
             ),
@@ -667,8 +682,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                       widget.result.detections.length > 1
                           ? 'Selected Material Category (#${_selectedIndex + 1})'
                           : 'Material Category',
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).secondary,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textSecondary,
                       ),
@@ -676,8 +691,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                     const SizedBox(height: 4),
                     Text(
                       materialName,
-                      style: const TextStyle(
-                        fontSize: 20,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).sectionHeading,
                         fontWeight: FontWeight.bold,
                         color: AppColors.textPrimary,
                       ),
@@ -686,8 +701,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                       const SizedBox(height: 4),
                       Text(
                         'User corrected (AI predicted: $aiMaterialName)',
-                        style: const TextStyle(
-                          fontSize: 12,
+                        style: TextStyle(
+                          fontSize: AppTypography.of(context).secondary,
                           fontWeight: FontWeight.w600,
                           color: AppColors.primary,
                         ),
@@ -716,7 +731,9 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                     icon: const Icon(Icons.edit_outlined, size: 15),
                     label: Text(
                       _showOverridePicker ? 'Done' : 'Change',
-                      style: const TextStyle(fontSize: 12),
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).buttonText,
+                      ),
                     ),
                   ),
                 ],
@@ -727,8 +744,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
             const SizedBox(height: 10),
             Text(
               'AI predicted $aiMaterialName ($aiCategoryId). Select the actual material:',
-              style: const TextStyle(
-                fontSize: 12,
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
                 color: AppColors.textSecondary,
               ),
             ),
@@ -755,11 +772,11 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
           const SizedBox(height: 14),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'AI Confidence (Estimate)',
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: AppTypography.of(context).body,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
@@ -780,7 +797,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                 child: Text(
                   confidenceText,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppTypography.of(context).statusChip,
                     fontWeight: FontWeight.bold,
                     color: hasConfidence
                         ? AppColors.primary
@@ -803,10 +820,10 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'AI confidence scores are model estimates — visually verify the material before estimating value or posting a pickup.',
             style: TextStyle(
-              fontSize: 11.5,
+              fontSize: AppTypography.of(context).caption,
               color: AppColors.textSecondary,
               height: 1.35,
             ),
@@ -815,8 +832,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
             const SizedBox(height: 10),
             Text(
               'Bounding Box: (${bbox.x1.toStringAsFixed(0)}, ${bbox.y1.toStringAsFixed(0)}) → (${bbox.x2.toStringAsFixed(0)}, ${bbox.y2.toStringAsFixed(0)})',
-              style: const TextStyle(
-                fontSize: 12,
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
                 color: AppColors.textSecondary,
               ),
             ),
@@ -826,8 +843,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
             const SizedBox(height: 8),
             Text(
               widget.result.qualityObservation!,
-              style: const TextStyle(
-                fontSize: 12,
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
                 fontWeight: FontWeight.w600,
                 color: AppColors.warning,
                 height: 1.35,
@@ -837,8 +854,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
           const SizedBox(height: 8),
           Text(
             widget.result.quantityDisclaimer,
-            style: const TextStyle(
-              fontSize: 11.5,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).caption,
               color: AppColors.textSecondary,
               height: 1.35,
             ),
@@ -866,11 +883,11 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                   size: 20,
                 ),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Verify Weight, Grade & Save Scan Confirmation',
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: AppTypography.of(context).body,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textPrimary,
                     ),
@@ -900,8 +917,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                     saved.isManuallyCorrected
                         ? 'Manually Corrected: ${WasteDetectionResult.formatCategoryName(saved.confirmedCategory ?? activeCategoryId)} (AI Original: ${WasteDetectionResult.formatCategoryName(saved.primaryCategory)})'
                         : 'Confirmed Category: ${WasteDetectionResult.formatCategoryName(saved.confirmedCategory ?? activeCategoryId)}',
-                    style: const TextStyle(
-                      fontSize: 12.5,
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).secondary,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textPrimary,
                     ),
@@ -909,8 +926,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                   if (saved.declaredWeightKg != null)
                     Text(
                       'Weight: ${saved.declaredWeightKg!.toStringAsFixed(2)} kg (${saved.weightVerified ? 'Physically Weighed' : 'Estimated'})',
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).secondary,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -941,10 +958,12 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                     onChanged: (v) =>
                         setState(() => _weightVerified = v ?? false),
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Physically weighed on scale',
-                      style: TextStyle(fontSize: 13),
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).secondary,
+                      ),
                     ),
                   ),
                 ],
@@ -990,16 +1009,19 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
               const SizedBox(height: 8),
               Text(
                 _confirmationError!,
-                style: const TextStyle(color: AppColors.error, fontSize: 12),
+                style: TextStyle(
+                  color: AppColors.error,
+                  fontSize: AppTypography.of(context).secondary,
+                ),
               ),
             ],
             if (_confirmationMessage != null) ...[
               const SizedBox(height: 8),
               Text(
                 _confirmationMessage!,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.primary,
-                  fontSize: 12,
+                  fontSize: AppTypography.of(context).secondary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1045,8 +1067,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                   hasDetections
                       ? 'Confirm or Correct Uncertain Material'
                       : 'Select Material Manually',
-                  style: const TextStyle(
-                    fontSize: 14,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).body,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textPrimary,
                   ),
@@ -1059,8 +1081,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
             hasDetections
                 ? 'AI predicted $aiMaterialName (${confidenceText ?? 'uncertain confidence'}). Confirm this AI suggestion or choose the actual material below before valuing or listing.'
                 : 'Choose the actual material category to continue to valuation or create a scrap listing.',
-            style: const TextStyle(
-              fontSize: 12,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).secondary,
               color: AppColors.textSecondary,
               height: 1.35,
             ),
@@ -1114,8 +1136,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
         children: [
           Text(
             'All Detected Objects (${detections.length})',
-            style: const TextStyle(
-              fontSize: 15,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).cardHeading,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
             ),
@@ -1161,7 +1183,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                         child: Text(
                           '${index + 1}',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: AppTypography.of(context).statusChip,
                             fontWeight: FontWeight.bold,
                             color: isSelected
                                 ? Colors.white
@@ -1173,8 +1195,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                       Expanded(
                         child: Text(
                           item.displayLabel,
-                          style: const TextStyle(
-                            fontSize: 13.5,
+                          style: TextStyle(
+                            fontSize: AppTypography.of(context).body,
                             fontWeight: FontWeight.w700,
                             color: AppColors.textPrimary,
                           ),
@@ -1183,7 +1205,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                       Text(
                         item.formattedConfidence,
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: AppTypography.of(context).secondary,
                           fontWeight: FontWeight.bold,
                           color: isSelected
                               ? AppColors.primary
@@ -1221,10 +1243,10 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              const Text(
+              Text(
                 'Recycling Guidance',
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: AppTypography.of(context).cardHeading,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
                 ),
@@ -1247,8 +1269,8 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                   Expanded(
                     child: Text(
                       step,
-                      style: const TextStyle(
-                        fontSize: 13.5,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).secondary,
                         color: AppColors.textSecondary,
                         height: 1.4,
                       ),
@@ -1286,7 +1308,7 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
           Text(
             isRecyclable ? 'Recyclable' : 'Non-Recyclable',
             style: TextStyle(
-              fontSize: 12,
+              fontSize: AppTypography.of(context).statusChip,
               fontWeight: FontWeight.bold,
               color: isRecyclable ? AppColors.success : AppColors.error,
             ),

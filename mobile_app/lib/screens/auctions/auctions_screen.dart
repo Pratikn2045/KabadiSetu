@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../models/auction_models.dart';
 import '../../models/user_model.dart';
 import '../../services/auction_service.dart';
@@ -282,13 +284,13 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                       ],
                       if (auctionKind == 'collective') ...[
                         if (sources.completedPools.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 8),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
                             child: Text(
                               'No completed pools with 100% contributor approvals are currently available.',
                               style: TextStyle(
                                 color: AppColors.error,
-                                fontSize: 13,
+                                fontSize: AppTypography.of(ctx).secondary,
                               ),
                             ),
                           )
@@ -320,9 +322,11 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                           onChanged: (v) => setDialogState(
                             () => authorizationConfirmed = v ?? false,
                           ),
-                          title: const Text(
+                          title: Text(
                             'Confirm collective group & contributor auction authorization',
-                            style: TextStyle(fontSize: 13),
+                            style: TextStyle(
+                              fontSize: AppTypography.of(ctx).secondary,
+                            ),
                           ),
                         ),
                       ],
@@ -543,9 +547,11 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                         value: allowRevision,
                         onChanged: (v) =>
                             setDialogState(() => allowRevision = v),
-                        title: const Text(
+                        title: Text(
                           'Allow recyclers to revise sealed bids before close',
-                          style: TextStyle(fontSize: 13),
+                          style: TextStyle(
+                            fontSize: AppTypography.of(ctx).secondary,
+                          ),
                         ),
                       ),
                     ],
@@ -667,8 +673,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
           children: [
             Text(
               '${auction.title} • ${auction.quantity} ${auction.unit} • Reserve ₹${auction.reservePriceTotal}',
-              style: const TextStyle(
-                fontSize: 13.5,
+              style: TextStyle(
+                fontSize: AppTypography.of(ctx).secondary,
                 color: AppColors.textSecondary,
               ),
             ),
@@ -1037,7 +1043,7 @@ class _AuctionsScreenState extends State<AuctionsScreen>
       child: Text(
         label.toUpperCase().replaceAll('_', ' '),
         style: TextStyle(
-          fontSize: 12,
+          fontSize: AppTypography.of(context).statusChip,
           fontWeight: FontWeight.w700,
           color: color,
         ),
@@ -1247,8 +1253,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                     ),
                     Text(
                       '${a.auctionCode} • ${a.auctionKind.toUpperCase()}',
-                      style: const TextStyle(
-                        fontSize: 11.5,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).caption,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -1299,8 +1305,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                       a.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).cardHeading,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -1312,8 +1318,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
               const SizedBox(height: 6),
               Text(
                 '${a.auctionCode} • ${a.auctionKind.toUpperCase()} • ${a.materialCategory.toUpperCase()} (${a.quantity} ${a.unit})',
-                style: const TextStyle(
-                  fontSize: 12.5,
+                style: TextStyle(
+                  fontSize: AppTypography.of(context).secondary,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -1325,15 +1331,15 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                 children: [
                   Text(
                     'Reserve ₹${a.reservePriceTotal} (₹${a.reservePricePerUnit}/${a.unit})',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                      fontSize: AppTypography.of(context).secondary,
                     ),
                   ),
                   Text(
                     'Sealed Bids: ${a.bidCount}',
-                    style: const TextStyle(
-                      fontSize: 12.5,
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).secondary,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -1387,8 +1393,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
               Expanded(
                 child: Text(
                   detail.title,
-                  style: const TextStyle(
-                    fontSize: 17,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).cardHeading,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -1399,8 +1405,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
           const SizedBox(height: 6),
           Text(
             '${detail.auctionCode} • ${detail.auctionKind.toUpperCase()} • ${detail.materialCategory.toUpperCase()} (${detail.quantity} ${detail.unit})',
-            style: const TextStyle(
-              fontSize: 12.5,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).secondary,
               color: AppColors.textSecondary,
             ),
           ),
@@ -1408,8 +1414,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
             const SizedBox(height: 4),
             Text(
               'Collective Group: ${detail.groupName}',
-              style: const TextStyle(
-                fontSize: 12.5,
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -1436,14 +1442,20 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                 color: AppColors.surfaceVariant.withValues(alpha: 0.6),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.lock_outline, size: 18, color: AppColors.primary),
-                  SizedBox(width: 8),
+                  const Icon(
+                    Icons.lock_outline,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Confidential Sealed Bidding Active: Competitor bid identities and amounts remain hidden until closure.',
-                      style: TextStyle(fontSize: 12.5),
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).secondary,
+                      ),
                     ),
                   ),
                 ],
@@ -1545,17 +1557,23 @@ class _AuctionsScreenState extends State<AuctionsScreen>
             const Divider(height: 24),
             Text(
               'My Sealed Bid: ₹${detail.myBid!.bidAmountTotal} (₹${detail.myBid!.bidRatePerUnit}/${detail.unit}) • Rev #${detail.myBid!.revisionNumber} (${detail.myBid!.status.toUpperCase()})',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             ),
           ],
           if (!detail.sealedBidsHidden && detail.bids.isNotEmpty) ...[
             const Divider(height: 24),
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
                     'Offer Comparison',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).cardHeading,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 if (detail.hasTopTie)
@@ -1598,8 +1616,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                     const SizedBox(height: 4),
                     Text(
                       '${b.facilityCity ?? '-'} • Verified: ${b.facilityVerified == true ? "Yes" : "No"} • Rev #${b.revisionNumber} • Status: ${b.status.toUpperCase()}${b.isTiedTop ? " • TIED" : ""}',
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).secondary,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -1609,7 +1627,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
                           'Terms: ${b.conditionsNote}',
-                          style: const TextStyle(fontSize: 12),
+                          style: TextStyle(
+                            fontSize: AppTypography.of(context).secondary,
+                          ),
                         ),
                       ),
                     if (isOwnerOrAdmin &&
@@ -1629,20 +1649,26 @@ class _AuctionsScreenState extends State<AuctionsScreen>
           ],
           if (award != null) ...[
             const Divider(height: 24),
-            const Text(
+            Text(
               'Award & Settlement',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: AppTypography.of(context).cardHeading,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               'Winner: ${award.facilityName ?? award.recyclerName ?? award.recyclerUserId} • Agreed ₹${award.agreedAmountTotal}',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
               'Fulfillment: ${award.fulfillmentStatus.toUpperCase()} • Payment: ${award.paymentStatus.toUpperCase()} (Paid ₹${award.totalPaidAmount}, Due ₹${award.outstandingAmount})',
-              style: const TextStyle(
-                fontSize: 12.5,
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
                 color: AppColors.textSecondary,
               ),
             ),
@@ -1682,9 +1708,12 @@ class _AuctionsScreenState extends State<AuctionsScreen>
             ),
             if (award.contributorPayouts.isNotEmpty) ...[
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Collective Contributor Payout Allocations',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: AppTypography.of(context).body,
+                ),
               ),
               const SizedBox(height: 6),
               ...award.contributorPayouts.map((p) {
@@ -1707,15 +1736,15 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                           children: [
                             Text(
                               '${p.collectorName ?? p.collectorUserId} (${p.sharePercentage}%)',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w600,
-                                fontSize: 12.5,
+                                fontSize: AppTypography.of(context).secondary,
                               ),
                             ),
                             Text(
                               'Qty ${p.contributedQuantity} • Allocated ₹${p.grossAllocatedAmount} • Paid ₹${p.paidAmount} • ${p.payoutStatus.toUpperCase().replaceAll('_', ' ')}',
-                              style: const TextStyle(
-                                fontSize: 11.5,
+                              style: TextStyle(
+                                fontSize: AppTypography.of(context).caption,
                                 color: AppColors.textSecondary,
                               ),
                             ),
@@ -1748,7 +1777,10 @@ class _AuctionsScreenState extends State<AuctionsScreen>
       ),
       child: Text(
         '$label: $value',
-        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+        style: TextStyle(
+          fontSize: AppTypography.of(context).secondary,
+          fontWeight: FontWeight.w500,
+        ),
       ),
     );
   }
@@ -1763,9 +1795,12 @@ class _AuctionsScreenState extends State<AuctionsScreen>
       padding: const EdgeInsets.symmetric(vertical: 12),
       children: [
         if (summary.contributorPayouts.isNotEmpty) ...[
-          const Text(
+          Text(
             'My Collective Payout Statements',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontSize: AppTypography.of(context).cardHeading,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 8),
           ...summary.contributorPayouts.map(
@@ -1788,9 +1823,12 @@ class _AuctionsScreenState extends State<AuctionsScreen>
           const SizedBox(height: 16),
         ],
         if (summary.sellerAwards.isNotEmpty) ...[
-          const Text(
+          Text(
             'My Seller Auction Awards',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontSize: AppTypography.of(context).cardHeading,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 8),
           ...summary.sellerAwards.map(
@@ -1816,9 +1854,12 @@ class _AuctionsScreenState extends State<AuctionsScreen>
           const SizedBox(height: 16),
         ],
         if (summary.recyclerAwards.isNotEmpty) ...[
-          const Text(
+          Text(
             'Won Recycler Awards',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontSize: AppTypography.of(context).cardHeading,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 8),
           ...summary.recyclerAwards.map(
@@ -1904,7 +1945,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
   Widget build(BuildContext context) {
     final isAuthenticated = AuthService.instance.isAuthenticated;
 
-    return Scaffold(
+    return Theme(
+      data: AppTheme.themeForContext(context),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text(
           'Scrap Auctions',
@@ -2002,6 +2045,7 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                   _buildAwardsAndPayoutsTab(),
                 ],
               ),
+      ),
       ),
     );
   }

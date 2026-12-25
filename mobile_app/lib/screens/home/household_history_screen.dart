@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/ecosystem_models.dart';
 import '../../models/listing_model.dart';
@@ -609,7 +611,9 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
   Widget build(BuildContext context) {
     final isAuthenticated = AuthService.instance.isAuthenticated;
 
-    return Scaffold(
+    return Theme(
+      data: AppTheme.themeForContext(context),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Recycling History & Impact'),
@@ -689,6 +693,7 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
                 ),
               ),
       ),
+      ),
     );
   }
 
@@ -716,11 +721,11 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
                       ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Personal recycling timelines, verified weights, settlement history, and ScrapDNA records are protected for signed-in Household accounts.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppTypography.of(context).secondary,
                     color: AppColors.textSecondary,
                     height: 1.4,
                   ),
@@ -761,9 +766,12 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
                   size: 42,
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'Unable to Load Recycling History',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).cardHeading,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -808,25 +816,25 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
             ),
           ),
           const SizedBox(width: 14),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Household Recycling Timeline & Verified Impact',
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: AppTypography.of(context).sectionHeading,
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
                   ),
                 ),
-                SizedBox(height: 3),
+                const SizedBox(height: 4),
                 Text(
                   'All weights, settlements, pickup transitions, and ScrapDNA records come directly from your persisted household account.',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppTypography.of(context).secondary,
                     color: Colors.white,
-                    height: 1.35,
+                    height: 1.4,
                   ),
                 ),
               ],
@@ -910,17 +918,17 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
               children: [
                 Text(
                   'Estimated CO₂e Avoidance: ${summary.estimatedCo2SavedKg.toStringAsFixed(2)} kg (Estimate)',
-                  style: const TextStyle(
-                    fontSize: 13,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).body,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
                   'Factor: ${summary.co2FactorKgPerKg} kg CO₂e/kg verified weight • ${summary.co2MethodologyNote}',
-                  style: const TextStyle(
-                    fontSize: 11.5,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).secondary,
                     color: AppColors.textSecondary,
                     height: 1.35,
                   ),
@@ -944,11 +952,11 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Chronological Activity Timeline',
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: AppTypography.of(context).cardHeading,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textPrimary,
                   ),
@@ -956,8 +964,8 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
               ),
               Text(
                 '${filtered.length} item(s)',
-                style: const TextStyle(
-                  fontSize: 12.5,
+                style: TextStyle(
+                  fontSize: AppTypography.of(context).secondary,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,
                 ),
@@ -1017,16 +1025,19 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
                     color: AppColors.textTertiary,
                   ),
                   const SizedBox(height: 10),
-                  const Text(
+                  Text(
                     'No recycling activity recorded yet',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).cardHeading,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Post a scrap listing, complete a pickup, or issue a ScrapDNA passport to build your verified household history.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: AppTypography.of(context).secondary,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -1139,17 +1150,17 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
                         children: [
                           Text(
                             entry.title,
-                            style: const TextStyle(
-                              fontSize: 13.5,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).body,
                               fontWeight: FontWeight.bold,
                               color: AppColors.textPrimary,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           Text(
                             entry.subtitle,
-                            style: const TextStyle(
-                              fontSize: 12,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).secondary,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -1198,8 +1209,8 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
                       ),
                     Text(
                       _formatDate(entry.timestamp),
-                      style: const TextStyle(
-                        fontSize: 11,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).caption,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -1225,25 +1236,28 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Material-Wise Verified Breakdown',
                 style: TextStyle(
-                  fontSize: 15.5,
+                  fontSize: AppTypography.of(context).cardHeading,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Verified weighments paired with separately tracked confirmed payouts and unconfirmed recorded settlements.',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                style: TextStyle(
+                  fontSize: AppTypography.of(context).secondary,
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 12),
               if (breakdown.isEmpty)
-                const Text(
+                Text(
                   'No verified material weights recorded yet.',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppTypography.of(context).secondary,
                     color: AppColors.textSecondary,
                   ),
                 )
@@ -1263,27 +1277,27 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
                             Expanded(
                               child: Text(
                                 '${row.material} (${row.transactionCount} tx)',
-                                style: const TextStyle(
-                                  fontSize: 13,
+                                style: TextStyle(
+                                  fontSize: AppTypography.of(context).body,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
                             Text(
                               '${row.verifiedWeightKg.toStringAsFixed(1)} kg verified',
-                              style: const TextStyle(
-                                fontSize: 12,
+                              style: TextStyle(
+                                fontSize: AppTypography.of(context).secondary,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.success,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 3),
                         Text(
                           _buildMaterialBreakdownAmountLine(row),
-                          style: const TextStyle(
-                            fontSize: 11.5,
+                          style: TextStyle(
+                            fontSize: AppTypography.of(context).caption,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -1314,11 +1328,11 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'ScrapDNA Material Passports',
                       style: TextStyle(
-                        fontSize: 15.5,
+                        fontSize: AppTypography.of(context).cardHeading,
                         fontWeight: FontWeight.bold,
                         color: AppColors.textPrimary,
                       ),
@@ -1332,10 +1346,10 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
               ),
               const SizedBox(height: 6),
               if (_passports.isEmpty)
-                const Text(
+                Text(
                   'No ScrapDNA passports linked to your household account yet.',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppTypography.of(context).secondary,
                     color: AppColors.textSecondary,
                   ),
                 )
@@ -1353,14 +1367,16 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
                           ),
                           title: Text(
                             '${pp.passportCode} • ${pp.materialCategory}',
-                            style: const TextStyle(
-                              fontSize: 13,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).body,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           subtitle: Text(
                             '${pp.weightKg.toStringAsFixed(1)} ${pp.unit} • Stage: ${pp.currentStage}',
-                            style: const TextStyle(fontSize: 12),
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).secondary,
+                            ),
                           ),
                           trailing: const Icon(
                             Icons.chevron_right_rounded,
@@ -1423,8 +1439,8 @@ class _ImpactKpiCard extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).secondary,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textSecondary,
                       ),
@@ -1441,7 +1457,7 @@ class _ImpactKpiCard extends StatelessWidget {
                 child: Text(
                   badgeText,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppTypography.of(context).statusChip,
                     fontWeight: FontWeight.bold,
                     color: badgeColor,
                   ),
@@ -1455,8 +1471,8 @@ class _ImpactKpiCard extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               value,
-              style: const TextStyle(
-                fontSize: 21,
+              style: TextStyle(
+                fontSize: AppTypography.of(context).kpiValue,
                 fontWeight: FontWeight.bold,
                 color: AppColors.textPrimary,
               ),
@@ -1467,8 +1483,8 @@ class _ImpactKpiCard extends StatelessWidget {
             subtitle,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12.5,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).secondary,
               color: AppColors.textSecondary,
             ),
           ),
@@ -1495,7 +1511,7 @@ class _PillTag extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 12,
+          fontSize: AppTypography.of(context).statusChip,
           fontWeight: FontWeight.w700,
           color: color,
         ),

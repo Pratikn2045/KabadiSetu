@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../models/collector_business_models.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
@@ -227,8 +229,8 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
             children: [
               Text(
                 'Type: ${detail.contact.contactType} | Phone: ${detail.contact.phone ?? 'N/A'}',
-                style: const TextStyle(
-                  fontSize: 12.5,
+                style: TextStyle(
+                  fontSize: AppTypography.of(context).secondary,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -236,8 +238,8 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
               Text(
                 'Receivable: INR ${detail.contact.receivableBalance.toStringAsFixed(2)} | '
                 'Payable: INR ${detail.contact.payableBalance.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  fontSize: 13,
+                style: TextStyle(
+                  fontSize: AppTypography.of(context).body,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -709,7 +711,9 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
     final isCollector = user != null &&
         (user.role == UserRole.kabadiwala || user.role == UserRole.admin);
 
-    return DefaultTabController(
+    return Theme(
+      data: AppTheme.themeForContext(context),
+      child: DefaultTabController(
       length: 5,
       child: Scaffold(
         backgroundColor: AppColors.background,
@@ -805,6 +809,7 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                         ],
                       ),
       ),
+      ),
     );
   }
 
@@ -874,10 +879,10 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 2),
-                            const Text(
+                            Text(
                               'Live PostgreSQL livelihood totals, inventory stock, and outstanding balances.',
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: AppTypography.of(context).secondary,
                                 color: AppColors.textSecondary,
                               ),
                             ),
@@ -903,12 +908,12 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Verified Livelihood Summary',
                         style: TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                          fontSize: AppTypography.of(context).cardHeading,
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -1058,26 +1063,31 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
         color: Colors.white.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              color: Colors.white.withValues(alpha: 0.88),
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
-        ],
+      child: Builder(
+        builder: (context) {
+          final t = AppTypography.of(context);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: t.secondary,
+                  color: Colors.white.withValues(alpha: 0.88),
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: t.cardHeading,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1195,9 +1205,11 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                                 child: Text(
                                   lot.materialCategory,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 15,
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).cardHeading,
                                   ),
                                 ),
                               ),
@@ -1216,8 +1228,8 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                             'Source: ${lot.acquisitionSource}'
                             '${lot.contactName != null ? ' • ${lot.contactName}' : ''}'
                             '${lot.acquiredAt != null ? ' • ${lot.acquiredAt!.toLocal().toString().split(' ').first}' : ''}',
-                            style: const TextStyle(
-                              fontSize: 12,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).secondary,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -1443,7 +1455,9 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                                 child: Text(
                                   entry.entryType.toUpperCase(),
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).statusChip,
                                     fontWeight: FontWeight.w700,
                                     color: entry.entryType == 'sale'
                                         ? AppColors.success
@@ -1535,8 +1549,8 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                           Text(
                             '${entry.entryDate} • ${entry.quantity.toStringAsFixed(1)} ${entry.unit} @ INR ${entry.ratePerUnit.toStringAsFixed(2)}'
                             '${entry.contactName != null ? ' • ${entry.contactName}' : ''}',
-                            style: const TextStyle(
-                              fontSize: 12,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).secondary,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -1548,7 +1562,9 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                                 child: Text(
                                   'Paid: INR ${entry.amountPaid.toStringAsFixed(2)} | Due: INR ${entry.balanceDue.toStringAsFixed(2)}',
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).secondary,
                                     color: entry.balanceDue > 0
                                         ? AppColors.warning
                                         : AppColors.success,
@@ -1594,14 +1610,20 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                               Expanded(
                                 child: Text(
                                   '${h.entryDate} • ${h.sourceType} • ${h.materialCategory ?? h.categoryOrMode}',
-                                  style: const TextStyle(fontSize: 12.5),
+                                  style: TextStyle(
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).secondary,
+                                  ),
                                 ),
                               ),
                               Text(
                                 'INR ${h.totalAmount.toStringAsFixed(2)}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 12.5,
+                                  fontSize: AppTypography.of(
+                                    context,
+                                  ).secondary,
                                 ),
                               ),
                             ],
@@ -1744,8 +1766,10 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   '${c.contactType.toUpperCase()} • ${c.phone ?? 'No phone'} • ${c.transactionCount} txns',
-                                  style: const TextStyle(
-                                    fontSize: 12,
+                                  style: TextStyle(
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).secondary,
                                     color: AppColors.textSecondary,
                                   ),
                                 ),
@@ -1758,28 +1782,34 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                               if (c.receivableBalance > 0)
                                 Text(
                                   'Get INR ${c.receivableBalance.toStringAsFixed(2)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: AppColors.success,
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 12,
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).secondary,
                                   ),
                                 ),
                               if (c.payableBalance > 0)
                                 Text(
                                   'Pay INR ${c.payableBalance.toStringAsFixed(2)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: AppColors.warning,
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 12,
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).secondary,
                                   ),
                                 ),
                               if (c.receivableBalance == 0 &&
                                   c.payableBalance == 0)
-                                const Text(
+                                Text(
                                   'Settled',
                                   style: TextStyle(
                                     color: AppColors.textSecondary,
-                                    fontSize: 12,
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).secondary,
                                   ),
                                 ),
                             ],
@@ -1870,7 +1900,9 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                                 child: Text(
                                   cb.kind.toUpperCase(),
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).statusChip,
                                     fontWeight: FontWeight.w700,
                                     color: cb.kind == 'income'
                                         ? AppColors.success
@@ -1926,8 +1958,10 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                                 ),
                                 Text(
                                   '${cb.entryDate}${cb.description != null ? ' • ${cb.description}' : ''}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
+                                  style: TextStyle(
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).secondary,
                                     color: AppColors.textSecondary,
                                   ),
                                 ),

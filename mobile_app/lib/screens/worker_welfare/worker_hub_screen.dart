@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../models/user_model.dart';
 import '../../models/worker_welfare_models.dart';
 import '../../services/auth_service.dart';
@@ -194,21 +196,26 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
   Widget build(BuildContext context) {
     final user = AuthService.instance.currentUser;
     if (user == null || user.role == UserRole.household) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Worker Support')),
-        body: const Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'Worker Training, Safety and Welfare tools are available for Collector, Recycler, and Admin accounts.',
-              textAlign: TextAlign.center,
+      return Theme(
+        data: AppTheme.themeForContext(context),
+        child: Scaffold(
+          appBar: AppBar(title: const Text('Worker Support')),
+          body: const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'Worker Training, Safety and Welfare tools are available for Collector, Recycler, and Admin accounts.',
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
         ),
       );
     }
 
-    return Scaffold(
+    return Theme(
+      data: AppTheme.themeForContext(context),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(
@@ -287,6 +294,7 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                     _buildGroupTab(),
                   ],
                 ),
+      ),
     );
   }
 
@@ -319,8 +327,8 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                         Expanded(
                           child: Text(
                             p.displayName,
-                            style: const TextStyle(
-                              fontSize: 18,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).cardHeading,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -341,7 +349,7 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                                 ? _tr('Safety Trained', 'सुरक्षा प्रशिक्षित', 'सुरक्षा प्रशिक्षित')
                                 : _tr('Safety Training Pending', 'सुरक्षा प्रशिक्षण बाकी', 'सुरक्षा प्रशिक्षण प्रलंबित'),
                             style: TextStyle(
-                              fontSize: 11.5,
+                              fontSize: AppTypography.of(context).statusChip,
                               fontWeight: FontWeight.bold,
                               color: p.safetyTrained
                                   ? AppColors.success
@@ -354,8 +362,8 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                     const SizedBox(height: 8),
                     Text(
                       'Worker Category: ${p.workerType} | Language: ${p.preferredLanguage.toUpperCase()} | Completed Courses: ${p.completedCoursesCount} | Certificates: ${p.certificatesCount}',
-                      style: const TextStyle(
-                        fontSize: 13,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).secondary,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -406,8 +414,8 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                         'जुड़े कलेक्टर समूह (${p.collectorGroups.length})',
                         'जोडलेले कलेक्टर्स गट (${p.collectorGroups.length})',
                       ),
-                      style: const TextStyle(
-                        fontSize: 15,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).cardHeading,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -452,7 +460,10 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                   'कौशल और सुरक्षा प्रशिक्षण (${_courses.length})',
                   'कौशल्य व सुरक्षा प्रशिक्षण (${_courses.length})',
                 ),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: AppTypography.of(context).cardHeading,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 10),
               ResponsiveGrid(
@@ -472,8 +483,10 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                             Expanded(
                               child: Text(
                                 c.titleFor(_lang),
-                                style: const TextStyle(
-                                  fontSize: 15,
+                                style: TextStyle(
+                                  fontSize: AppTypography.of(
+                                    context,
+                                  ).cardHeading,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -492,15 +505,18 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                         const SizedBox(height: 4),
                         Text(
                           '${c.category} • ${c.level.toUpperCase()} • ${c.estimatedMinutes} min • Pass: ${c.passScorePct}%',
-                          style: const TextStyle(
-                            fontSize: 11.5,
+                          style: TextStyle(
+                            fontSize: AppTypography.of(context).caption,
                             color: AppColors.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           c.summaryFor(_lang),
-                          style: const TextStyle(fontSize: 12.5, height: 1.35),
+                          style: TextStyle(
+                            fontSize: AppTypography.of(context).secondary,
+                            height: 1.35,
+                          ),
                         ),
                         if (enr != null) ...[
                           const SizedBox(height: 10),
@@ -508,8 +524,8 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                           const SizedBox(height: 4),
                           Text(
                             'Status: ${enr.status.toUpperCase()} (${enr.progressPct}%)',
-                            style: const TextStyle(
-                              fontSize: 11.5,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).caption,
                               fontWeight: FontWeight.w600,
                               color: AppColors.primary,
                             ),
@@ -565,16 +581,19 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                         'प्रशिक्षण प्रमाणपत्र (${_certificates.length})',
                         'प्रशिक्षण प्रमाणपत्रे (${_certificates.length})',
                       ),
-                      style: const TextStyle(
-                        fontSize: 15,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).cardHeading,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: 8),
                     if (_certificates.isEmpty)
-                      const Text(
+                      Text(
                         'Complete all lessons and pass the module quiz to earn your verified completion certificate.',
-                        style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: AppTypography.of(context).secondary,
+                        ),
                       )
                     else
                       ..._certificates.map(
@@ -632,8 +651,8 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                             'आपातकालीन सूचना: सुरक्षा जानकारी चिकित्सा उपचार का विकल्प नहीं है। चोट या आग की स्थिति में तुरंत 112 / 108 / 101 पर कॉल करें।',
                             'तातडीची सूचना: सुरक्षा मार्गदर्शक वैद्यकीय उपचाराचा पर्याय नाही. दुखापत, भाजणे किंवा आगीसाठी तात्काळ ११२ / १०८ / १०१ वर कॉल करा.',
                           ),
-                          style: const TextStyle(
-                            fontSize: 13,
+                          style: TextStyle(
+                            fontSize: AppTypography.of(context).secondary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -708,17 +727,36 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                       children: [
                         Text(
                           g.titleFor(_lang),
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            fontSize: AppTypography.of(context).cardHeading,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         const SizedBox(height: 6),
-                        Text(g.bodyFor(_lang), style: const TextStyle(fontSize: 13)),
+                        Text(
+                          g.bodyFor(_lang),
+                          style: TextStyle(
+                            fontSize: AppTypography.of(context).body,
+                          ),
+                        ),
                         if (g.ppeItems.isNotEmpty) ...[
                           const SizedBox(height: 8),
                           Wrap(
                             spacing: 6,
                             runSpacing: 6,
                             children: g.ppeItems
-                                .map((item) => Chip(label: Text(item, style: const TextStyle(fontSize: 11.5))))
+                                .map(
+                                  (item) => Chip(
+                                    label: Text(
+                                      item,
+                                      style: TextStyle(
+                                        fontSize: AppTypography.of(
+                                          context,
+                                        ).statusChip,
+                                      ),
+                                    ),
+                                  ),
+                                )
                                 .toList(),
                           ),
                         ],
@@ -735,13 +773,18 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                   children: [
                     Text(
                       'Recent Daily Checklists (${_checklists.length}) & Private Incidents (${_incidents.length})',
-                      style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).cardHeading,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     ..._checklists.take(3).map(
                           (c) => Text(
                             '• Checklist ${c.checkDate}: ${c.completedItemsCount}/${c.totalItemsCount} PPE & handling checks passed',
-                            style: const TextStyle(fontSize: 12.5),
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).secondary,
+                            ),
                           ),
                         ),
                     if (_incidents.isNotEmpty) const Divider(height: 16),
@@ -750,7 +793,9 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                             padding: const EdgeInsets.only(bottom: 6),
                             child: Text(
                               '• [${inc.status.toUpperCase()}] ${inc.reportType} (${inc.hazardCategory}): ${inc.description}',
-                              style: const TextStyle(fontSize: 12.5),
+                              style: TextStyle(
+                                fontSize: AppTypography.of(context).secondary,
+                              ),
                             ),
                           ),
                         ),
@@ -777,9 +822,12 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
               AppCard(
                 padding: const EdgeInsets.all(14),
                 backgroundColor: AppColors.surfaceVariant,
-                child: const Text(
+                child: Text(
                   'Verified Welfare Information Only: KabadiSetu shows admin-verified public portals with source citations. KabadiSetu never submits government applications or guarantees benefits.',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).secondary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -825,8 +873,10 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                               ),
                               child: Text(
                                 s.warningBanner!,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
+                                style: TextStyle(
+                                  fontSize: AppTypography.of(
+                                    context,
+                                  ).statusChip,
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.warning,
                                 ),
@@ -839,8 +889,10 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                               Expanded(
                                 child: Text(
                                   s.schemeName,
-                                  style: const TextStyle(
-                                    fontSize: 15.5,
+                                  style: TextStyle(
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).cardHeading,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -858,28 +910,39 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                           ),
                           Text(
                             'Authority: ${s.issuingAuthority} • Scope: ${s.stateApplicability}',
-                            style: const TextStyle(
-                              fontSize: 12,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).secondary,
                               color: AppColors.textSecondary,
                             ),
                           ),
                           const SizedBox(height: 6),
-                          Text(s.description, style: const TextStyle(fontSize: 13)),
+                          Text(
+                            s.description,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).body,
+                            ),
+                          ),
                           const SizedBox(height: 6),
                           Text(
                             'Eligibility: ${s.eligibilitySummary}',
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).secondary,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             'Official Source: ${s.officialInfoUrl}',
-                            style: const TextStyle(fontSize: 12, color: AppColors.primary),
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).secondary,
+                              color: AppColors.primary,
+                            ),
                           ),
                           const SizedBox(height: 6),
                           Text(
                             s.relevanceAdvisory,
-                            style: const TextStyle(
-                              fontSize: 11.5,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).caption,
                               color: AppColors.textSecondary,
                               fontStyle: FontStyle.italic,
                             ),
@@ -952,8 +1015,10 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                               Expanded(
                                 child: Text(
                                   r.subject,
-                                  style: const TextStyle(
-                                    fontSize: 14.5,
+                                  style: TextStyle(
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).cardHeading,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -963,16 +1028,24 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                           ),
                           Text(
                             'Category: ${r.requestCategory}',
-                            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).secondary,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
                           const SizedBox(height: 4),
-                          Text(r.description, style: const TextStyle(fontSize: 12.5)),
+                          Text(
+                            r.description,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).body,
+                            ),
+                          ),
                           if (r.userVisibleNotes != null) ...[
                             const SizedBox(height: 6),
                             Text(
                               'Helpdesk Note: ${r.userVisibleNotes}',
-                              style: const TextStyle(
-                                fontSize: 12.5,
+                              style: TextStyle(
+                                fontSize: AppTypography.of(context).secondary,
                                 color: AppColors.primary,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -1043,20 +1116,29 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                               children: [
                                 Text(
                                   init.title,
-                                  style: const TextStyle(
-                                    fontSize: 14.5,
+                                  style: TextStyle(
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).cardHeading,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
                                 Text(
                                   '${init.groupName ?? 'Collector Group'} • ${init.initiativeType} • Attendance: ${init.attendanceCount}${init.adminReviewed ? ' • Admin Reviewed' : ''}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
+                                  style: TextStyle(
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).secondary,
                                     color: AppColors.textSecondary,
                                   ),
                                 ),
                                 if (init.description != null)
-                                  Text(init.description!, style: const TextStyle(fontSize: 12.5)),
+                                  Text(
+                                    init.description!,
+                                    style: TextStyle(
+                                      fontSize: AppTypography.of(context).body,
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
@@ -1179,7 +1261,12 @@ class _CoursePlayerScreenState extends State<_CoursePlayerScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(d.summaryFor(_lang), style: const TextStyle(fontSize: 13.5)),
+                          Text(
+                            d.summaryFor(_lang),
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).body,
+                            ),
+                          ),
                           const SizedBox(height: 12),
                           ...d.lessons.map((lesson) {
                             final completed = d.enrollment?.completedLessonIds
@@ -1197,8 +1284,10 @@ class _CoursePlayerScreenState extends State<_CoursePlayerScreen> {
                                         Expanded(
                                           child: Text(
                                             lesson.titleFor(_lang),
-                                            style: const TextStyle(
-                                              fontSize: 14.5,
+                                            style: TextStyle(
+                                              fontSize: AppTypography.of(
+                                                context,
+                                              ).cardHeading,
                                               fontWeight: FontWeight.bold,
                                             ),
                                           ),
@@ -1231,9 +1320,12 @@ class _CoursePlayerScreenState extends State<_CoursePlayerScreen> {
                             );
                           }),
                           const Divider(height: 24),
-                          const Text(
+                          Text(
                             'Assessment Quiz',
-                            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).cardHeading,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           ...d.quizQuestions.map((q) {
@@ -1501,7 +1593,12 @@ class _SafetyChecklistDialogState extends State<_SafetyChecklistDialog> {
       child: Row(
         children: [
           Checkbox(value: val, onChanged: (v) => onChanged(v ?? false)),
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 13))),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(fontSize: AppTypography.of(context).secondary),
+            ),
+          ),
         ],
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_constants.dart';
+import '../core/theme/app_typography.dart';
 import 'animated_primitives.dart';
 
 enum AppButtonType {
@@ -41,6 +42,7 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final typo = AppTypography.of(context);
     final effectiveHeight =
         height < AppConstants.minTouchTarget ? AppConstants.minTouchTarget : height;
     final resolvedWidth = width ?? (fullWidth ? double.infinity : null);
@@ -57,7 +59,7 @@ class AppButton extends StatelessWidget {
             padding: customPadding ??
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           ),
-          child: _buildChild(fg),
+          child: _buildChild(fg, typo.buttonText),
         ),
       );
     }
@@ -80,7 +82,7 @@ class AppButton extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppConstants.radiusMd),
               ),
             ),
-            child: _buildChild(fg),
+            child: _buildChild(fg, typo.buttonText),
           ),
         ),
       );
@@ -123,14 +125,14 @@ class AppButton extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppConstants.radiusMd),
               ),
             ),
-            child: _buildChild(Colors.white),
+            child: _buildChild(Colors.white, typo.buttonText),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildChild(Color textColor) {
+  Widget _buildChild(Color textColor, double fontSize) {
     if (isLoading) {
       return SizedBox(
         width: 20,
@@ -157,7 +159,7 @@ class AppButton extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 15,
+              fontSize: fontSize,
               fontWeight: FontWeight.w600,
               color: textColor,
               letterSpacing: 0.2,

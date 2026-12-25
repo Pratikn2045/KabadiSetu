@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/offline_voice_store.dart';
@@ -262,53 +264,55 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                   const SizedBox(height: 6),
                   Text(
                     'On-Device Offline STT Capable: ${report.trueOfflineEngineCapable ? "Yes (with OS offline packs)" : "No (Use manual text fallback offline)"}',
-                    style: const TextStyle(fontSize: 13),
+                  style: TextStyle(
+                    fontSize: AppTypography.of(ctx).secondary,
                   ),
-                  const SizedBox(height: 10),
-                  _localeRow(
-                    'English (en-IN)',
-                    report.localeDetected['en_IN'] == true,
+                ),
+                const SizedBox(height: 10),
+                _localeRow(
+                  'English (en-IN)',
+                  report.localeDetected['en_IN'] == true,
+                ),
+                _localeRow(
+                  'Hindi / हिन्दी (hi-IN)',
+                  report.localeDetected['hi_IN'] == true,
+                ),
+                _localeRow(
+                  'Marathi / मराठी (mr-IN)',
+                  report.localeDetected['mr_IN'] == true,
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceVariant.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  _localeRow(
-                    'Hindi / हिन्दी (hi-IN)',
-                    report.localeDetected['hi_IN'] == true,
+                  child: Text(
+                    report.advisoryMessage,
+                    style: TextStyle(fontSize: AppTypography.of(ctx).secondary),
                   ),
-                  _localeRow(
-                    'Marathi / मराठी (mr-IN)',
-                    report.localeDetected['mr_IN'] == true,
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceVariant.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      report.advisoryMessage,
-                      style: const TextStyle(fontSize: 12.5),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: _strictOfflineMic,
-                    onChanged: (v) {
-                      setDlgState(() => _strictOfflineMic = v);
-                      if (mounted) setState(() => _strictOfflineMic = v);
-                    },
-                    title: const Text(
-                      'Strict Offline Mic Mode',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    subtitle: const Text(
-                      'Require on-device STT and block cloud browser speech upload.',
-                      style: TextStyle(fontSize: 12),
+                ),
+                const SizedBox(height: 10),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _strictOfflineMic,
+                  onChanged: (v) {
+                    setDlgState(() => _strictOfflineMic = v);
+                    if (mounted) setState(() => _strictOfflineMic = v);
+                  },
+                  title: Text(
+                    'Strict Offline Mic Mode',
+                    style: TextStyle(
+                      fontSize: AppTypography.of(ctx).secondary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
+                  subtitle: Text(
+                    'Require on-device STT and block cloud browser speech upload.',
+                    style: TextStyle(fontSize: AppTypography.of(ctx).caption),
+                  ),
+                ),
                 ],
               ),
             ),
@@ -338,7 +342,7 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
           Expanded(
             child: Text(
               '$label: ${detected ? "Locale reported by device" : "Not confirmed on device"}',
-              style: const TextStyle(fontSize: 12.5),
+              style: TextStyle(fontSize: AppTypography.of(context).secondary),
             ),
           ),
         ],
@@ -1216,9 +1220,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
               Expanded(
                 child: Text(
                   'Confirm ${cmd.intent.name.toUpperCase()} (${cmd.language.toUpperCase()})',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 13.5,
+                    fontSize: AppTypography.of(context).body,
                   ),
                 ),
               ),
@@ -1234,9 +1238,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
               padding: const EdgeInsets.only(top: 4, bottom: 6),
               child: Text(
                 'Missing required info: ${cmd.missingFields.join(", ")}',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.error,
-                  fontSize: 12,
+                  fontSize: AppTypography.of(context).secondary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -1442,10 +1446,13 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Offline Sync & Stock',
-                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).cardHeading,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               ElevatedButton.icon(
@@ -1483,15 +1490,21 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
             ],
           ),
           const Divider(height: 20),
-          const Text(
+          Text(
             'Effective Stock (Server Snapshot + Pending Local)',
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: AppTypography.of(context).secondary,
+            ),
           ),
           const SizedBox(height: 6),
           if (stock.isEmpty)
-            const Text(
+            Text(
               'No stock cached yet.',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
+                color: AppColors.textSecondary,
+              ),
             )
           else
             ...stock.entries.map((e) {
@@ -1504,29 +1517,37 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                   children: [
                     Text(
                       e.key.toUpperCase(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        fontSize: 12.5,
+                        fontSize: AppTypography.of(context).secondary,
                       ),
                     ),
                     Text(
                       '${total.toStringAsFixed(1)} kg${delta != 0 ? " (${delta > 0 ? '+' : ''}${delta.toStringAsFixed(1)} pending)" : ""}',
-                      style: const TextStyle(fontSize: 12.5),
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).secondary,
+                      ),
                     ),
                   ],
                 ),
               );
             }),
           const Divider(height: 20),
-          const Text(
+          Text(
             'Local Operation Queue',
-            style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: AppTypography.of(context).secondary,
+            ),
           ),
           const SizedBox(height: 6),
           if (_queue.isEmpty)
-            const Text(
+            Text(
               'Queue is empty. Voice records sync idempotently when connected.',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
+                color: AppColors.textSecondary,
+              ),
             )
           else
             ..._queue.reversed.take(10).map((op) {
@@ -1551,16 +1572,16 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                           child: Text(
                             '${op.operationType.toUpperCase()} ${op.materialCategory ?? ""} ${op.quantity ?? ""} ${op.amount != null ? "₹${op.amount}" : ""}'
                                 .trim(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w600,
-                              fontSize: 12.5,
+                              fontSize: AppTypography.of(context).secondary,
                             ),
                           ),
                         ),
                         Text(
                           op.syncStatus.toUpperCase(),
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: AppTypography.of(context).statusChip,
                             fontWeight: FontWeight.bold,
                             color: isSynced
                                 ? const Color(0xFF1B5E20)
@@ -1576,8 +1597,8 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
                           op.errorDetail!,
-                          style: const TextStyle(
-                            fontSize: 11.5,
+                          style: TextStyle(
+                            fontSize: AppTypography.of(context).caption,
                             color: AppColors.error,
                           ),
                         ),
@@ -1587,9 +1608,11 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                         children: [
                           TextButton(
                             onPressed: () => _openEditQueuedDialog(op),
-                            child: const Text(
+                            child: Text(
                               'Correct',
-                              style: TextStyle(fontSize: 12),
+                              style: TextStyle(
+                                fontSize: AppTypography.of(context).buttonText,
+                              ),
                             ),
                           ),
                           TextButton(
@@ -1604,9 +1627,11 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                                 await _loadOfflineState();
                               }
                             },
-                            child: const Text(
+                            child: Text(
                               'Delete',
-                              style: TextStyle(fontSize: 12),
+                              style: TextStyle(
+                                fontSize: AppTypography.of(context).buttonText,
+                              ),
                             ),
                           ),
                         ],
@@ -1659,8 +1684,8 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                                     : 'Backend reachable • Live ${(_activeProvider ?? 'LLM').toUpperCase()}${_activeModel != null ? ' ($_activeModel)' : ''} + Document Retrieval active.')
                               : 'Backend reachable • Curated Recycling Guide (OpenAI LLM chat pending) — No live LLM API key configured.')
                         : 'Offline Mode Active — Local voice business queue & recycling guide ready without internet.',
-                    style: const TextStyle(
-                      fontSize: 11.5,
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).secondary,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
                     ),
@@ -1721,8 +1746,8 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                                 : (_isSpeaking
                                       ? 'Speaking response (${_languages[_resolvedSpeechLang]})...'
                                       : _voiceNotice!)),
-                      style: const TextStyle(
-                        fontSize: 12.5,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).secondary,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
                       ),
@@ -1809,8 +1834,8 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
               return ActionChip(
                 label: Text(
                   prompt,
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).secondary,
                     color: AppColors.primary,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1861,7 +1886,7 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                           child: Text(
                             'Kabadi AI is thinking...',
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: AppTypography.of(context).secondary,
                               color: AppColors.textSecondary,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1925,10 +1950,10 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                               color: Colors.white70,
                             ),
                             const SizedBox(width: 4),
-                            const Text(
+                            Text(
                               'You',
                               style: TextStyle(
-                                fontSize: 10.5,
+                                fontSize: AppTypography.of(context).statusChip,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.white70,
                               ),
@@ -1953,7 +1978,8 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                               child: Text(
                                 msg.sourceLabel!,
                                 style: TextStyle(
-                                  fontSize: 10.5,
+                                  fontSize: AppTypography.of(context)
+                                      .statusChip,
                                   fontWeight: FontWeight.bold,
                                   color: msg.isError
                                       ? AppColors.error
@@ -1986,7 +2012,7 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                       Text(
                         msg.text,
                         style: TextStyle(
-                          fontSize: 13.5,
+                          fontSize: AppTypography.of(context).body,
                           color: msg.isUser
                               ? Colors.white
                               : AppColors.textPrimary,
@@ -2015,7 +2041,10 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                                   visualDensity: VisualDensity.compact,
                                   label: Text(
                                     cite,
-                                    style: const TextStyle(fontSize: 10),
+                                    style: TextStyle(
+                                      fontSize: AppTypography.of(context)
+                                          .statusChip,
+                                    ),
                                   ),
                                 ),
                               )
@@ -2096,7 +2125,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
         .where((e) => e.syncStatus == 'pending' || e.syncStatus == 'failed')
         .length;
 
-    return Scaffold(
+    return Theme(
+      data: AppTheme.themeForContext(context),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(
@@ -2211,6 +2242,7 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
             },
           ),
         ),
+      ),
       ),
     );
   }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/ecosystem_models.dart';
 import '../../models/user_model.dart';
@@ -215,7 +217,9 @@ class _PickupsScreenState extends State<PickupsScreen> {
         user != null &&
         (user.role == UserRole.kabadiwala || user.role == UserRole.admin);
 
-    return Scaffold(
+    return Theme(
+      data: AppTheme.themeForContext(context),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Pickups & Settlements'),
@@ -370,8 +374,10 @@ class _PickupsScreenState extends State<PickupsScreen> {
                                               ),
                                               child: Text(
                                                 p.status,
-                                                style: const TextStyle(
-                                                  fontSize: 12,
+                                                style: TextStyle(
+                                                  fontSize: AppTypography.of(
+                                                    context,
+                                                  ).statusChip,
                                                   fontWeight: FontWeight.w700,
                                                   color: AppColors.primary,
                                                 ),
@@ -397,11 +403,13 @@ class _PickupsScreenState extends State<PickupsScreen> {
                                           ),
                                         if (p.status == 'collected' &&
                                             !p.householdHandoverConfirmed)
-                                        const Text(
+                                        Text(
                                           'Awaiting Household Handover Confirmation',
                                           style: TextStyle(
                                             color: AppColors.warning,
-                                            fontSize: 12,
+                                            fontSize: AppTypography.of(
+                                              context,
+                                            ).secondary,
                                           ),
                                         ),
                                       const SizedBox(height: 8),
@@ -577,10 +585,10 @@ class _PickupsScreenState extends State<PickupsScreen> {
                           const SizedBox(height: 4),
                           Text(
                             'Total Settled Value: ₹${_transactions.fold<double>(0.0, (sum, tx) => sum + tx.totalAmountInr).toStringAsFixed(2)}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppColors.primary,
                               fontWeight: FontWeight.w600,
-                              fontSize: 13,
+                              fontSize: AppTypography.of(context).secondary,
                             ),
                           ),
                         ],
@@ -675,8 +683,10 @@ class _PickupsScreenState extends State<PickupsScreen> {
                                               ),
                                               child: Text(
                                                 tx.paymentStatus.toUpperCase(),
-                                                style: const TextStyle(
-                                                  fontSize: 12,
+                                                style: TextStyle(
+                                                  fontSize: AppTypography.of(
+                                                    context,
+                                                  ).statusChip,
                                                   fontWeight: FontWeight.w700,
                                                   color: AppColors.primary,
                                                 ),
@@ -688,10 +698,12 @@ class _PickupsScreenState extends State<PickupsScreen> {
                                       const SizedBox(width: 12),
                                       Text(
                                         'INR ${tx.totalAmountInr.toStringAsFixed(2)}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           color: AppColors.primary,
                                           fontWeight: FontWeight.bold,
-                                          fontSize: 15,
+                                          fontSize: AppTypography.of(
+                                            context,
+                                          ).body,
                                         ),
                                       ),
                                     ],
@@ -705,6 +717,7 @@ class _PickupsScreenState extends State<PickupsScreen> {
                   ],
                 ),
               ),
+      ),
       ),
     );
   }

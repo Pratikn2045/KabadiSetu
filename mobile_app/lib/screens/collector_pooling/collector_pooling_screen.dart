@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../models/collector_business_models.dart';
 import '../../models/collector_pooling_models.dart';
 import '../../services/auth_service.dart';
@@ -145,7 +147,7 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
       child: Text(
         label.toUpperCase(),
         style: TextStyle(
-          fontSize: 12,
+          fontSize: AppTypography.of(context).statusChip,
           fontWeight: FontWeight.w700,
           color: color,
         ),
@@ -542,8 +544,8 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
           Expanded(
             child: Text(
               detail.name,
-              style: const TextStyle(
-                fontSize: 18,
+              style: TextStyle(
+                fontSize: AppTypography.of(context).cardHeading,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -563,8 +565,8 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
         'Leader: ${detail.leaderName}'
         '${detail.city != null ? ' • ${detail.city}' : ''}'
         '${detail.area != null ? ' (${detail.area})' : ''}',
-        style: const TextStyle(
-          fontSize: 12,
+        style: TextStyle(
+          fontSize: AppTypography.of(context).secondary,
           color: AppColors.textSecondary,
         ),
       ),
@@ -828,10 +830,13 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                 if (sourceType == 'inventory_lot') ...[
                   const SizedBox(height: 10),
                   if (compatibleLots.isEmpty)
-                    const Text(
+                    Text(
                       'No compatible available inventory lot found for this pool. '
                       'Add stock in Business Hub or choose Pickup / Direct Collection.',
-                      style: TextStyle(color: AppColors.error, fontSize: 12),
+                      style: TextStyle(
+                        color: AppColors.error,
+                        fontSize: AppTypography.of(ctx).secondary,
+                      ),
                     )
                   else
                     DropdownButtonFormField<String>(
@@ -917,9 +922,9 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                   value: consentConfirmed,
                   onChanged: (v) =>
                       setDialogState(() => consentConfirmed = v ?? false),
-                  title: const Text(
+                  title: Text(
                     'I voluntarily consent to contribute this material to the group pool.',
-                    style: TextStyle(fontSize: 12),
+                    style: TextStyle(fontSize: AppTypography.of(ctx).secondary),
                   ),
                 ),
               ],
@@ -1009,8 +1014,8 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
               children: [
                 Text(
                   detail.title,
-                  style: const TextStyle(
-                    fontSize: 18,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).cardHeading,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1019,8 +1024,8 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                   '${detail.groupName} • ${detail.materialCategory.toUpperCase()}'
                   '${detail.materialGrade != null ? ' (${detail.materialGrade})' : ''}'
                   ' • Quality: ${detail.acceptedQuality}',
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).secondary,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -1048,8 +1053,8 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
             : 'Committed: ${detail.totalCommittedQuantity.toStringAsFixed(1)} / '
                 '${detail.targetQuantity.toStringAsFixed(1)} ${detail.unit} '
                 '(Min Threshold: ${detail.minThresholdQuantity.toStringAsFixed(1)} ${detail.unit})',
-        style: const TextStyle(
-          fontSize: 12,
+        style: TextStyle(
+          fontSize: AppTypography.of(context).secondary,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -1237,8 +1242,8 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                   const SizedBox(height: 4),
                   Text(
                     'Quality: ${contrib.quality} • Source: ${contrib.sourceType} • Date: ${contrib.contributionDate}',
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).secondary,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -1251,7 +1256,7 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                           ? 'Approval: APPROVED${contrib.approvedAt != null ? ' (${_formatTimestamp(contrib.approvedAt!)})' : ''}'
                           : 'Approval: PENDING',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: AppTypography.of(context).secondary,
                         fontWeight: FontWeight.w600,
                         color: contrib.memberApprovedForCommit
                             ? const Color(0xFF00695C)
@@ -1329,7 +1334,10 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
         const SizedBox(height: 4),
         Text(
           recs.distanceNote,
-          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+          style: TextStyle(
+            fontSize: AppTypography.of(context).caption,
+            color: AppColors.textSecondary,
+          ),
         ),
         const SizedBox(height: 8),
         for (final cand in recs.recommendations)
@@ -1362,8 +1370,8 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                   Text(
                     'Compatible Stock: ${cand.compatibleAvailableQuantity.toStringAsFixed(1)} ${cand.unit} '
                     '• ${cand.matchReasons.join(' • ')}',
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).secondary,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -1384,8 +1392,8 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
             padding: const EdgeInsets.only(bottom: 4),
             child: Text(
               '• ${ev.eventType}${ev.notes != null ? ': ${ev.notes}' : ''}',
-              style: const TextStyle(
-                fontSize: 12,
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
                 color: AppColors.textSecondary,
               ),
             ),
@@ -1436,19 +1444,25 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
               await _loadAll();
             }
 
-            return DraggableScrollableSheet(
-              initialChildSize: 0.85,
-              minChildSize: 0.5,
-              maxChildSize: 0.95,
-              expand: false,
-              builder: (_, scrollCtrl) => ListView(
-                controller: scrollCtrl,
-                padding: const EdgeInsets.all(16),
-                children: _buildPoolDetailChildren(
-                  detail: detail,
-                  recs: recs,
-                  currentUserId: currentUserId,
-                  onRefresh: refreshPool,
+            return Theme(
+              data: AppTheme.themeForContext(ctx),
+              child: DraggableScrollableSheet(
+                initialChildSize: 0.85,
+                minChildSize: 0.5,
+                maxChildSize: 0.95,
+                expand: false,
+                builder: (_, scrollCtrl) => SingleChildScrollView(
+                  controller: scrollCtrl,
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: _buildPoolDetailChildren(
+                      detail: detail,
+                      recs: recs,
+                      currentUserId: currentUserId,
+                      onRefresh: refreshPool,
+                    ),
+                  ),
                 ),
               ),
             );
@@ -1566,15 +1580,15 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
         children: [
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 10,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).caption,
               color: AppColors.textSecondary,
             ),
           ),
           Text(
             value,
-            style: const TextStyle(
-              fontSize: 13,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).body,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -1953,8 +1967,10 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                                                   : 'Committed: ${p.totalCommittedQuantity.toStringAsFixed(1)} / '
                                                       '${p.targetQuantity.toStringAsFixed(1)} ${p.unit} • '
                                                       '${p.contributorCount} contributor(s)',
-                                              style: const TextStyle(
-                                                fontSize: 12,
+                                              style: TextStyle(
+                                                fontSize: AppTypography.of(
+                                                  context,
+                                                ).secondary,
                                               ),
                                             ),
                                           ],
@@ -2058,8 +2074,10 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                                                     : 'Committed: ${p.totalCommittedQuantity.toStringAsFixed(1)} / '
                                                         '${p.targetQuantity.toStringAsFixed(1)} ${p.unit} • '
                                                         '${p.contributorCount} contributor(s)',
-                                                style: const TextStyle(
-                                                  fontSize: 12,
+                                                style: TextStyle(
+                                                  fontSize: AppTypography.of(
+                                                    context,
+                                                  ).secondary,
                                                 ),
                                               ),
                                             ],
@@ -2106,8 +2124,8 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                 Text(
                   matches.distanceNote,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).secondary,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -2140,7 +2158,9 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                   ),
                   child: Text(
                     matches.distanceNote,
-                    style: const TextStyle(fontSize: 12),
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).secondary,
+                    ),
                   ),
                 ),
                 ResponsiveGrid(
@@ -2160,9 +2180,11 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                                     Expanded(
                                       child: Text(
                                         rec.title,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontWeight: FontWeight.w700,
-                                          fontSize: 15,
+                                          fontSize: AppTypography.of(
+                                            context,
+                                          ).cardHeading,
                                         ),
                                       ),
                                     ),
@@ -2182,8 +2204,10 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                                 Text(
                                   '${rec.groupName} • ${rec.materialCategory.toUpperCase()} (${rec.unit}) • '
                                   'Match Score: ${rec.suitabilityScore.toStringAsFixed(0)}%',
-                                  style: const TextStyle(
-                                    fontSize: 12,
+                                  style: TextStyle(
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).secondary,
                                     color: AppColors.textSecondary,
                                   ),
                                 ),
@@ -2191,8 +2215,10 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                                 Text(
                                   'Your compatible stock: ${rec.myCompatibleAvailableQuantity.toStringAsFixed(1)} ${rec.unit} '
                                   '• Needed: ${rec.remainingToTarget.toStringAsFixed(1)} ${rec.unit}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
+                                  style: TextStyle(
+                                    fontSize: AppTypography.of(
+                                      context,
+                                    ).secondary,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -2200,8 +2226,10 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                                 for (final reason in rec.matchReasons)
                                   Text(
                                     '• $reason',
-                                    style: const TextStyle(
-                                      fontSize: 12,
+                                    style: TextStyle(
+                                      fontSize: AppTypography.of(
+                                        context,
+                                      ).secondary,
                                       color: AppColors.textSecondary,
                                     ),
                                   ),
@@ -2256,7 +2284,9 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Theme(
+      data: AppTheme.themeForContext(context),
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Collective Scrap Pooling'),
         actions: [
@@ -2318,6 +2348,7 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                     _buildMatchesTab(),
                   ],
                 ),
+      ),
     );
   }
 }

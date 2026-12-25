@@ -18,6 +18,13 @@ class KabadiSetuApp extends StatelessWidget {
       title: AppStrings.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      builder: (context, child) {
+        final adaptiveTheme = AppTheme.themeForContext(context);
+        return Theme(
+          data: adaptiveTheme,
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: const SplashScreen(),
     );
   }

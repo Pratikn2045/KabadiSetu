@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../models/valuation_models.dart';
 import '../../../widgets/app_button.dart';
 import '../../../widgets/app_card.dart';
@@ -48,19 +49,19 @@ class ValuationResultCard extends StatelessWidget {
                   color: AppColors.warning.withValues(alpha: 0.45),
                 ),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.science_outlined,
                     size: 17,
                     color: AppColors.warning,
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'SAMPLE DEMO ESTIMATE — Illustrative reference rate only (not live market pricing).',
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: AppTypography.of(context).caption,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                       ),
@@ -82,19 +83,19 @@ class ValuationResultCard extends StatelessWidget {
                   color: AppColors.warning.withValues(alpha: 0.45),
                 ),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.edit_note_rounded,
                     size: 18,
                     color: AppColors.warning,
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'INDICATIVE MANUAL RATE — Entered manually because verified live pricing was not available.',
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: AppTypography.of(context).caption,
                         fontWeight: FontWeight.w700,
                         color: AppColors.textPrimary,
                       ),
@@ -116,10 +117,10 @@ class ValuationResultCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Estimated Total Value',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppTypography.of(context).secondary,
                     fontWeight: FontWeight.w600,
                     color: AppColors.accentOnPrimary,
                   ),
@@ -130,8 +131,8 @@ class ValuationResultCard extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     '${estimate.currency} ${estimate.estimatedTotal.toStringAsFixed(2)}',
-                    style: const TextStyle(
-                      fontSize: 28,
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).mainHeading,
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                       letterSpacing: -0.3,
@@ -143,7 +144,7 @@ class ValuationResultCard extends StatelessWidget {
                   'Formula: ${estimate.quantityKg.toStringAsFixed(2)} kg × ${estimate.currency} ${estimate.ratePerKg.toStringAsFixed(2)} / kg'
                   '${estimate.qualityMultiplier != null && estimate.qualityMultiplier != 1.0 ? ' × ${estimate.qualityMultiplier!.toStringAsFixed(2)}' : ''}',
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: AppTypography.of(context).caption,
                     color: Colors.white.withValues(alpha: 0.9),
                   ),
                 ),
@@ -315,8 +316,8 @@ class ValuationResultCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Estimate Only — Not Final Settlement: Calculated from entered weight (${estimate.quantityKg.toStringAsFixed(2)} kg) and backend/indicative rates. Final payout depends on verified physical scale weighing and inspection at pickup.',
-                    style: const TextStyle(
-                      fontSize: 11.5,
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).caption,
                       color: AppColors.textPrimary,
                       height: 1.35,
                     ),
@@ -346,8 +347,8 @@ class ValuationResultCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     estimate.disclaimer ?? 'Disclaimer: Actual scrap rates vary by location, material quality, sorting condition, and local recycler.',
-                    style: const TextStyle(
-                      fontSize: 11.5,
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).caption,
                       color: AppColors.textSecondary,
                       height: 1.35,
                     ),
@@ -391,8 +392,8 @@ class _ResultRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(
-              fontSize: 13,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).secondary,
               color: AppColors.textSecondary,
             ),
           ),
@@ -402,8 +403,8 @@ class _ResultRow extends StatelessWidget {
           child: Text(
             value,
             textAlign: TextAlign.end,
-            style: const TextStyle(
-              fontSize: 13.5,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).body,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),

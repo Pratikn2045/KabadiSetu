@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_typography.dart';
 import '../../models/worker_welfare_models.dart';
 import '../../services/worker_welfare_service.dart';
 import '../../widgets/animated_primitives.dart';
@@ -150,9 +151,12 @@ class _AdminWorkerProgrammeTabState extends State<AdminWorkerProgrammeTab> {
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Text(
+                    Text(
                       'Worker Training, Safety & Welfare Programme Governance',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).cardHeading,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     OutlinedButton.icon(
                       style: AdaptiveButtonStyles.inlineOutlined,
@@ -199,7 +203,10 @@ class _AdminWorkerProgrammeTabState extends State<AdminWorkerProgrammeTab> {
                         children: [
                           Text(
                             'Welfare Scheme Catalogue (${_schemes.length})',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: AppTypography.of(context).cardHeading,
+                            ),
                           ),
                           ElevatedButton.icon(
                             style: AdaptiveButtonStyles.inlinePrimary,
@@ -250,7 +257,10 @@ class _AdminWorkerProgrammeTabState extends State<AdminWorkerProgrammeTab> {
                   children: [
                     Text(
                       'Worker Support & Referral Requests (${_supportRequests.length})',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: AppTypography.of(context).cardHeading,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     if (_supportRequests.isEmpty)
@@ -291,7 +301,10 @@ class _AdminWorkerProgrammeTabState extends State<AdminWorkerProgrammeTab> {
                   children: [
                     Text(
                       'Safety Incidents (${_incidents.length}) & Group Initiatives (${_initiatives.length})',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: AppTypography.of(context).cardHeading,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     if (_incidents.isEmpty && _initiatives.isEmpty)
@@ -359,14 +372,27 @@ class _AdminWorkerProgrammeTabState extends State<AdminWorkerProgrammeTab> {
   }
 
   Widget _kpi(String label, String value) {
+    final t = AppTypography.of(context);
     return AppCard(
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: t.secondary,
+              color: AppColors.textSecondary,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: t.kpiValue,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ],
       ),
     );
@@ -416,9 +442,9 @@ class _AddVerifiedSchemeDialogState extends State<_AddVerifiedSchemeDialog> {
           if (_validationError != null) ...[
             Text(
               _validationError!,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.error,
-                fontSize: 13,
+                fontSize: AppTypography.of(context).secondary,
                 fontWeight: FontWeight.w500,
               ),
             ),

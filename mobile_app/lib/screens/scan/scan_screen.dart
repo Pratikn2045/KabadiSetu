@@ -5,6 +5,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/waste_detection_result.dart';
 import '../../providers/scan_controller.dart';
@@ -169,26 +171,32 @@ class _ScanScreenState extends State<ScanScreen> {
         );
 
         if (suppressInnerAppBar) {
-          return Material(
-            color: AppColors.background,
-            child: content,
+          return Theme(
+            data: AppTheme.themeForContext(context),
+            child: Material(
+              color: AppColors.background,
+              child: content,
+            ),
           );
         }
 
-        return Scaffold(
-          backgroundColor: AppColors.background,
-          appBar: AppBar(
-            title: const Text('AI Waste Scanner'),
-            actions: [
-              if (canReset)
-                IconButton(
-                  onPressed: _controller.removeImage,
-                  tooltip: 'Reset Scanner',
-                  icon: const Icon(Icons.refresh_rounded),
-                ),
-            ],
+        return Theme(
+          data: AppTheme.themeForContext(context),
+          child: Scaffold(
+            backgroundColor: AppColors.background,
+            appBar: AppBar(
+              title: const Text('AI Waste Scanner'),
+              actions: [
+                if (canReset)
+                  IconButton(
+                    onPressed: _controller.removeImage,
+                    tooltip: 'Reset Scanner',
+                    icon: const Icon(Icons.refresh_rounded),
+                  ),
+              ],
+            ),
+            body: content,
           ),
-          body: content,
         );
       },
     );
@@ -224,23 +232,23 @@ class _ScanScreenState extends State<ScanScreen> {
             ),
           ),
           const SizedBox(width: 14),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Identify Recyclable Waste',
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: AppTypography.of(context).cardHeading,
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
                   ),
                 ),
-                SizedBox(height: 3),
+                const SizedBox(height: 3),
                 Text(
                   'Capture with your camera or upload a photo to detect recyclable items.',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: AppTypography.of(context).secondary,
                     color: Colors.white,
                     height: 1.35,
                   ),
@@ -282,8 +290,8 @@ class _ScanScreenState extends State<ScanScreen> {
               isReady
                   ? 'AI Model Ready (${status.modelName})'
                   : 'AI model is not configured yet (weights expected at ${status.modelPath}).',
-              style: const TextStyle(
-                fontSize: 12,
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
               ),
@@ -375,11 +383,11 @@ class _ScanScreenState extends State<ScanScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Text(
+                Text(
                   'Ready to Scan a Waste Item',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 17,
+                    fontSize: AppTypography.of(context).cardHeading,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textPrimary,
                   ),
@@ -390,8 +398,8 @@ class _ScanScreenState extends State<ScanScreen> {
                       ? 'Upload a photo from your computer, or capture with a connected webcam if allowed. Supported: ${WasteImageConstraints.supportedFormatsLabel} • Max ${WasteImageConstraints.maxSizeLabel}'
                       : 'Supported formats: ${WasteImageConstraints.supportedFormatsLabel} • Max ${WasteImageConstraints.maxSizeLabel}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12.5,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).secondary,
                     fontWeight: FontWeight.w500,
                     color: AppColors.textSecondary,
                     height: 1.4,
@@ -473,11 +481,11 @@ class _ScanScreenState extends State<ScanScreen> {
               child: LinearProgressIndicator(minHeight: 5),
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Analyzing Material...',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 14.5,
+                fontSize: AppTypography.of(context).body,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
               ),
@@ -487,8 +495,8 @@ class _ScanScreenState extends State<ScanScreen> {
               Text(
                 'Uploading ${image.fileName} (${image.format} • ${image.formattedSize})',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 12,
+                style: TextStyle(
+                  fontSize: AppTypography.of(context).secondary,
                   fontWeight: FontWeight.w500,
                   color: AppColors.primary,
                 ),
@@ -498,8 +506,8 @@ class _ScanScreenState extends State<ScanScreen> {
             Text(
               'Sending to ${_controller.backendBaseUrl}${AppConstants.apiV1Prefix}/vision/detect',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 11.5,
+              style: TextStyle(
+                fontSize: AppTypography.of(context).caption,
                 color: AppColors.textSecondary,
               ),
             ),
@@ -552,10 +560,10 @@ class _ScanScreenState extends State<ScanScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'AI model is not configured yet',
                         style: TextStyle(
-                          fontSize: 14.5,
+                          fontSize: AppTypography.of(context).body,
                           fontWeight: FontWeight.bold,
                           color: AppColors.textPrimary,
                         ),
@@ -563,8 +571,8 @@ class _ScanScreenState extends State<ScanScreen> {
                       const SizedBox(height: 4),
                       Text(
                         response?.message ?? 'Trained YOLOv8 waste detection weights are missing on the backend.',
-                        style: const TextStyle(
-                          fontSize: 12.5,
+                        style: TextStyle(
+                          fontSize: AppTypography.of(context).secondary,
                           color: AppColors.textPrimary,
                           height: 1.35,
                         ),
@@ -572,8 +580,8 @@ class _ScanScreenState extends State<ScanScreen> {
                       const SizedBox(height: 6),
                       Text(
                         'Install trained weights at: $weightsPath',
-                        style: const TextStyle(
-                          fontSize: 11.5,
+                        style: TextStyle(
+                          fontSize: AppTypography.of(context).caption,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textSecondary,
                         ),
@@ -643,8 +651,8 @@ class _ScanScreenState extends State<ScanScreen> {
                         isTimeout
                             ? 'AI Recognition Timed Out'
                             : 'AI Recognition Currently Unavailable',
-                        style: const TextStyle(
-                          fontSize: 14.5,
+                        style: TextStyle(
+                          fontSize: AppTypography.of(context).body,
                           fontWeight: FontWeight.bold,
                           color: AppColors.textPrimary,
                         ),
@@ -652,8 +660,8 @@ class _ScanScreenState extends State<ScanScreen> {
                       const SizedBox(height: 4),
                       Text(
                         response?.message ?? 'AI waste recognition backend is currently unavailable.',
-                        style: const TextStyle(
-                          fontSize: 12.5,
+                        style: TextStyle(
+                          fontSize: AppTypography.of(context).secondary,
                           color: AppColors.textPrimary,
                           height: 1.35,
                         ),
@@ -662,8 +670,8 @@ class _ScanScreenState extends State<ScanScreen> {
                         const SizedBox(height: 6),
                         Text(
                           response!.technicalDetail!,
-                          style: const TextStyle(
-                            fontSize: 11,
+                          style: TextStyle(
+                            fontSize: AppTypography.of(context).caption,
                             color: AppColors.textSecondary,
                           ),
                         ),
@@ -761,8 +769,8 @@ class _ScanScreenState extends State<ScanScreen> {
           const SizedBox(height: 12),
           Text(
             heading,
-            style: const TextStyle(
-              fontSize: 16,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).cardHeading,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
             ),
@@ -771,8 +779,8 @@ class _ScanScreenState extends State<ScanScreen> {
           Text(
             msg,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 13,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).secondary,
               color: AppColors.textSecondary,
               height: 1.4,
             ),
@@ -811,19 +819,19 @@ class _ScanScreenState extends State<ScanScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(
+              const Icon(
                 Icons.lightbulb_outline_rounded,
                 color: AppColors.primary,
                 size: 20,
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Capture Tips for Best Results',
                   style: TextStyle(
-                    fontSize: 14.5,
+                    fontSize: AppTypography.of(context).body,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textPrimary,
                   ),
@@ -860,8 +868,8 @@ class _ScanScreenState extends State<ScanScreen> {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
-              fontSize: 12.5,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).secondary,
               color: AppColors.textSecondary,
               height: 1.35,
             ),
@@ -876,18 +884,21 @@ class _ScanScreenState extends State<ScanScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Supported Waste Categories',
             style: TextStyle(
-              fontSize: 14.5,
+              fontSize: AppTypography.of(context).body,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Aligned with backend taxonomy:',
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+            style: TextStyle(
+              fontSize: AppTypography.of(context).secondary,
+              color: AppColors.textSecondary,
+            ),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -927,8 +938,8 @@ class _ScanScreenState extends State<ScanScreen> {
                       child: Text(
                         category.name,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
+                        style: TextStyle(
+                          fontSize: AppTypography.of(context).secondary,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textPrimary,
                         ),

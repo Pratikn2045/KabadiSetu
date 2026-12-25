@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_constants.dart';
+import '../core/theme/app_theme.dart';
+import '../core/theme/app_typography.dart';
 import '../core/utils/motion_tokens.dart';
 import 'app_logo.dart';
 
@@ -64,15 +66,18 @@ class ResponsivePageContainer extends StatelessWidget {
             padding ?? const EdgeInsets.symmetric(horizontal: 24);
     }
 
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth),
-        child: SizedBox(
-          width: double.infinity,
-          child: Padding(
-            padding: resolvedPadding,
-            child: child,
+    return Theme(
+      data: AppTheme.themeForContext(context),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: SizedBox(
+            width: double.infinity,
+            child: Padding(
+              padding: resolvedPadding,
+              child: child,
+            ),
           ),
         ),
       ),
@@ -263,6 +268,9 @@ class _DesktopDataTableCardState extends State<DesktopDataTableCard> {
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final isWideDesktop = MediaQuery.sizeOf(context).width >= 1200.0;
+          final isDenseColumns = widget.columns.length >= 8;
+          final typo = AppTypography.of(context);
           final width = constraints.maxWidth.isFinite
               ? constraints.maxWidth
               : widget.minTableWidth;
@@ -281,11 +289,23 @@ class _DesktopDataTableCardState extends State<DesktopDataTableCard> {
                   headingRowColor: WidgetStatePropertyAll(
                     AppColors.surfaceVariant.withValues(alpha: 0.72),
                   ),
-                  headingRowHeight: 50,
-                  dataRowMinHeight: 54,
+                  headingTextStyle: TextStyle(
+                    fontSize: typo.tableHeader,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                  dataTextStyle: TextStyle(
+                    fontSize: typo.tableBody,
+                    color: AppColors.textPrimary,
+                    height: 1.45,
+                  ),
+                  headingRowHeight: isWideDesktop ? 56 : 50,
+                  dataRowMinHeight: isWideDesktop ? 58 : 54,
                   dataRowMaxHeight: double.infinity,
-                  horizontalMargin: 16,
-                  columnSpacing: 20,
+                  horizontalMargin:
+                      isDenseColumns ? 12 : (isWideDesktop ? 22 : 16),
+                  columnSpacing:
+                      isDenseColumns ? 8 : (isWideDesktop ? 26 : 20),
                   columns: widget.columns,
                   rows: widget.rows,
                 ),
@@ -331,14 +351,27 @@ class _ResponsiveDialogState extends State<ResponsiveDialog> {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.sizeOf(context).width;
-    final boundedWidth = (screenWidth - 48).clamp(240.0, widget.maxWidth);
-    return AlertDialog(
-      title: Text(widget.title),
-      content: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: boundedWidth),
-        child: SingleChildScrollView(child: widget.content),
+    final typo = AppTypography.fromWidth(screenWidth);
+    final effectiveMax =
+        screenWidth >= 1200.0 && widget.maxWidth < 560.0 ? 560.0 : widget.maxWidth;
+    final boundedWidth = (screenWidth - 48).clamp(240.0, effectiveMax);
+    return Theme(
+      data: AppTheme.themeForWidth(screenWidth),
+      child: AlertDialog(
+        title: Text(
+          widget.title,
+          style: TextStyle(
+            fontSize: typo.cardHeading + 1,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        content: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: boundedWidth),
+          child: SingleChildScrollView(child: widget.content),
+        ),
+        actions: widget.actions,
       ),
-      actions: widget.actions,
     );
   }
 }
@@ -375,17 +408,22 @@ class _ResponsiveBottomSheetState extends State<ResponsiveBottomSheet> {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    return SafeArea(
-      child: Center(
-        heightFactor: 1.0,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: widget.maxWidth,
-            maxHeight: size.height * widget.maxHeightFactor,
-          ),
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
-            child: widget.child,
+    return Theme(
+      data: AppTheme.themeForWidth(size.width),
+      child: SafeArea(
+        child: Center(
+          heightFactor: 1.0,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: size.width >= 1200.0 && widget.maxWidth < 720.0
+                  ? 720.0
+                  : widget.maxWidth,
+              maxHeight: size.height * widget.maxHeightFactor,
+            ),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
+              child: widget.child,
+            ),
           ),
         ),
       ),
@@ -525,6 +563,8 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final screen = ScreenSize.fromWidth(width);
+    final adaptiveTheme = AppTheme.themeForWidth(width);
+    final typo = AppTypography.fromWidth(width);
 
     final Widget bodyWithOverlay = widget.floatingOverlay == null
         ? widget.body
@@ -536,70 +576,223 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
           );
 
     if (screen == ScreenSize.mobile) {
-      return Scaffold(
-        backgroundColor: AppColors.background,
-        body: bodyWithOverlay,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: widget.selectedIndex,
-          onDestinationSelected: widget.onDestinationSelected,
-          backgroundColor: Colors.white,
-          elevation: 6,
-          shadowColor: Colors.black.withValues(alpha: 0.1),
-          indicatorColor: AppColors.secondaryLight,
-          destinations: widget.destinations
-              .map(
-                (d) => NavigationDestination(
-                  icon: Icon(d.icon),
-                  selectedIcon: Icon(d.selectedIcon, color: AppColors.primary),
-                  label: d.label,
-                ),
-              )
-              .toList(),
+      return Theme(
+        data: adaptiveTheme,
+        child: Scaffold(
+          backgroundColor: AppColors.background,
+          body: bodyWithOverlay,
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: widget.selectedIndex,
+            onDestinationSelected: widget.onDestinationSelected,
+            backgroundColor: Colors.white,
+            elevation: 6,
+            shadowColor: Colors.black.withValues(alpha: 0.1),
+            indicatorColor: AppColors.secondaryLight,
+            destinations: widget.destinations
+                .map(
+                  (d) => NavigationDestination(
+                    icon: Icon(d.icon),
+                    selectedIcon: Icon(d.selectedIcon, color: AppColors.primary),
+                    label: d.label,
+                  ),
+                )
+                .toList(),
+          ),
         ),
       );
     }
 
     if (screen == ScreenSize.tablet) {
-      return Scaffold(
+      return Theme(
+        data: adaptiveTheme,
+        child: Scaffold(
+          backgroundColor: AppColors.background,
+          body: SafeArea(
+            child: Row(
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    return SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: constraints.maxHeight,
+                        ),
+                        child: IntrinsicHeight(
+                          child: NavigationRail(
+                            selectedIndex: widget.selectedIndex,
+                            onDestinationSelected: widget.onDestinationSelected,
+                            backgroundColor: Colors.white,
+                            indicatorColor: AppColors.secondaryLight,
+                            labelType: NavigationRailLabelType.all,
+                            leading: const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 12),
+                              child: AppLogo(size: 36, showText: false),
+                            ),
+                            destinations: widget.destinations
+                                .map(
+                                  (d) => NavigationRailDestination(
+                                    icon: Icon(d.icon),
+                                    selectedIcon: Icon(
+                                      d.selectedIcon,
+                                      color: AppColors.primary,
+                                    ),
+                                    label: Text(d.label),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const VerticalDivider(width: 1, color: AppColors.borderLight),
+                Expanded(
+                  child: Column(
+                    children: [
+                      _DesktopTopBar(
+                        title: widget.currentTitle,
+                        userName: widget.userName,
+                        userRoleLabel: widget.userRoleLabel,
+                        compact: true,
+                        shortcuts: widget.shortcuts,
+                      ),
+                      Expanded(child: bodyWithOverlay),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Desktop (> 1024px): Fixed collapsible sidebar + consistent top application bar
+    final sidebarWidth = _sidebarCollapsed ? 82.0 : (width >= 1200.0 ? 276.0 : 252.0);
+
+    return Theme(
+      data: adaptiveTheme,
+      child: Scaffold(
         backgroundColor: AppColors.background,
         body: SafeArea(
           child: Row(
             children: [
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  return SingleChildScrollView(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                      child: IntrinsicHeight(
-                        child: NavigationRail(
-                          selectedIndex: widget.selectedIndex,
-                          onDestinationSelected: widget.onDestinationSelected,
-                          backgroundColor: Colors.white,
-                          indicatorColor: AppColors.secondaryLight,
-                          labelType: NavigationRailLabelType.all,
-                          leading: const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 12),
-                            child: AppLogo(size: 36, showText: false),
-                          ),
-                          destinations: widget.destinations
-                              .map(
-                                (d) => NavigationRailDestination(
-                                  icon: Icon(d.icon),
-                                  selectedIcon: Icon(
-                                    d.selectedIcon,
-                                    color: AppColors.primary,
-                                  ),
-                                  label: Text(d.label),
+              AnimatedContainer(
+                duration: MotionHelper.effectiveDuration(
+                  context,
+                  MotionDurations.fast,
+                ),
+                curve: MotionCurves.enter,
+                width: sidebarWidth,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(
+                    right: BorderSide(color: AppColors.borderLight),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: _sidebarCollapsed ? 12 : 18,
+                        vertical: 16,
+                      ),
+                      child: Row(
+                        children: [
+                          const AppLogo(size: 36, showText: false),
+                          if (!_sidebarCollapsed) ...[
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'KabadiSetu',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: width >= 1200.0 ? 21 : 18.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primaryDark,
+                                  letterSpacing: -0.3,
                                 ),
-                              )
-                              .toList(),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1, color: AppColors.borderLight),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        children: [
+                          for (var i = 0; i < widget.destinations.length; i++)
+                            _SidebarItemTile(
+                              label: widget.destinations[i].label,
+                              icon: widget.selectedIndex == i
+                                  ? widget.destinations[i].selectedIcon
+                                  : widget.destinations[i].icon,
+                              selected: widget.selectedIndex == i,
+                              collapsed: _sidebarCollapsed,
+                              onTap: () => widget.onDestinationSelected(i),
+                            ),
+                          if (widget.shortcuts.isNotEmpty) ...[
+                            const Padding(
+                              padding: EdgeInsets.symmetric(
+                                vertical: 12,
+                                horizontal: 8,
+                              ),
+                              child: Divider(
+                                height: 1,
+                                color: AppColors.borderLight,
+                              ),
+                            ),
+                            if (!_sidebarCollapsed)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+                                child: Text(
+                                  'WORKSPACES',
+                                  style: TextStyle(
+                                    fontSize: typo.statusChip,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.7,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            for (final shortcut in widget.shortcuts)
+                              _SidebarShortcutTile(
+                                shortcut: shortcut,
+                                collapsed: _sidebarCollapsed,
+                              ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1, color: AppColors.borderLight),
+                    Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: IconButton(
+                        tooltip: _sidebarCollapsed
+                            ? 'Expand sidebar'
+                            : 'Collapse sidebar',
+                        onPressed: () {
+                          setState(
+                            () => _sidebarCollapsed = !_sidebarCollapsed,
+                          );
+                        },
+                        icon: Icon(
+                          _sidebarCollapsed
+                              ? Icons.keyboard_double_arrow_right
+                              : Icons.keyboard_double_arrow_left,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ),
-                  );
-                },
+                  ],
+                ),
               ),
-              const VerticalDivider(width: 1, color: AppColors.borderLight),
               Expanded(
                 child: Column(
                   children: [
@@ -607,8 +800,6 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
                       title: widget.currentTitle,
                       userName: widget.userName,
                       userRoleLabel: widget.userRoleLabel,
-                      compact: true,
-                      shortcuts: widget.shortcuts,
                     ),
                     Expanded(child: bodyWithOverlay),
                   ],
@@ -616,146 +807,6 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
               ),
             ],
           ),
-        ),
-      );
-    }
-
-    // Desktop (> 1024px): Fixed collapsible sidebar + consistent top application bar
-    final sidebarWidth = _sidebarCollapsed ? 80.0 : 252.0;
-
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Row(
-          children: [
-            AnimatedContainer(
-              duration: MotionHelper.effectiveDuration(
-                context,
-                MotionDurations.fast,
-              ),
-              curve: MotionCurves.enter,
-              width: sidebarWidth,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(
-                  right: BorderSide(color: AppColors.borderLight),
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: _sidebarCollapsed ? 12 : 18,
-                      vertical: 16,
-                    ),
-                    child: Row(
-                      children: [
-                        const AppLogo(size: 34, showText: false),
-                        if (!_sidebarCollapsed) ...[
-                          const SizedBox(width: 10),
-                          const Expanded(
-                            child: Text(
-                              'KabadiSetu',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primaryDark,
-                                letterSpacing: -0.3,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1, color: AppColors.borderLight),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      children: [
-                        for (var i = 0; i < widget.destinations.length; i++)
-                          _SidebarItemTile(
-                            label: widget.destinations[i].label,
-                            icon: widget.selectedIndex == i
-                                ? widget.destinations[i].selectedIcon
-                                : widget.destinations[i].icon,
-                            selected: widget.selectedIndex == i,
-                            collapsed: _sidebarCollapsed,
-                            onTap: () => widget.onDestinationSelected(i),
-                          ),
-                        if (widget.shortcuts.isNotEmpty) ...[
-                          const Padding(
-                            padding: EdgeInsets.symmetric(
-                              vertical: 12,
-                              horizontal: 8,
-                            ),
-                            child: Divider(
-                              height: 1,
-                              color: AppColors.borderLight,
-                            ),
-                          ),
-                          if (!_sidebarCollapsed)
-                            const Padding(
-                              padding: EdgeInsets.fromLTRB(10, 0, 10, 8),
-                              child: Text(
-                                'WORKSPACES',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.7,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ),
-                          for (final shortcut in widget.shortcuts)
-                            _SidebarShortcutTile(
-                              shortcut: shortcut,
-                              collapsed: _sidebarCollapsed,
-                            ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1, color: AppColors.borderLight),
-                  Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: IconButton(
-                      tooltip: _sidebarCollapsed
-                          ? 'Expand sidebar'
-                          : 'Collapse sidebar',
-                      onPressed: () {
-                        setState(
-                          () => _sidebarCollapsed = !_sidebarCollapsed,
-                        );
-                      },
-                      icon: Icon(
-                        _sidebarCollapsed
-                            ? Icons.keyboard_double_arrow_right
-                            : Icons.keyboard_double_arrow_left,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Column(
-                children: [
-                  _DesktopTopBar(
-                    title: widget.currentTitle,
-                    userName: widget.userName,
-                    userRoleLabel: widget.userRoleLabel,
-                  ),
-                  Expanded(child: bodyWithOverlay),
-                ],
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -811,7 +862,7 @@ class _SidebarItemTile extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 14.5,
+                                fontSize: AppTypography.of(context).navLabel,
                                 fontWeight:
                                     selected ? FontWeight.w700 : FontWeight.w500,
                                 color: fg,
@@ -874,8 +925,8 @@ class _SidebarShortcutTile extends StatelessWidget {
                               shortcut.label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13.5,
+                              style: TextStyle(
+                                fontSize: AppTypography.of(context).navLabel,
                                 fontWeight: FontWeight.w600,
                                 color: AppColors.textPrimary,
                               ),
@@ -940,8 +991,9 @@ class _DesktopTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final typo = AppTypography.of(context);
     return Container(
-      height: compact ? 56 : 62,
+      height: compact ? 58 : 66,
       padding: EdgeInsets.symmetric(horizontal: compact ? 18 : 28),
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -957,7 +1009,7 @@ class _DesktopTopBar extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: compact ? 17 : 19,
+                fontSize: compact ? 18.5 : (typo.sectionHeading - 2),
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
               ),
@@ -974,15 +1026,15 @@ class _DesktopTopBar extends StatelessWidget {
           ],
           if (userRoleLabel != null && userRoleLabel!.isNotEmpty)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
               decoration: BoxDecoration(
                 color: AppColors.secondaryLight,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
                 userRoleLabel!,
-                style: const TextStyle(
-                  fontSize: 12.5,
+                style: TextStyle(
+                  fontSize: typo.statusChip,
                   fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                 ),
@@ -993,13 +1045,13 @@ class _DesktopTopBar extends StatelessWidget {
             Flexible(
               flex: 0,
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: compact ? 130 : 200),
+                constraints: BoxConstraints(maxWidth: compact ? 140 : 220),
                 child: Text(
                   userName!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13.5,
+                  style: TextStyle(
+                    fontSize: typo.secondary,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
                   ),

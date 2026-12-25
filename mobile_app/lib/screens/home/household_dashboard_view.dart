@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/ecosystem_models.dart';
 import '../../models/listing_model.dart';
@@ -139,9 +140,9 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                       if (pendingOffers.isNotEmpty) ...[
                         Text(
                           'Pending Collector Offers (${pendingOffers.length})',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 13.5,
+                            fontSize: AppTypography.of(context).body,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -165,9 +166,9 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                         if (pendingOffers.isNotEmpty) const Divider(height: 16),
                         Text(
                           'Active Pickups (${activePickups.length})',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 13.5,
+                            fontSize: AppTypography.of(context).body,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -323,18 +324,20 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
           Positioned(
             top: 4,
             right: 4,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.error,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                '$_notificationCount',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
+            child: IgnorePointer(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.error,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '$_notificationCount',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: AppTypography.of(context).statusChip,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
@@ -388,8 +391,8 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                   children: [
                     Text(
                       _getTimeGreeting(),
-                      style: const TextStyle(
-                        fontSize: 13,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).secondary,
                         fontWeight: FontWeight.w500,
                         color: AppColors.textSecondary,
                       ),
@@ -403,7 +406,7 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                         Text(
                           displayName,
                           style: TextStyle(
-                            fontSize: screen == ScreenSize.desktop ? 26 : 22,
+                            fontSize: AppTypography.of(context).mainHeading,
                             fontWeight: FontWeight.bold,
                             color: AppColors.textPrimary,
                             letterSpacing: -0.3,
@@ -412,17 +415,17 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                         if (isAuthenticated)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 3,
+                              horizontal: 10,
+                              vertical: 4,
                             ),
                             decoration: BoxDecoration(
                               color: AppColors.secondaryLight,
                               borderRadius: BorderRadius.circular(14),
                             ),
-                            child: const Text(
+                            child: Text(
                               'Household',
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: AppTypography.of(context).statusChip,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.primaryDark,
                               ),
@@ -434,14 +437,14 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                             children: [
                               const Icon(
                                 Icons.location_on_outlined,
-                                size: 14,
+                                size: 16,
                                 color: AppColors.textSecondary,
                               ),
-                              const SizedBox(width: 2),
+                              const SizedBox(width: 4),
                               Text(
                                 cityArea,
-                                style: const TextStyle(
-                                  fontSize: 12,
+                                style: TextStyle(
+                                  fontSize: AppTypography.of(context).secondary,
                                   color: AppColors.textSecondary,
                                 ),
                               ),
@@ -450,10 +453,10 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       "Let's make a difference today 🌱",
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: AppTypography.of(context).secondary,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -517,10 +520,13 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
         children: [
           const Icon(Icons.info_outline_rounded, color: AppColors.primary),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Text(
               'Guest Preview: Metrics stay at zero until you sign in with a Household account.',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -546,8 +552,8 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
           Expanded(
             child: Text(
               'Unable to sync latest household stats: $message',
-              style: const TextStyle(
-                fontSize: 12.5,
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
                 color: AppColors.textPrimary,
               ),
             ),
@@ -606,11 +612,15 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
             crossAxisAlignment: WrapCrossAlignment.center,
             alignment: WrapAlignment.spaceBetween,
             children: [
-              const Row(
+              Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.eco_rounded, color: AppColors.accent, size: 18),
-                  SizedBox(width: 6),
+                  const Icon(
+                    Icons.eco_rounded,
+                    color: AppColors.accent,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       'My Eco Impact',
@@ -619,23 +629,23 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
+                        fontSize: AppTypography.of(context).cardHeading,
                       ),
                     ),
                   ),
                 ],
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   statusLabel,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Colors.white,
-                    fontSize: 10.5,
+                    fontSize: AppTypography.of(context).statusChip,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -654,9 +664,9 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         '${weightKg.toStringAsFixed(1)} kg',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: Colors.white,
-                          fontSize: 19,
+                          fontSize: AppTypography.of(context).kpiValue,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -665,7 +675,7 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                       'Waste Recycled',
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 11,
+                        fontSize: AppTypography.of(context).secondary,
                       ),
                     ),
                   ],
@@ -681,9 +691,9 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         '${co2Kg.toStringAsFixed(1)} kg',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppColors.accentOnPrimary,
-                          fontSize: 19,
+                          fontSize: AppTypography.of(context).kpiValue,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -692,7 +702,7 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                       'CO₂ Saved (Est.)',
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.9),
-                        fontSize: 12,
+                        fontSize: AppTypography.of(context).secondary,
                       ),
                     ),
                   ],
@@ -707,7 +717,7 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: AppTypography.of(context).caption,
                 color: Colors.white.withValues(alpha: 0.88),
               ),
             ),
@@ -804,19 +814,19 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Identify Your Waste',
                       style: TextStyle(
-                        fontSize: 16.5,
+                        fontSize: AppTypography.of(context).cardHeading,
                         fontWeight: FontWeight.bold,
                         color: AppColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Scan an item to identify recyclable materials',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: AppTypography.of(context).secondary,
                         color: AppColors.textSecondary,
                         height: 1.35,
                       ),
@@ -972,11 +982,11 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Pickups & Collector Offers',
                       style: TextStyle(
-                        fontSize: 15.5,
+                        fontSize: AppTypography.of(context).cardHeading,
                         fontWeight: FontWeight.bold,
                         color: AppColors.textPrimary,
                       ),
@@ -990,10 +1000,10 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
               ),
               const SizedBox(height: 6),
               if (!isAuthenticated)
-                const Text(
+                Text(
                   'Sign in to track live pickup requests and collector offers.',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppTypography.of(context).secondary,
                     color: AppColors.textSecondary,
                   ),
                 )
@@ -1006,10 +1016,10 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'No active pickups or pending collector offers right now.',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: AppTypography.of(context).secondary,
                         color: AppColors.textSecondary,
                       ),
                     ),
@@ -1068,10 +1078,10 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 alignment: WrapAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  Text(
                     'Recent Activity',
                     style: TextStyle(
-                      fontSize: 15.5,
+                      fontSize: AppTypography.of(context).cardHeading,
                       fontWeight: FontWeight.bold,
                       color: AppColors.textPrimary,
                     ),
@@ -1087,8 +1097,8 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                     ),
                     child: Text(
                       isAuthenticated ? 'Database' : 'Sign In Required',
-                      style: const TextStyle(
-                        fontSize: 11,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).statusChip,
                         fontWeight: FontWeight.w500,
                         color: AppColors.textSecondary,
                       ),
@@ -1111,18 +1121,18 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
               ),
               const SizedBox(height: 10),
               if (!isAuthenticated)
-                const Text(
+                Text(
                   'No recorded recycling activity yet. Sign in to view persisted listings and verified settlements.',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppTypography.of(context).secondary,
                     color: AppColors.textSecondary,
                   ),
                 )
               else if (activities.isEmpty)
-                const Text(
+                Text(
                   'No recorded recycling activity yet. Post a scrap listing or complete a pickup to track impact.',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppTypography.of(context).secondary,
                     color: AppColors.textSecondary,
                   ),
                 )
@@ -1167,16 +1177,17 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                                       activity.weightKg != null
                                           ? '${activity.title} (${activity.weightKg!.toStringAsFixed(1)} kg)'
                                           : activity.title,
-                                      style: const TextStyle(
-                                        fontSize: 13,
+                                      style: TextStyle(
+                                        fontSize: AppTypography.of(context).body,
                                         fontWeight: FontWeight.w600,
                                         color: AppColors.textPrimary,
                                       ),
                                     ),
                                     Text(
                                       'Status: ${activity.status}',
-                                      style: const TextStyle(
-                                        fontSize: 11.5,
+                                      style: TextStyle(
+                                        fontSize: AppTypography.of(context)
+                                            .secondary,
                                         color: AppColors.textSecondary,
                                       ),
                                     ),
@@ -1186,8 +1197,9 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                               if (activity.amountInr != null) ...[
                                 Text(
                                   'INR ${activity.amountInr!.toStringAsFixed(2)}',
-                                  style: const TextStyle(
-                                    fontSize: 12,
+                                  style: TextStyle(
+                                    fontSize: AppTypography.of(context)
+                                        .secondary,
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.primary,
                                   ),
@@ -1217,10 +1229,10 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Household Account',
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: AppTypography.of(context).cardHeading,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textPrimary,
                 ),
@@ -1230,8 +1242,8 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                 user != null
                     ? '${user.name} • ${(user.email != null && user.email!.isNotEmpty) ? user.email! : (user.phone ?? 'No contact')}'
                     : 'Not signed in',
-                style: const TextStyle(
-                  fontSize: 12.5,
+                style: TextStyle(
+                  fontSize: AppTypography.of(context).secondary,
                   color: AppColors.textSecondary,
                 ),
               ),
@@ -1284,8 +1296,8 @@ class _ClickableFeedRow extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13.5,
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).body,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
                     ),
@@ -1294,8 +1306,8 @@ class _ClickableFeedRow extends StatelessWidget {
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).secondary,
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -1356,8 +1368,8 @@ class _HouseholdMetricCard extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12.5,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).secondary,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textSecondary,
                   ),
@@ -1371,8 +1383,8 @@ class _HouseholdMetricCard extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               primaryValue,
-              style: const TextStyle(
-                fontSize: 20,
+              style: TextStyle(
+                fontSize: AppTypography.of(context).kpiValue,
                 fontWeight: FontWeight.bold,
                 color: AppColors.textPrimary,
               ),
@@ -1383,8 +1395,8 @@ class _HouseholdMetricCard extends StatelessWidget {
             subtitle,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11.5,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).secondary,
               color: AppColors.textSecondary,
             ),
           ),
@@ -1438,8 +1450,8 @@ class _HouseholdActionTile extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
+                        style: TextStyle(
+                          fontSize: AppTypography.of(context).body,
                           fontWeight: FontWeight.w700,
                           color: AppColors.textPrimary,
                         ),
@@ -1449,7 +1461,7 @@ class _HouseholdActionTile extends StatelessWidget {
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
+                          horizontal: 7,
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
@@ -1459,7 +1471,7 @@ class _HouseholdActionTile extends StatelessWidget {
                         child: Text(
                           badgeText!,
                           style: TextStyle(
-                            fontSize: 10.5,
+                            fontSize: AppTypography.of(context).statusChip,
                             fontWeight: FontWeight.w700,
                             color: color,
                           ),
@@ -1473,8 +1485,8 @@ class _HouseholdActionTile extends StatelessWidget {
                   description,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).secondary,
                     color: AppColors.textSecondary,
                   ),
                 ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/ecosystem_models.dart';
 import '../../models/listing_model.dart';
@@ -268,18 +269,19 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
             Text(
               'Admin Command Center • $userName',
               style: TextStyle(
-                fontSize: ScreenSize.of(context) == ScreenSize.desktop
-                    ? 28
-                    : 22,
+                fontSize: AppTypography.of(context).mainHeading,
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
                 letterSpacing: -0.3,
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Platform Governance, Verification Queues, Pricing & Audit Compliance',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             ),
           ],
         ),
@@ -322,10 +324,10 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.error,
                 fontWeight: FontWeight.w600,
-                fontSize: 13,
+                fontSize: AppTypography.of(context).secondary,
               ),
             ),
           ),
@@ -364,17 +366,17 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                       pendingCount > 0
                           ? '$pendingCount Recycler Facility Awaiting Verification'
                           : 'Ecosystem Governance & 8-Tab Console Ready',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontSize: 14.5,
+                        fontSize: AppTypography.of(context).body,
                       ),
                     ),
                     const SizedBox(height: 2),
-                    const Text(
+                    Text(
                       'Manage users, verify recyclers, publish verified material rates, moderate listings, and audit logs.',
                       style: TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 12.5,
+                        fontSize: AppTypography.of(context).secondary,
                       ),
                     ),
                   ],
@@ -466,9 +468,9 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                       Expanded(
                         child: Text(
                           kpi.label,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppColors.textSecondary,
-                            fontSize: 13,
+                            fontSize: AppTypography.of(context).secondary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -478,8 +480,8 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                   const SizedBox(height: 10),
                   Text(
                     kpi.value,
-                    style: const TextStyle(
-                      fontSize: 19,
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).kpiValue,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -488,9 +490,9 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                     kpi.subtitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 12.5,
+                      fontSize: AppTypography.of(context).secondary,
                     ),
                   ),
                 ],
@@ -608,17 +610,17 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                           children: [
                             Text(
                               m.title,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 14.5,
+                                fontSize: AppTypography.of(context).body,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               m.subtitle,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: AppColors.textSecondary,
-                                fontSize: 12.5,
+                                fontSize: AppTypography.of(context).secondary,
                                 height: 1.35,
                               ),
                             ),
@@ -653,10 +655,13 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                 color: Color(0xFF2E7D32),
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Informal Worker Programme Snapshot',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: AppTypography.of(context).cardHeading,
+                  ),
                 ),
               ),
               TextButton(
@@ -669,7 +674,10 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
           if (prog == null)
             Text(
               'Open Worker Programme tab in Admin Governance Workspace to manage training modules, safety incidents, and verified welfare schemes.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             )
           else
             Wrap(
@@ -717,9 +725,9 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
               Expanded(
                 child: Text(
                   'Recycler Verification Queue (${pending.length})',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 15,
+                    fontSize: AppTypography.of(context).cardHeading,
                   ),
                 ),
               ),
@@ -733,7 +741,10 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
           if (pending.isEmpty)
             Text(
               'All ${_recyclers.length} registered recycler facility profile(s) are currently verified.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             )
           else
             ...pending
@@ -749,16 +760,16 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                             children: [
                               Text(
                                 r.facilityName,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 13.5,
+                                  fontSize: AppTypography.of(context).body,
                                 ),
                               ),
                               Text(
                                 '${r.city ?? 'City unset'}${r.acceptedCategories.isNotEmpty ? ' • ${r.acceptedCategories.join(', ')}' : ''}',
                                 style: TextStyle(
                                   color: AppColors.textSecondary,
-                                  fontSize: 12,
+                                  fontSize: AppTypography.of(context).secondary,
                                 ),
                               ),
                             ],
@@ -795,10 +806,13 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
             children: [
               const Icon(Icons.security_rounded, color: AppColors.primary),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Recent Security & Governance Audits',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: AppTypography.of(context).cardHeading,
+                  ),
                 ),
               ),
               TextButton(
@@ -811,7 +825,10 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
           if (_auditLogs.isEmpty)
             Text(
               'No recent governance audit events returned.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             )
           else
             ..._auditLogs
@@ -834,18 +851,18 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                             children: [
                               Text(
                                 log.action,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 13,
+                                  fontSize: AppTypography.of(context).body,
                                 ),
                               ),
                               Text(
                                 '${log.resourceType}${log.detail != null && log.detail!.isNotEmpty ? ' • ${log.detail}' : ''}',
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: AppColors.textSecondary,
-                                  fontSize: 12.5,
+                                  fontSize: AppTypography.of(context).secondary,
                                 ),
                               ),
                             ],
@@ -911,9 +928,9 @@ class _MiniStatChip extends StatelessWidget {
       ),
       child: Text(
         '$label: $value',
-        style: const TextStyle(
+        style: TextStyle(
           fontWeight: FontWeight.w700,
-          fontSize: 12,
+          fontSize: AppTypography.of(context).statusChip,
           color: AppColors.primary,
         ),
       ),

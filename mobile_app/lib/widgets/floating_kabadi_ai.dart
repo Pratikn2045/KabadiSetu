@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_constants.dart';
+import '../core/theme/app_typography.dart';
 import '../core/utils/page_transitions.dart';
 import '../screens/kabadi_ai/kabadi_ai_screen.dart';
 import '../services/auth_service.dart';
@@ -229,12 +230,12 @@ class _FloatingKabadiAiLauncherState extends State<FloatingKabadiAiLauncher> {
                         ),
                         if (!isCompactWidth) ...[
                           const SizedBox(width: 8),
-                          const Text(
+                          Text(
                             'Kabadi AI',
                             style: TextStyle(
                               color: Colors.white,
                               fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                              fontSize: AppTypography.of(context).body,
                             ),
                           ),
                         ],
@@ -294,7 +295,7 @@ class _FloatingKabadiAiLauncherState extends State<FloatingKabadiAiLauncher> {
                               size: 20,
                             ),
                             const SizedBox(width: 8),
-                            const Expanded(
+                            Expanded(
                               child: Text(
                                 'Kabadi AI',
                                 maxLines: 1,
@@ -302,7 +303,8 @@ class _FloatingKabadiAiLauncherState extends State<FloatingKabadiAiLauncher> {
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 15,
+                                  fontSize: AppTypography.of(context)
+                                      .cardHeading,
                                 ),
                               ),
                             ),
@@ -311,9 +313,9 @@ class _FloatingKabadiAiLauncherState extends State<FloatingKabadiAiLauncher> {
                                 value: _selectedLanguage,
                                 dropdownColor: AppColors.primaryDark,
                                 iconEnabledColor: Colors.white,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 12.5,
+                                  fontSize: AppTypography.of(context).secondary,
                                   fontWeight: FontWeight.w600,
                                 ),
                                 items: _languages.entries
@@ -362,9 +364,9 @@ class _FloatingKabadiAiLauncherState extends State<FloatingKabadiAiLauncher> {
                                   Text(
                                     'Ask recycling, valuation, ScrapDNA, pooling, or auction questions in English, हिन्दी, or मराठी.',
                                     style: TextStyle(
-                                      fontSize: 13.5,
+                                      fontSize: AppTypography.of(context).secondary,
                                       color: AppColors.textSecondary,
-                                      height: 1.4,
+                                      height: 1.45,
                                     ),
                                   ),
                                   const SizedBox(height: 10),
@@ -376,8 +378,8 @@ class _FloatingKabadiAiLauncherState extends State<FloatingKabadiAiLauncher> {
                                           (p) => ActionChip(
                                             label: Text(
                                               p,
-                                              style: const TextStyle(
-                                                fontSize: 12.5,
+                                              style: TextStyle(
+                                                fontSize: AppTypography.of(context).statusChip,
                                               ),
                                             ),
                                             onPressed: () => _sendMessage(p),
@@ -433,8 +435,8 @@ class _FloatingKabadiAiLauncherState extends State<FloatingKabadiAiLauncher> {
                                       child: Text(
                                         msg.text,
                                         style: TextStyle(
-                                          fontSize: 13.5,
-                                          height: 1.4,
+                                          fontSize: AppTypography.of(context).secondary,
+                                          height: 1.45,
                                           color: msg.isUser
                                               ? Colors.white
                                               : msg.isError

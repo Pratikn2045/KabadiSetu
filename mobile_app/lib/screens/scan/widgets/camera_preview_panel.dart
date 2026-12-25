@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../widgets/app_button.dart';
 
 /// Callback carrying captured image bytes and generated filename.
@@ -327,9 +328,12 @@ class _CameraPreviewPanelState extends State<CameraPreviewPanel>
                   valueColor: AlwaysStoppedAnimation<Color>(AppColors.accent),
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'Starting camera preview...',
-                  style: TextStyle(color: Colors.white, fontSize: 14),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: AppTypography.of(context).body,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextButton(
@@ -371,9 +375,9 @@ class _CameraPreviewPanelState extends State<CameraPreviewPanel>
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   color: Colors.white,
-                  fontSize: 17,
+                  fontSize: AppTypography.of(context).cardHeading,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -384,7 +388,7 @@ class _CameraPreviewPanelState extends State<CameraPreviewPanel>
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.82),
-                  fontSize: 13,
+                  fontSize: AppTypography.of(context).secondary,
                   height: 1.4,
                 ),
               ),
@@ -491,20 +495,21 @@ class _CameraPreviewPanelState extends State<CameraPreviewPanel>
                               color: Colors.black.withValues(alpha: 0.45),
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.center_focus_weak_rounded,
-                                size: 14,
-                                color: AppColors.accent,
-                              ),
-                              SizedBox(width: 6),
-                              Text(
+                                  size: 14,
+                                  color: AppColors.accent,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
                                   'Material Frame',
                                   style: TextStyle(
                                     color: Colors.white,
-                                    fontSize: 12,
+                                    fontSize: AppTypography.of(context)
+                                        .statusChip,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -573,12 +578,12 @@ class _CameraPreviewPanelState extends State<CameraPreviewPanel>
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Column(
                 children: [
-                  const Text(
+                  Text(
                     'Place one waste item inside the frame.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: 13,
+                      fontSize: AppTypography.of(context).secondary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -588,7 +593,7 @@ class _CameraPreviewPanelState extends State<CameraPreviewPanel>
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.78),
-                      fontSize: 11.5,
+                      fontSize: AppTypography.of(context).caption,
                     ),
                   ),
                 ],
@@ -598,16 +603,19 @@ class _CameraPreviewPanelState extends State<CameraPreviewPanel>
             // Bottom camera controls bar with balanced spacing
             Container(
               color: const Color(0xFF0A1610),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
-                  _LabeledControlButton(
-                    icon: Icons.photo_library_rounded,
-                    label: 'Gallery',
-                    tooltip: 'Select image from gallery',
-                    onPressed: widget.onFallbackToGallery,
+                  Flexible(
+                    child: _LabeledControlButton(
+                      icon: Icons.photo_library_rounded,
+                      label: 'Gallery',
+                      tooltip: 'Select image from gallery',
+                      onPressed: widget.onFallbackToGallery,
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Semantics(
                     button: true,
                     label: 'Capture waste photo',
@@ -648,19 +656,22 @@ class _CameraPreviewPanelState extends State<CameraPreviewPanel>
                       ),
                     ),
                   ),
-                  _cameras.length > 1
-                      ? _LabeledControlButton(
-                          icon: Icons.cameraswitch_rounded,
-                          label: 'Flip',
-                          tooltip: 'Switch camera',
-                          onPressed: _switchCamera,
-                        )
-                      : _LabeledControlButton(
-                          icon: Icons.close_rounded,
-                          label: 'Close',
-                          tooltip: 'Close camera',
-                          onPressed: widget.onCloseCamera,
-                        ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: _cameras.length > 1
+                        ? _LabeledControlButton(
+                            icon: Icons.cameraswitch_rounded,
+                            label: 'Flip',
+                            tooltip: 'Switch camera',
+                            onPressed: _switchCamera,
+                          )
+                        : _LabeledControlButton(
+                            icon: Icons.close_rounded,
+                            label: 'Close',
+                            tooltip: 'Close camera',
+                            onPressed: widget.onCloseCamera,
+                          ),
+                  ),
                 ],
               ),
             ),
@@ -822,7 +833,7 @@ class _LabeledControlButton extends StatelessWidget {
                 label,
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.9),
-                  fontSize: 11,
+                  fontSize: AppTypography.of(context).caption,
                   fontWeight: FontWeight.w500,
                 ),
               ),

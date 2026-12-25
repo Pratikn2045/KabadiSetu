@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/negotiation_models.dart';
 import '../../models/waste_detection_result.dart';
@@ -280,7 +282,9 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Theme(
+      data: AppTheme.themeForContext(context),
+      child: Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Smart Negotiation & Net Return'),
@@ -307,6 +311,7 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -335,23 +340,23 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
             ),
           ),
           const SizedBox(width: 14),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Smart Negotiation & Net-Return Optimizer',
                   style: TextStyle(
-                    fontSize: 17,
+                    fontSize: AppTypography.of(context).sectionHeading,
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
                   'Compare Individual Sale, Collective Pooling, and Auction Marketplace options side-by-side after transport, sorting, and contamination deductions. Advisory only — every transaction choice stays with you.',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: AppTypography.of(context).secondary,
                     color: Colors.white,
                     height: 1.4,
                   ),
@@ -370,10 +375,10 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Lot & Cost Inputs',
             style: TextStyle(
-              fontSize: 16,
+              fontSize: AppTypography.of(context).cardHeading,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
             ),
@@ -500,10 +505,10 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
             },
           ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'Individual Sale Expenses & Deductions',
             style: TextStyle(
-              fontSize: 13.5,
+              fontSize: AppTypography.of(context).body,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
@@ -592,11 +597,11 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
                     color: AppColors.primary,
                   ),
                   const SizedBox(width: 6),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Collective Pooling Extra Costs & Bonus Rate',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: AppTypography.of(context).secondary,
                         fontWeight: FontWeight.w700,
                         color: AppColors.primary,
                       ),
@@ -662,11 +667,11 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
           const Divider(height: 24),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Buyer Quotes to Compare',
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: AppTypography.of(context).body,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                   ),
@@ -683,11 +688,14 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
             ],
           ),
           if (_customOffers.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
               child: Text(
                 'Add any local kabadiwala/recycler quotes here, or analyze linked pickup/auction offers automatically.',
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                style: TextStyle(
+                  fontSize: AppTypography.of(context).secondary,
+                  color: AppColors.textSecondary,
+                ),
               ),
             )
           else ...[
@@ -712,8 +720,8 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
                         child: Text(
                           '${offer.buyerName} — INR ${offer.offeredRatePerKg.toStringAsFixed(2)}/kg'
                           '${offer.doorstepPickup ? ' (Doorstep)' : ''}',
-                          style: const TextStyle(
-                            fontSize: 12.5,
+                          style: TextStyle(
+                            fontSize: AppTypography.of(context).secondary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -734,7 +742,10 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
             const SizedBox(height: 12),
             Text(
               _errorMessage!,
-              style: const TextStyle(color: AppColors.error, fontSize: 12.5),
+              style: TextStyle(
+                color: AppColors.error,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             ),
           ],
           const SizedBox(height: 16),
@@ -767,26 +778,27 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
 
     final analysis = _analysis;
     if (analysis == null) {
+      final t = AppTypography.of(context);
       return AppCard(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            Icon(Icons.insights_rounded, size: 34, color: AppColors.primary),
-            SizedBox(height: 10),
+          children: [
+            const Icon(Icons.insights_rounded, size: 34, color: AppColors.primary),
+            const SizedBox(height: 10),
             Text(
               'Ready for Transparent Net-Return Comparison',
               style: TextStyle(
-                fontSize: 16,
+                fontSize: t.cardHeading,
                 fontWeight: FontWeight.bold,
                 color: AppColors.textPrimary,
               ),
             ),
-            SizedBox(height: 6),
+            const SizedBox(height: 6),
             Text(
               'Enter your material, weight, operational costs, and any buyer quotes on the left, then select "Analyze Offers & Net Return". KabadiSetu will calculate break-even selling price, counteroffer range, and whether selling individually, pooling, or using an auction yields the highest net return.',
               style: TextStyle(
-                fontSize: 13,
+                fontSize: t.secondary,
                 color: AppColors.textSecondary,
                 height: 1.45,
               ),
@@ -822,8 +834,8 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
               Expanded(
                 child: Text(
                   analysis.disclaimer,
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).secondary,
                     color: AppColors.textSecondary,
                     height: 1.4,
                   ),
@@ -858,10 +870,10 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
                   color: AppColors.secondaryLight,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Text(
+                child: Text(
                   'ADVISORY ONLY — YOU DECIDE',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: AppTypography.of(context).statusChip,
                     fontWeight: FontWeight.bold,
                     color: AppColors.primaryDark,
                   ),
@@ -875,10 +887,10 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
                     color: AppColors.warningContainer,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Text(
+                  child: Text(
                     'INDICATIVE MANUAL BENCHMARK',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: AppTypography.of(context).statusChip,
                       fontWeight: FontWeight.bold,
                       color: AppColors.warning,
                     ),
@@ -891,8 +903,8 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
             analysis.bestNetOptionLabel != null
                 ? 'Best Net Option: ${analysis.bestNetOptionLabel}'
                 : 'Negotiation Range & Break-Even Analysis',
-            style: const TextStyle(
-              fontSize: 17,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).cardHeading,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
             ),
@@ -901,8 +913,8 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
             const SizedBox(height: 4),
             Text(
               'Best Estimated Net Return: INR ${analysis.bestEstimatedNetReturn!.toStringAsFixed(2)} (${analysis.quantityKg.toStringAsFixed(1)} kg)',
-              style: const TextStyle(
-                fontSize: 14.5,
+              style: TextStyle(
+                fontSize: AppTypography.of(context).body,
                 fontWeight: FontWeight.w700,
                 color: AppColors.primary,
               ),
@@ -949,8 +961,8 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
             ),
             child: Text(
               neg.acceptVsRejectSummary,
-              style: const TextStyle(
-                fontSize: 12.5,
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
                 fontWeight: FontWeight.w600,
                 color: AppColors.textPrimary,
                 height: 1.4,
@@ -959,10 +971,10 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
           ),
           if (neg.reasons.isNotEmpty) ...[
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'How This Was Calculated',
               style: TextStyle(
-                fontSize: 13.5,
+                fontSize: AppTypography.of(context).body,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
               ),
@@ -979,8 +991,8 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
                     Expanded(
                       child: Text(
                         r,
-                        style: const TextStyle(
-                          fontSize: 12,
+                        style: TextStyle(
+                          fontSize: AppTypography.of(context).secondary,
                           color: AppColors.textSecondary,
                           height: 1.35,
                         ),
@@ -1009,16 +1021,16 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
         children: [
           Text(
             label,
-            style: const TextStyle(
-              fontSize: 11,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).caption,
               color: AppColors.textSecondary,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             value,
-            style: const TextStyle(
-              fontSize: 13.5,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).body,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
             ),
@@ -1037,10 +1049,10 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             '3-Channel Net-Return Comparison',
             style: TextStyle(
-              fontSize: 15.5,
+              fontSize: AppTypography.of(context).cardHeading,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
             ),
@@ -1128,8 +1140,8 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
                         Expanded(
                           child: Text(
                             c.channelLabel,
-                            style: const TextStyle(
-                              fontSize: 14,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).body,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -1144,11 +1156,11 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
                               color: AppColors.primary,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Text(
+                            child: Text(
                               'BEST NET RETURN',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 10.5,
+                                fontSize: AppTypography.of(context).statusChip,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -1160,8 +1172,8 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
                       c.rateUsedPerKg != null
                           ? 'Net: INR ${c.estimatedNetReturn.toStringAsFixed(2)} (INR ${c.netReturnPerKg.toStringAsFixed(2)}/kg) | Gross: INR ${c.grossAmount.toStringAsFixed(2)} | Deductions+Exp: INR ${(c.qualityDeductions + c.totalExpenses).toStringAsFixed(2)}'
                           : 'No rate benchmark available for this channel.',
-                      style: const TextStyle(
-                        fontSize: 12.5,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).secondary,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
                       ),
@@ -1169,8 +1181,8 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
                     const SizedBox(height: 4),
                     Text(
                       c.explanation,
-                      style: const TextStyle(
-                        fontSize: 12,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).secondary,
                         color: AppColors.textSecondary,
                         height: 1.35,
                       ),
@@ -1243,17 +1255,20 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
         children: [
           Text(
             'Buyer Offers & Recycler Benchmarks (${offers.length})',
-            style: const TextStyle(
-              fontSize: 15.5,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).cardHeading,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 10),
           if (offers.isEmpty)
-            const Text(
+            Text(
               'No active market prices, verified recycler rates, or custom buyer offers were found for this query. Add custom buyer quotes or configure an admin market rate to compare offers.',
-              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+              style: TextStyle(
+                fontSize: AppTypography.of(context).secondary,
+                color: AppColors.textSecondary,
+              ),
             )
           else
             ...offers.map(
@@ -1281,24 +1296,24 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
                           children: [
                             Text(
                               '${o.buyerName} (${o.offerSource})',
-                              style: const TextStyle(
-                                fontSize: 13.5,
+                              style: TextStyle(
+                                fontSize: AppTypography.of(context).body,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               'Offered: INR ${o.offeredRatePerKg.toStringAsFixed(2)}/kg | Gross: INR ${o.grossAmount.toStringAsFixed(2)} | Deductions: INR ${o.qualityDeduction.toStringAsFixed(2)} | Expenses: INR ${o.transportAndExpenses.toStringAsFixed(2)}',
-                              style: const TextStyle(
-                                fontSize: 12,
+                              style: TextStyle(
+                                fontSize: AppTypography.of(context).secondary,
                                 color: AppColors.textSecondary,
                               ),
                             ),
                             if (o.notes != null && o.notes!.isNotEmpty)
                               Text(
                                 o.notes!,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
+                                style: TextStyle(
+                                  fontSize: AppTypography.of(context).caption,
                                   color: AppColors.textSecondary,
                                 ),
                               ),
@@ -1312,7 +1327,7 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
                           Text(
                             'INR ${o.estimatedNetReturn.toStringAsFixed(2)}',
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: AppTypography.of(context).body,
                               fontWeight: FontWeight.bold,
                               color: o.isBestOption
                                   ? AppColors.primary
@@ -1321,8 +1336,8 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
                           ),
                           Text(
                             'INR ${o.netReturnPerKg.toStringAsFixed(2)}/kg',
-                            style: const TextStyle(
-                              fontSize: 11.5,
+                            style: TextStyle(
+                              fontSize: AppTypography.of(context).caption,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -1375,9 +1390,9 @@ class _AddBuyerQuoteDialogState extends State<_AddBuyerQuoteDialog> {
           if (_validationError != null) ...[
             Text(
               _validationError!,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.error,
-                fontSize: 13,
+                fontSize: AppTypography.of(context).secondary,
                 fontWeight: FontWeight.w500,
               ),
             ),

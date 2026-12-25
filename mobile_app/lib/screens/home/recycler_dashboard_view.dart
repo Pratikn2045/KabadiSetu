@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/auction_models.dart';
 import '../../models/ecosystem_models.dart';
@@ -319,18 +320,19 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
             Text(
               '${_greeting()} ${_profile?.facilityName.isNotEmpty == true ? _profile!.facilityName : userName}',
               style: TextStyle(
-                fontSize: ScreenSize.of(context) == ScreenSize.desktop
-                    ? 28
-                    : 22,
+                fontSize: AppTypography.of(context).mainHeading,
                 fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
                 letterSpacing: -0.3,
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Facility Intake, Processing Stages, Auction Bidding & ScrapDNA Compliance',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             ),
           ],
         ),
@@ -406,9 +408,9 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
               children: [
                 Text(
                   statusHeading,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 14,
+                    fontSize: AppTypography.of(context).body,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -418,7 +420,7 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                       : '${profile.city ?? 'City not set'}${profile.area != null ? ', ${profile.area}' : ''} • Accepted: ${profile.acceptedCategories.isEmpty ? 'Not listed' : profile.acceptedCategories.join(', ')}',
                   style: TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 12.5,
+                    fontSize: AppTypography.of(context).secondary,
                   ),
                 ),
                 if (profile?.adminRemarks != null &&
@@ -428,7 +430,7 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                     'Admin Note: ${profile.adminRemarks}',
                     style: TextStyle(
                       color: rejected ? AppColors.error : AppColors.textPrimary,
-                      fontSize: 12,
+                      fontSize: AppTypography.of(context).secondary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -458,10 +460,10 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
+              style: TextStyle(
                 color: AppColors.error,
                 fontWeight: FontWeight.w600,
-                fontSize: 13,
+                fontSize: AppTypography.of(context).secondary,
               ),
             ),
           ),
@@ -541,9 +543,9 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                       Expanded(
                         child: Text(
                           kpi.label,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppColors.textSecondary,
-                            fontSize: 13,
+                            fontSize: AppTypography.of(context).secondary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -553,8 +555,8 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                   const SizedBox(height: 10),
                   Text(
                     kpi.value,
-                    style: const TextStyle(
-                      fontSize: 19,
+                    style: TextStyle(
+                      fontSize: AppTypography.of(context).kpiValue,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -563,9 +565,9 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                     kpi.subtitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: AppColors.textSecondary,
-                      fontSize: 12.5,
+                      fontSize: AppTypography.of(context).secondary,
                     ),
                   ),
                 ],
@@ -583,14 +585,20 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Recycler Procurement & Processing Actions',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: AppTypography.of(context).cardHeading,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             'Place sealed bids on scrap auctions, record plant intake batches, or update processing milestones.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: AppTypography.of(context).secondary,
+            ),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -632,10 +640,13 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
             children: [
               const Icon(Icons.layers_outlined, color: AppColors.primary),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Facility Intake & Processing Batches',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: AppTypography.of(context).cardHeading,
+                  ),
                 ),
               ),
               TextButton(
@@ -648,7 +659,10 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
           if (_batches.isEmpty)
             Text(
               'No facility intake batches recorded yet. Record an intake batch from verified pickups or awarded auctions in My Facility.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             )
           else
             ..._batches.take(5).map((batch) {
@@ -676,16 +690,16 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                         children: [
                           Text(
                             '${batch.materialCategory.toUpperCase()} • ${batch.intakeWeightKg.toStringAsFixed(1)} kg',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w700,
-                              fontSize: 13.5,
+                              fontSize: AppTypography.of(context).body,
                             ),
                           ),
                           Text(
                             'Stage: ${_stageLabel(batch.processingStage)}${batch.pickupId != null ? ' • Pickup Linked' : ''}',
                             style: TextStyle(
                               color: AppColors.textSecondary,
-                              fontSize: 12,
+                              fontSize: AppTypography.of(context).secondary,
                             ),
                           ),
                         ],
@@ -725,8 +739,8 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                       child: Chip(
                         label: Text(
                           busy ? 'Updating...' : 'Stage ▾',
-                          style: const TextStyle(
-                            fontSize: 11.5,
+                          style: TextStyle(
+                            fontSize: AppTypography.of(context).statusChip,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -751,10 +765,13 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
             children: [
               const Icon(Icons.emoji_events_outlined, color: Color(0xFFE65100)),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Awarded Lots & Receiving',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: AppTypography.of(context).cardHeading,
+                  ),
                 ),
               ),
               TextButton(
@@ -767,7 +784,10 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
           if (_wonAwards.isEmpty)
             Text(
               'No auction awards yet. Place verified bids on open individual or collective scrap auctions.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             )
           else
             ..._wonAwards
@@ -800,10 +820,13 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
             children: [
               const Icon(Icons.gavel_rounded, color: AppColors.primary),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Open Scrap Auctions',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: AppTypography.of(context).cardHeading,
+                  ),
                 ),
               ),
               TextButton(
@@ -816,7 +839,10 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
           if (_openAuctions.isEmpty)
             Text(
               'No open auctions available right now.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppTypography.of(context).secondary,
+              ),
             )
           else
             ..._openAuctions
@@ -843,14 +869,17 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.shield_outlined, color: AppColors.primary),
-              SizedBox(width: 8),
+              const Icon(Icons.shield_outlined, color: AppColors.primary),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Collector-Mediated Procurement',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: AppTypography.of(context).cardHeading,
+                  ),
                 ),
               ),
             ],
@@ -860,7 +889,7 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
             'Recyclers source verified lots exclusively through Collector and Collective Pool auctions. Private household contacts and raw doorstep listings remain protected.',
             style: TextStyle(
               color: AppColors.textSecondary,
-              fontSize: 13,
+              fontSize: AppTypography.of(context).secondary,
               height: 1.4,
             ),
           ),
@@ -960,9 +989,9 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                                 children: [
                                   Text(
                                     m.title,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.w700,
-                                      fontSize: 14.5,
+                                      fontSize: AppTypography.of(context).body,
                                     ),
                                   ),
                                   const SizedBox(height: 4),
@@ -970,7 +999,8 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                                     m.subtitle,
                                     style: TextStyle(
                                       color: AppColors.textSecondary,
-                                      fontSize: 12.5,
+                                      fontSize: AppTypography.of(context)
+                                          .secondary,
                                       height: 1.35,
                                     ),
                                   ),
@@ -1068,18 +1098,18 @@ class _RecyclerFeedRow extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        fontSize: 14,
+                        fontSize: AppTypography.of(context).body,
                       ),
                     ),
                     Text(
                       subtitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.textSecondary,
-                        fontSize: 12.5,
+                        fontSize: AppTypography.of(context).secondary,
                       ),
                     ),
                   ],

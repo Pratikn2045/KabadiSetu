@@ -3,6 +3,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/ecosystem_models.dart';
 import '../../models/user_model.dart';
@@ -284,7 +286,9 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                       ),
                       child: Text(
                         'Admin Review Note: $adminRemarks',
-                        style: const TextStyle(fontSize: 12.5),
+                        style: TextStyle(
+                          fontSize: AppTypography.of(ctx).secondary,
+                        ),
                       ),
                     ),
                   ],
@@ -704,19 +708,19 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                           color: AppColors.accent.withValues(alpha: 0.7),
                         ),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.info_outline_rounded,
                             size: 18,
                             color: AppColors.primary,
                           ),
-                          SizedBox(width: 8),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'Sample Recycler Directory (Demo Data) — Live partner geolocation will sync from PostgreSQL.',
                               style: TextStyle(
-                                fontSize: 12.5,
+                                fontSize: AppTypography.of(context).secondary,
                                 fontWeight: FontWeight.w500,
                                 color: AppColors.textPrimary,
                               ),
@@ -784,7 +788,7 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                             selectedColor: AppColors.primary,
                             backgroundColor: Colors.white,
                             labelStyle: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: AppTypography.of(context).secondary,
                               fontWeight: FontWeight.w600,
                               color: selected
                                   ? Colors.white
@@ -926,31 +930,37 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
       );
 
     if (suppressInnerAppBar) {
-      return Material(
-        color: AppColors.background,
-        child: bodyContent,
+      return Theme(
+        data: AppTheme.themeForContext(context),
+        child: Material(
+          color: AppColors.background,
+          child: bodyContent,
+        ),
       );
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Verified Recyclers'),
-        actions: [
-          if (canManageFacility)
-            TextButton.icon(
-              onPressed: _openFacilityManagementSheet,
-              icon: const Icon(Icons.factory_outlined, size: 18),
-              label: const Text('My Facility'),
+    return Theme(
+      data: AppTheme.themeForContext(context),
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          title: const Text('Verified Recyclers'),
+          actions: [
+            if (canManageFacility)
+              TextButton.icon(
+                onPressed: _openFacilityManagementSheet,
+                icon: const Icon(Icons.factory_outlined, size: 18),
+                label: const Text('My Facility'),
+              ),
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: _isLoading ? null : _loadRecyclers,
+              tooltip: 'Refresh Directory',
             ),
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _isLoading ? null : _loadRecyclers,
-            tooltip: 'Refresh Directory',
-          ),
-        ],
+          ],
+        ),
+        body: bodyContent,
       ),
-      body: bodyContent,
     );
   }
 
@@ -973,8 +983,8 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                   children: [
                     Text(
                       recycler.facilityName,
-                      style: const TextStyle(
-                        fontSize: 16,
+                      style: TextStyle(
+                        fontSize: AppTypography.of(context).cardHeading,
                         fontWeight: FontWeight.bold,
                         color: AppColors.textPrimary,
                       ),
@@ -982,8 +992,8 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                     if (location.isNotEmpty)
                       Text(
                         location,
-                        style: const TextStyle(
-                          fontSize: 12.5,
+                        style: TextStyle(
+                          fontSize: AppTypography.of(context).secondary,
                           color: AppColors.textSecondary,
                         ),
                       ),
@@ -998,7 +1008,7 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                     ? AppColors.successContainer
                     : AppColors.warningContainer,
                 labelStyle: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: AppTypography.of(context).statusChip,
                   fontWeight: FontWeight.w700,
                   color: recycler.isVerified
                       ? AppColors.primaryDark
@@ -1066,8 +1076,8 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
         children: [
           Text(
             partner.name,
-            style: const TextStyle(
-              fontSize: 16,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).cardHeading,
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
             ),
@@ -1075,8 +1085,8 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
           const SizedBox(height: 2),
           Text(
             partner.neighborhood,
-            style: const TextStyle(
-              fontSize: 12.5,
+            style: TextStyle(
+              fontSize: AppTypography.of(context).secondary,
               color: AppColors.textSecondary,
             ),
           ),
