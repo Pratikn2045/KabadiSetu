@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+import math
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 VALID_BATCH_STAGES = {
     "received",
@@ -26,10 +27,23 @@ class RecyclerProfileUpsertRequest(BaseModel):
     city: Optional[str] = Field(default=None, max_length=100)
     area: Optional[str] = Field(default=None, max_length=120)
     address_line: Optional[str] = Field(default=None, max_length=255)
+    saved_location_id: Optional[str] = Field(default=None, max_length=36)
+    latitude: Optional[float] = Field(default=None, ge=-90.0, le=90.0)
+    longitude: Optional[float] = Field(default=None, ge=-180.0, le=180.0)
     accepted_categories: List[str] = Field(default_factory=list)
     operating_hours: Optional[str] = Field(default=None, max_length=100)
     doorstep_pickup: bool = True
     license_number: Optional[str] = Field(default=None, max_length=80)
+
+    @model_validator(mode="after")
+    def _validate_coordinates(self) -> "RecyclerProfileUpsertRequest":
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Both latitude and longitude must be provided together.")
+        if self.latitude is not None and not (
+            math.isfinite(self.latitude) and math.isfinite(self.longitude)  # type: ignore[arg-type]
+        ):
+            raise ValueError("Coordinates must be finite numbers.")
+        return self
 
 
 VALID_VERIFICATION_STATUSES = {
@@ -72,6 +86,9 @@ class RecyclerProfileOut(BaseModel):
     city: Optional[str] = None
     area: Optional[str] = None
     address_line: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    distance_km: Optional[float] = None
     accepted_categories: List[str] = Field(default_factory=list)
     operating_hours: Optional[str] = None
     doorstep_pickup: bool
@@ -86,7 +103,13 @@ class RecyclerProfileOut(BaseModel):
     updated_at: datetime
 
     @classmethod
-    def from_orm_row(cls, row, *, include_private: bool = False) -> "RecyclerProfileOut":
+    def from_orm_row(
+        cls,
+        row,
+        *,
+        include_private: bool = False,
+        distance_km: Optional[float] = None,
+    ) -> "RecyclerProfileOut":
         try:
             cats = json.loads(row.accepted_categories_json or "[]")
             if not isinstance(cats, list):
@@ -103,6 +126,9 @@ class RecyclerProfileOut(BaseModel):
             city=row.city,
             area=row.area,
             address_line=row.address_line if include_private else None,
+            latitude=float(row.latitude) if getattr(row, "latitude", None) is not None else None,
+            longitude=float(row.longitude) if getattr(row, "longitude", None) is not None else None,
+            distance_km=distance_km,
             accepted_categories=[str(c) for c in cats],
             operating_hours=row.operating_hours,
             doorstep_pickup=row.doorstep_pickup,

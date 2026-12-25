@@ -19,12 +19,18 @@ from app.core.security import (
 )
 from app.db.session import get_db
 from app.models.listing import ListingStatus, VisionScan, WasteListing
+from app.models.location import SavedLocation
 from app.models.pickup import PickupRequest, PickupStatus
 from app.models.user import AuditLog, User, UserRole
 from app.schemas.listing import (
     ListingCreateRequest,
     ListingUpdateRequest,
     WasteListingOut,
+)
+from app.services.geo_service import (
+    get_user_default_coordinates,
+    haversine_km,
+    normalize_coordinate_pair,
 )
 
 router = APIRouter()
@@ -57,6 +63,42 @@ def create_listing(
                 detail="Referenced AI scan record was not found.",
             )
 
+    listing_city = payload.city or current_user.city
+    listing_area = payload.area or current_user.area
+    listing_address = payload.address_line
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+
+    if payload.saved_location_id:
+        saved = (
+            db.query(SavedLocation)
+            .filter(SavedLocation.id == payload.saved_location_id)
+            .first()
+        )
+        if saved is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Referenced saved location was not found.",
+            )
+        if saved.user_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You cannot use another user's saved location.",
+            )
+        lat = float(saved.latitude)
+        lng = float(saved.longitude)
+        listing_city = payload.city or saved.city or current_user.city
+        listing_area = payload.area or saved.area or current_user.area
+        listing_address = payload.address_line or saved.address_line
+    elif payload.latitude is not None or payload.longitude is not None:
+        try:
+            lat, lng = normalize_coordinate_pair(payload.latitude, payload.longitude)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from exc
+
     listing = WasteListing(
         household_id=current_user.id,
         title=payload.title,
@@ -64,9 +106,11 @@ def create_listing(
         estimated_weight_kg=payload.estimated_weight_kg,
         condition=payload.condition,
         description=payload.description,
-        city=payload.city or current_user.city,
-        area=payload.area or current_user.area,
-        address_line=payload.address_line,
+        city=listing_city,
+        area=listing_area,
+        address_line=listing_address,
+        latitude=lat,
+        longitude=lng,
         preferred_time_slot=payload.preferred_time_slot,
         status=payload.status,
         ai_scan_id=payload.ai_scan_id,
@@ -93,6 +137,10 @@ def list_listings(
     category: Optional[str] = Query(default=None),
     city: Optional[str] = Query(default=None),
     mine: bool = Query(default=False),
+    sort_by: Optional[str] = Query(default=None),
+    max_distance_km: Optional[float] = Query(default=None, gt=0, le=20000),
+    origin_lat: Optional[float] = Query(default=None, ge=-90.0, le=90.0),
+    origin_lng: Optional[float] = Query(default=None, ge=-180.0, le=180.0),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user),
@@ -107,6 +155,26 @@ def list_listings(
             detail=(
                 "Recyclers procure via Collector-mediated auctions rather than "
                 "browsing direct household waste listings."
+            ),
+        )
+
+    try:
+        ref_lat, ref_lng = normalize_coordinate_pair(origin_lat, origin_lng)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    if ref_lat is None or ref_lng is None:
+        ref_lat, ref_lng = get_user_default_coordinates(db, current_user.id)
+
+    has_origin = ref_lat is not None and ref_lng is not None
+    if max_distance_km is not None and not has_origin:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "Origin coordinates or a default saved location are required "
+                "for distance radius filtering."
             ),
         )
 
@@ -125,6 +193,40 @@ def list_listings(
     if city:
         query = query.filter(WasteListing.city.ilike(f"%{city.strip()}%"))
 
+    if sort_by == "distance" or max_distance_km is not None:
+        all_rows = query.order_by(WasteListing.created_at.desc()).all()
+        paired = []
+        for item in all_rows:
+            dist = (
+                haversine_km(ref_lat, ref_lng, item.latitude, item.longitude)
+                if has_origin
+                else None
+            )
+            if max_distance_km is not None and (dist is None or dist > max_distance_km):
+                continue
+            paired.append((item, dist))
+        if sort_by == "distance":
+            paired.sort(
+                key=lambda entry: (
+                    entry[1] is None,
+                    entry[1] if entry[1] is not None else 0.0,
+                    -entry[0].created_at.timestamp(),
+                )
+            )
+        sliced = paired[offset : offset + limit]
+        return [
+            WasteListingOut.from_orm_listing(
+                item,
+                include_private_address=(
+                    current_user.role == UserRole.admin.value
+                    or item.household_id == current_user.id
+                    or item.assigned_kabadiwala_id == current_user.id
+                ),
+                distance_km=dist,
+            )
+            for item, dist in sliced
+        ]
+
     rows = (
         query.order_by(WasteListing.created_at.desc())
         .offset(offset)
@@ -138,6 +240,11 @@ def list_listings(
                 current_user.role == UserRole.admin.value
                 or item.household_id == current_user.id
                 or item.assigned_kabadiwala_id == current_user.id
+            ),
+            distance_km=(
+                haversine_km(ref_lat, ref_lng, item.latitude, item.longitude)
+                if has_origin
+                else None
             ),
         )
         for item in rows
@@ -221,6 +328,42 @@ def update_listing(
         )
 
     update_data = payload.model_dump(exclude_unset=True)
+    saved_location_id = update_data.pop("saved_location_id", None)
+    if saved_location_id:
+        saved = (
+            db.query(SavedLocation)
+            .filter(SavedLocation.id == saved_location_id)
+            .first()
+        )
+        if saved is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Referenced saved location was not found.",
+            )
+        if saved.user_id != current_user.id and current_user.role != UserRole.admin.value:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You cannot use another user's saved location.",
+            )
+        update_data["latitude"] = float(saved.latitude)
+        update_data["longitude"] = float(saved.longitude)
+        update_data.setdefault("city", saved.city)
+        update_data.setdefault("area", saved.area)
+        update_data.setdefault("address_line", saved.address_line)
+    elif "latitude" in update_data or "longitude" in update_data:
+        try:
+            norm_lat, norm_lng = normalize_coordinate_pair(
+                update_data.get("latitude"),
+                update_data.get("longitude"),
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from exc
+        update_data["latitude"] = norm_lat
+        update_data["longitude"] = norm_lng
+
     new_status = update_data.get("status")
     if new_status in {ListingStatus.draft.value, ListingStatus.cancelled.value}:
         active_pickup = (

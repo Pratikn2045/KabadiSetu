@@ -31,6 +31,7 @@ from app.schemas.pickup import (
     PickupScheduleRequest,
     TransactionOut,
 )
+from app.services.notification_service import notify_user
 
 router = APIRouter()
 
@@ -302,6 +303,32 @@ def assign_pickup(
         listing.status = ListingStatus.assigned.value
         listing.assigned_kabadiwala_id = collector.id
 
+    notify_user(
+        db,
+        user_id=collector.id,
+        event_type="pickup.assigned",
+        title="Pickup assigned to you",
+        body=f"You have been assigned pickup for '{listing.title if listing else 'scrap listing'}'. View pickup details for collection coordinates.",
+        category="pickup",
+        resource_type="pickup_request",
+        resource_id=pickup.id,
+        priority="high",
+        dedup_key=f"pickup.assigned:collector:{pickup.id}:{collector.id}",
+    )
+    if current_user.id != pickup.household_id:
+        notify_user(
+            db,
+            user_id=pickup.household_id,
+            event_type="pickup.assigned",
+            title="Collector assigned to your pickup",
+            body=f"{collector.full_name} has been assigned to your pickup request.",
+            category="pickup",
+            resource_type="pickup_request",
+            resource_id=pickup.id,
+            priority="normal",
+            dedup_key=f"pickup.assigned:household:{pickup.id}:{collector.id}",
+        )
+
     db.add(
         AuditLog(
             actor_user_id=current_user.id,
@@ -363,6 +390,19 @@ def accept_pickup(
         listing.status = ListingStatus.assigned.value
         listing.assigned_kabadiwala_id = pickup.kabadiwala_id
 
+    notify_user(
+        db,
+        user_id=pickup.household_id,
+        event_type="pickup.accepted",
+        title="Pickup accepted by collector",
+        body=f"Collector accepted your pickup request for '{listing.title if listing else 'your listing'}'.",
+        category="pickup",
+        resource_type="pickup_request",
+        resource_id=pickup.id,
+        priority="normal",
+        dedup_key=f"pickup.accepted:{pickup.id}",
+    )
+
     db.add(
         AuditLog(
             actor_user_id=current_user.id,
@@ -417,6 +457,19 @@ def reject_pickup(
     if listing is not None and listing.status == ListingStatus.assigned.value:
         listing.status = ListingStatus.open.value
         listing.assigned_kabadiwala_id = None
+
+    notify_user(
+        db,
+        user_id=pickup.household_id,
+        event_type="pickup.rejected",
+        title="Collector declined pickup",
+        body="The assigned collector declined the pickup; your listing is open again.",
+        category="pickup",
+        resource_type="pickup_request",
+        resource_id=pickup.id,
+        priority="normal",
+        dedup_key=f"pickup.rejected:{pickup.id}",
+    )
 
     db.add(
         AuditLog(
@@ -511,6 +564,18 @@ def start_pickup(
         pickup,
         to_status=PickupStatus.in_progress.value,
         actor_user_id=current_user.id,
+    )
+    notify_user(
+        db,
+        user_id=pickup.household_id,
+        event_type="pickup.started",
+        title="Collector started pickup trip",
+        body="Your assigned collector has started the pickup.",
+        category="pickup",
+        resource_type="pickup_request",
+        resource_id=pickup.id,
+        priority="high",
+        dedup_key=f"pickup.started:{pickup.id}",
     )
     db.add(
         AuditLog(
@@ -608,6 +673,18 @@ def _perform_collection(
         reference_code=f"KS-TX-{uuid.uuid4().hex[:10].upper()}",
     )
     db.add(tx)
+    notify_user(
+        db,
+        user_id=pickup.household_id,
+        event_type="pickup.collected",
+        title="Scrap weighed and collected",
+        body=f"Collector recorded {payload.actual_weight_kg} kg (INR {total_payout}). Please verify and confirm handover.",
+        category="pickup",
+        resource_type="pickup_request",
+        resource_id=pickup.id,
+        priority="high",
+        dedup_key=f"pickup.collected:{pickup.id}",
+    )
     db.add(
         AuditLog(
             actor_user_id=current_user.id,
@@ -700,6 +777,32 @@ def confirm_household_handover(
     if pickup.transaction is not None:
         pickup.transaction.payment_status = "confirmed"
 
+    notify_user(
+        db,
+        user_id=pickup.household_id,
+        event_type="pickup.completed",
+        title="Pickup and handover completed",
+        body="Handover confirmation recorded and settlement status finalized.",
+        category="pickup",
+        resource_type="pickup_request",
+        resource_id=pickup.id,
+        priority="normal",
+        dedup_key=f"pickup.completed:household:{pickup.id}",
+    )
+    if pickup.kabadiwala_id:
+        notify_user(
+            db,
+            user_id=pickup.kabadiwala_id,
+            event_type="pickup.completed",
+            title="Household confirmed handover",
+            body="Household confirmed scrap handover and settlement completion.",
+            category="pickup",
+            resource_type="pickup_request",
+            resource_id=pickup.id,
+            priority="normal",
+            dedup_key=f"pickup.completed:collector:{pickup.id}",
+        )
+
     db.add(
         AuditLog(
             actor_user_id=current_user.id,
@@ -757,6 +860,33 @@ def cancel_pickup(
     if listing is not None and listing.status == ListingStatus.assigned.value:
         listing.status = ListingStatus.open.value
         listing.assigned_kabadiwala_id = None
+
+    if current_user.id != pickup.household_id:
+        notify_user(
+            db,
+            user_id=pickup.household_id,
+            event_type="pickup.cancelled",
+            title="Pickup cancelled",
+            body="Your pickup request was cancelled.",
+            category="pickup",
+            resource_type="pickup_request",
+            resource_id=pickup.id,
+            priority="normal",
+            dedup_key=f"pickup.cancelled:{pickup.household_id}:{pickup.id}",
+        )
+    if pickup.kabadiwala_id and current_user.id != pickup.kabadiwala_id:
+        notify_user(
+            db,
+            user_id=pickup.kabadiwala_id,
+            event_type="pickup.cancelled",
+            title="Assigned pickup cancelled",
+            body="A pickup assigned to you was cancelled.",
+            category="pickup",
+            resource_type="pickup_request",
+            resource_id=pickup.id,
+            priority="normal",
+            dedup_key=f"pickup.cancelled:{pickup.kabadiwala_id}:{pickup.id}",
+        )
 
     db.add(
         AuditLog(

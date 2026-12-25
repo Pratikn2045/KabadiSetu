@@ -438,6 +438,7 @@ class PoolCandidateCollectorOut(BaseModel):
     compatible_available_quantity: Decimal
     unit: str
     compatible_lot_count: int
+    distance_km: Optional[float] = None
     suitability_score: float = Field(..., ge=0.0, le=100.0)
     match_reasons: List[str] = Field(default_factory=list)
 
@@ -472,6 +473,7 @@ class RecommendedPoolOut(BaseModel):
     target_quantity: Decimal
     remaining_to_target: Decimal
     my_compatible_available_quantity: Decimal
+    distance_km: Optional[float] = None
     participation_status: Literal["confirmed_member", "recommended_candidate"]
     suitability_score: float = Field(..., ge=0.0, le=100.0)
     match_reasons: List[str] = Field(default_factory=list)

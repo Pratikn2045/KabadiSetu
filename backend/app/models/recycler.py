@@ -13,6 +13,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Index,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -47,6 +48,12 @@ class RecyclerProfile(Base):
     city: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, index=True)
     area: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     address_line: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    latitude: Mapped[Optional[float]] = mapped_column(
+        Numeric(9, 6, asdecimal=False), nullable=True
+    )
+    longitude: Mapped[Optional[float]] = mapped_column(
+        Numeric(9, 6, asdecimal=False), nullable=True
+    )
     accepted_categories_json: Mapped[str] = mapped_column(
         Text, nullable=False, default="[]"
     )
@@ -80,6 +87,14 @@ class RecyclerProfile(Base):
 
     __table_args__ = (
         Index("ix_recycler_profiles_verified_city", "is_verified", "city"),
+        CheckConstraint(
+            "latitude IS NULL OR (latitude >= -90 AND latitude <= 90)",
+            name="ck_recycler_profiles_latitude_range",
+        ),
+        CheckConstraint(
+            "longitude IS NULL OR (longitude >= -180 AND longitude <= 180)",
+            name="ck_recycler_profiles_longitude_range",
+        ),
     )
 
 

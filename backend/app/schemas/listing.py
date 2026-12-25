@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
+import math
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.services.geo_service import coarsen_coordinates, is_valid_coordinate_pair
 
 VALID_CONDITIONS = {"clean", "mixed", "contaminated"}
 VALID_CREATE_STATUSES = {"draft", "open"}
@@ -24,9 +27,22 @@ class ListingCreateRequest(BaseModel):
     city: Optional[str] = Field(default=None, max_length=100)
     area: Optional[str] = Field(default=None, max_length=120)
     address_line: Optional[str] = Field(default=None, max_length=255)
+    saved_location_id: Optional[str] = Field(default=None, max_length=36)
+    latitude: Optional[float] = Field(default=None, ge=-90.0, le=90.0)
+    longitude: Optional[float] = Field(default=None, ge=-180.0, le=180.0)
     preferred_time_slot: Optional[str] = Field(default=None, max_length=64)
     status: str = Field(default="open")
     ai_scan_id: Optional[str] = Field(default=None, max_length=36)
+
+    @model_validator(mode="after")
+    def _validate_coordinates(self) -> "ListingCreateRequest":
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Both latitude and longitude must be provided together.")
+        if self.latitude is not None and not (
+            math.isfinite(self.latitude) and math.isfinite(self.longitude)  # type: ignore[arg-type]
+        ):
+            raise ValueError("Coordinates must be finite numbers.")
+        return self
 
     @field_validator("title", "category")
     @classmethod
@@ -64,8 +80,21 @@ class ListingUpdateRequest(BaseModel):
     city: Optional[str] = Field(default=None, max_length=100)
     area: Optional[str] = Field(default=None, max_length=120)
     address_line: Optional[str] = Field(default=None, max_length=255)
+    saved_location_id: Optional[str] = Field(default=None, max_length=36)
+    latitude: Optional[float] = Field(default=None, ge=-90.0, le=90.0)
+    longitude: Optional[float] = Field(default=None, ge=-180.0, le=180.0)
     preferred_time_slot: Optional[str] = Field(default=None, max_length=64)
     status: Optional[str] = Field(default=None)
+
+    @model_validator(mode="after")
+    def _validate_coordinates(self) -> "ListingUpdateRequest":
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Both latitude and longitude must be provided together.")
+        if self.latitude is not None and not (
+            math.isfinite(self.latitude) and math.isfinite(self.longitude)  # type: ignore[arg-type]
+        ):
+            raise ValueError("Coordinates must be finite numbers.")
+        return self
 
     @field_validator("condition")
     @classmethod
@@ -103,6 +132,12 @@ class WasteListingOut(BaseModel):
     city: Optional[str] = None
     area: Optional[str] = None
     address_line: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    approx_latitude: Optional[float] = None
+    approx_longitude: Optional[float] = None
+    location_precision: str = "none"
+    distance_km: Optional[float] = None
     preferred_time_slot: Optional[str] = None
     status: str
     assigned_kabadiwala_id: Optional[str] = None
@@ -117,7 +152,25 @@ class WasteListingOut(BaseModel):
         row,
         *,
         include_private_address: bool = True,
+        distance_km: Optional[float] = None,
     ) -> "WasteListingOut":
+        raw_lat = getattr(row, "latitude", None)
+        raw_lng = getattr(row, "longitude", None)
+        has_coords = is_valid_coordinate_pair(raw_lat, raw_lng)
+        coarse_lat, coarse_lng = (
+            coarsen_coordinates(raw_lat, raw_lng) if has_coords else (None, None)
+        )
+        exact_lat = float(raw_lat) if (has_coords and include_private_address) else None
+        exact_lng = float(raw_lng) if (has_coords and include_private_address) else None
+        if has_coords:
+            precision = "exact" if include_private_address else "approximate_area"
+        else:
+            precision = "none"
+        exposed_distance = (
+            None
+            if distance_km is None
+            else (round(distance_km, 2) if include_private_address else round(distance_km, 1))
+        )
         return cls(
             id=row.id,
             household_id=row.household_id,
@@ -129,6 +182,12 @@ class WasteListingOut(BaseModel):
             city=row.city,
             area=row.area,
             address_line=row.address_line if include_private_address else None,
+            latitude=exact_lat,
+            longitude=exact_lng,
+            approx_latitude=coarse_lat,
+            approx_longitude=coarse_lng,
+            location_precision=precision,
+            distance_km=exposed_distance,
             preferred_time_slot=row.preferred_time_slot,
             status=row.status,
             assigned_kabadiwala_id=row.assigned_kabadiwala_id,

@@ -1994,6 +1994,39 @@ def award_auction(
     from app.services import scrap_dna_service
 
     scrap_dna_service.sync_passports_for_auction_award(db, auction, current_user)
+    from app.services.notification_service import notify_user
+
+    notify_user(
+        db,
+        user_id=winning_bid.recycler_user_id,
+        event_type="auction.awarded",
+        title="Auction awarded to your facility",
+        body=f"Your bid was selected for auction {auction.auction_code} ({auction.material_category}, {auction.quantity} {auction.unit}).",
+        category="auction",
+        resource_type="scrap_auction",
+        resource_id=auction.id,
+        priority="high",
+        dedup_key=f"auction.awarded:recycler:{auction.id}:{winning_bid.recycler_user_id}",
+    )
+    if auction.auction_kind == "collective":
+        payout_rows = db.scalars(
+            select(AuctionContributorPayout).where(
+                AuctionContributorPayout.award_id == award.id
+            )
+        ).all()
+        for payout_row in payout_rows:
+            notify_user(
+                db,
+                user_id=payout_row.collector_user_id,
+                event_type="auction.awarded",
+                title="Collective pool auction awarded",
+                body=f"Collective auction {auction.auction_code} was awarded for {auction.material_category}.",
+                category="auction",
+                resource_type="scrap_auction",
+                resource_id=auction.id,
+                priority="high",
+                dedup_key=f"auction.awarded:contributor:{auction.id}:{payout_row.collector_user_id}",
+            )
     db.commit()
     return get_auction_detail(db, auction.id, current_user)
 
@@ -2167,6 +2200,7 @@ def record_settlement_payment(
         paid_at=paid_at,
     )
     db.add(payment)
+    db.flush()
 
     new_paid = quantize_money(already_paid + amt)
     award.total_paid_amount = new_paid
@@ -2236,6 +2270,47 @@ def record_settlement_payment(
         to_status=auction.status,
         notes=f"Recorded {payload.payment_channel} payment of {amt} (total paid: {new_paid}/{agreed}).",
     )
+    from app.services.notification_service import notify_user
+
+    notify_user(
+        db,
+        user_id=auction.seller_user_id,
+        event_type="auction.settlement_updated",
+        title="Auction settlement payment recorded",
+        body=f"Settlement payment of INR {amt} recorded for auction {auction.auction_code} (status: {award.payment_status}).",
+        category="auction",
+        resource_type="scrap_auction",
+        resource_id=auction.id,
+        priority="high",
+        dedup_key=f"auction.settlement:{payment.id}:seller:{auction.seller_user_id}",
+    )
+    notify_user(
+        db,
+        user_id=award.recycler_user_id,
+        event_type="auction.settlement_updated",
+        title="Auction settlement updated",
+        body=f"Payment of INR {amt} recorded against auction {auction.auction_code} (status: {award.payment_status}).",
+        category="auction",
+        resource_type="scrap_auction",
+        resource_id=auction.id,
+        priority="normal",
+        dedup_key=f"auction.settlement:{payment.id}:recycler:{award.recycler_user_id}",
+    )
+    if auction.auction_kind == "collective":
+        for payout_row in payouts:
+            if payout_row.collector_user_id != auction.seller_user_id:
+                notify_user(
+                    db,
+                    user_id=payout_row.collector_user_id,
+                    event_type="auction.settlement_updated",
+                    title="Collective auction settlement received",
+                    body=f"Settlement update on collective auction {auction.auction_code} (status: {award.payment_status}).",
+                    category="auction",
+                    resource_type="scrap_auction",
+                    resource_id=auction.id,
+                    priority="normal",
+                    dedup_key=f"auction.settlement:{payment.id}:contributor:{payout_row.collector_user_id}",
+                )
     db.commit()
     db.refresh(award)
     return _serialize_award(db, award)
@@ -2342,6 +2417,20 @@ def confirm_contributor_payout(
         from_status=auction.status,
         to_status=auction.status,
         notes=f"Confirmed {amt} distribution to contributor {payout.collector_user_id} via {payload.payment_channel}.",
+    )
+    from app.services.notification_service import notify_user
+
+    notify_user(
+        db,
+        user_id=payout.collector_user_id,
+        event_type="auction.payout_confirmed",
+        title="Collective payout distributed",
+        body=f"Distribution of INR {amt} recorded for collective auction {auction.auction_code} (status: {payout.payout_status}).",
+        category="auction",
+        resource_type="scrap_auction",
+        resource_id=auction.id,
+        priority="high",
+        dedup_key=f"auction.payout:{payout.id}:{payout.paid_amount}",
     )
     db.commit()
     db.refresh(payout)

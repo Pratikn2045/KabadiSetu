@@ -11,8 +11,10 @@ from app.api.v1.endpoints import (
     health,
     kabadi_ai,
     listings,
+    locations,
     matching,
     negotiation,
+    notifications,
     offers,
     pickups,
     recyclers,
@@ -59,5 +61,15 @@ api_router.include_router(
     worker_welfare.router,
     prefix="/worker-welfare",
     tags=["Worker Training, Safety & Welfare Support"],
+)
+api_router.include_router(
+    locations.router,
+    prefix="/locations",
+    tags=["Saved Locations"],
+)
+api_router.include_router(
+    notifications.router,
+    prefix="/notifications",
+    tags=["Notifications"],
 )
 

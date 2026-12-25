@@ -15,6 +15,7 @@ from app.models.offer import OfferStatus, PickupOffer
 from app.models.pickup import PickupRequest, PickupStatus, PickupStatusHistory
 from app.models.user import AuditLog, User, UserRole
 from app.schemas.offer import OfferCreateRequest, PickupOfferOut
+from app.services.notification_service import notify_user
 
 router = APIRouter()
 
@@ -94,6 +95,18 @@ def submit_offer(
     )
     db.add(offer)
     db.flush()
+    notify_user(
+        db,
+        user_id=listing.household_id,
+        event_type="offer.submitted",
+        title="New collector offer received",
+        body=f"A collector offered INR {payload.offered_rate_per_kg}/kg for '{listing.title}' (est. INR {estimated_total}).",
+        category="offer",
+        resource_type="pickup_offer",
+        resource_id=offer.id,
+        priority="normal",
+        dedup_key=f"offer.submitted:{offer.id}",
+    )
     db.add(
         AuditLog(
             actor_user_id=current_user.id,
@@ -219,16 +232,30 @@ def accept_offer(
             detail="This listing already has an assigned or collected pickup.",
         )
 
-    # Reject other pending offers on this listing atomically
-    (
+    # Reject other pending offers on this listing atomically and notify competing collectors
+    competing_offers = (
         db.query(PickupOffer)
         .filter(
             PickupOffer.listing_id == listing.id,
             PickupOffer.id != offer.id,
             PickupOffer.status == OfferStatus.pending.value,
         )
-        .update({"status": OfferStatus.rejected.value}, synchronize_session=False)
+        .all()
     )
+    for other_offer in competing_offers:
+        other_offer.status = OfferStatus.rejected.value
+        notify_user(
+            db,
+            user_id=other_offer.kabadiwala_id,
+            event_type="offer.rejected",
+            title="Offer not selected",
+            body=f"Another offer was accepted for '{listing.title}'.",
+            category="offer",
+            resource_type="pickup_offer",
+            resource_id=other_offer.id,
+            priority="normal",
+            dedup_key=f"offer.rejected:{other_offer.id}",
+        )
 
     now = datetime.now(timezone.utc)
     pickup = PickupRequest(
@@ -260,6 +287,18 @@ def accept_offer(
     offer.status = OfferStatus.accepted.value
     offer.pickup_id = pickup.id
 
+    notify_user(
+        db,
+        user_id=offer.kabadiwala_id,
+        event_type="offer.accepted",
+        title="Your pickup offer was accepted",
+        body=f"Your offer for '{listing.title}' was accepted. Pickup assigned.",
+        category="offer",
+        resource_type="pickup_offer",
+        resource_id=offer.id,
+        priority="high",
+        dedup_key=f"offer.accepted:{offer.id}",
+    )
     db.add(
         AuditLog(
             actor_user_id=current_user.id,
@@ -303,6 +342,18 @@ def reject_offer(
         )
 
     offer.status = OfferStatus.rejected.value
+    notify_user(
+        db,
+        user_id=offer.kabadiwala_id,
+        event_type="offer.rejected",
+        title="Offer not selected",
+        body=f"Your offer for '{listing.title}' was not selected.",
+        category="offer",
+        resource_type="pickup_offer",
+        resource_id=offer.id,
+        priority="normal",
+        dedup_key=f"offer.rejected:{offer.id}",
+    )
     db.add(
         AuditLog(
             actor_user_id=current_user.id,

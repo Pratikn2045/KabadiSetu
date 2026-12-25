@@ -116,6 +116,12 @@ class WasteListing(Base):
     city: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, index=True)
     area: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     address_line: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    latitude: Mapped[Optional[float]] = mapped_column(
+        Numeric(9, 6, asdecimal=False), nullable=True
+    )
+    longitude: Mapped[Optional[float]] = mapped_column(
+        Numeric(9, 6, asdecimal=False), nullable=True
+    )
     preferred_time_slot: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     status: Mapped[str] = mapped_column(
         String(32),
@@ -141,6 +147,17 @@ class WasteListing(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "latitude IS NULL OR (latitude >= -90 AND latitude <= 90)",
+            name="ck_waste_listings_latitude_range",
+        ),
+        CheckConstraint(
+            "longitude IS NULL OR (longitude >= -180 AND longitude <= 180)",
+            name="ck_waste_listings_longitude_range",
+        ),
     )
 
     household = relationship("User", foreign_keys=[household_id])

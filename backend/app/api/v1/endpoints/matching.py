@@ -18,12 +18,16 @@ from app.schemas.matching import (
     MatchingRequest,
     MatchingResponse,
 )
+from app.services.geo_service import haversine_km
 
 router = APIRouter()
 
 DISTANCE_UNAVAILABLE_NOTE = (
     "Geolocation coordinates are not stored on profiles or listings; "
     "distance-based ranking is unavailable."
+)
+DISTANCE_AVAILABLE_NOTE = (
+    "Real great-circle (Haversine) distances in km computed from stored coordinates."
 )
 
 
@@ -57,6 +61,14 @@ def _score_recycler(listing: WasteListing, profile: RecyclerProfile) -> MatchedR
             facility_name=profile.facility_name,
             city=profile.city,
             area=profile.area,
+            latitude=float(profile.latitude) if getattr(profile, "latitude", None) is not None else None,
+            longitude=float(profile.longitude) if getattr(profile, "longitude", None) is not None else None,
+            distance_km=haversine_km(
+                getattr(listing, "latitude", None),
+                getattr(listing, "longitude", None),
+                getattr(profile, "latitude", None),
+                getattr(profile, "longitude", None),
+            ),
             accepted_categories=accepted,
             operating_hours=profile.operating_hours,
             doorstep_pickup=profile.doorstep_pickup,
@@ -96,16 +108,39 @@ def _score_recycler(listing: WasteListing, profile: RecyclerProfile) -> MatchedR
         score += 10
         reasons.append(f"Serves local area {profile.area} (+10)")
 
+    dist_km = haversine_km(
+        getattr(listing, "latitude", None),
+        getattr(listing, "longitude", None),
+        getattr(profile, "latitude", None),
+        getattr(profile, "longitude", None),
+    )
+    if dist_km is not None:
+        if dist_km <= 5.0:
+            score += 10
+            reasons.append(f"Within {dist_km} km Haversine distance (+10)")
+        elif dist_km <= 15.0:
+            score += 6
+            reasons.append(f"Within {dist_km} km Haversine distance (+6)")
+        elif dist_km <= 30.0:
+            score += 3
+            reasons.append(f"Within {dist_km} km Haversine distance (+3)")
+        else:
+            reasons.append(f"{dist_km} km Haversine distance (+0)")
+
     if profile.doorstep_pickup:
         score = min(100, score + 5)
         reasons.append("Supports doorstep pickup (+5)")
 
+    score = min(100, score)
     eligible = profile.is_verified and material_match
     return MatchedRecyclerOut(
         recycler_id=profile.id,
         facility_name=profile.facility_name,
         city=profile.city,
         area=profile.area,
+        latitude=float(profile.latitude) if getattr(profile, "latitude", None) is not None else None,
+        longitude=float(profile.longitude) if getattr(profile, "longitude", None) is not None else None,
+        distance_km=dist_km,
         accepted_categories=accepted,
         operating_hours=profile.operating_hours,
         doorstep_pickup=profile.doorstep_pickup,
@@ -166,13 +201,17 @@ def _run_matching(
         key=lambda m: (m.eligible, m.suitability_score, m.facility_name),
         reverse=True,
     )
+    top_matches = scored[:max_results]
+    geo_available = any(m.distance_km is not None for m in top_matches)
     return MatchingResponse(
         listing_id=listing.id,
         listing_category=listing.category,
         listing_city=listing.city,
-        geolocation_available=False,
-        distance_note=DISTANCE_UNAVAILABLE_NOTE,
-        matches=scored[:max_results],
+        geolocation_available=geo_available,
+        distance_note=(
+            DISTANCE_AVAILABLE_NOTE if geo_available else DISTANCE_UNAVAILABLE_NOTE
+        ),
+        matches=top_matches,
     )
 
 

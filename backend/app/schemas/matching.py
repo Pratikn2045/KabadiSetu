@@ -22,6 +22,9 @@ class MatchedRecyclerOut(BaseModel):
     facility_name: str
     city: Optional[str] = None
     area: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    distance_km: Optional[float] = None
     accepted_categories: List[str] = Field(default_factory=list)
     operating_hours: Optional[str] = None
     doorstep_pickup: bool

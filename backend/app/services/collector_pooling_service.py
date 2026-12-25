@@ -46,6 +46,7 @@ from app.schemas.collector_pooling import (
     ScrapPoolOut,
 )
 from app.services.collector_business_service import ZERO_QTY, quantize_qty
+from app.services.geo_service import get_user_default_coordinates, haversine_km
 
 PCT_QUANT = Decimal("0.01")
 ZERO_PCT = Decimal("0.00")
@@ -57,6 +58,9 @@ CONTRIBUTION_COMMITTED_STATUSES = ("accepted", "reserved", "completed")
 DISTANCE_UNAVAILABLE_NOTE = (
     "Geolocation coordinates are unavailable; recommendations match city, area, "
     "compatible material stock, and threshold fit without fabricating distance."
+)
+DISTANCE_AVAILABLE_NOTE = (
+    "Real great-circle (Haversine) distances in km computed from saved default locations."
 )
 
 
@@ -1634,6 +1638,7 @@ def recommend_collectors_for_pool(
         )
     ).all()
 
+    pool_lat, pool_lng = get_user_default_coordinates(db, pool.created_by_user_id)
     recommendations: List[PoolCandidateCollectorOut] = []
     for candidate in candidate_users:
         lots = lots_by_collector.get(candidate.id, [])
@@ -1665,6 +1670,16 @@ def recommend_collectors_for_pool(
         score += loc_score
         reasons.extend(loc_reasons)
 
+        cand_lat, cand_lng = get_user_default_coordinates(db, candidate.id)
+        raw_dist = (
+            haversine_km(pool_lat, pool_lng, cand_lat, cand_lng)
+            if pool_lat is not None and cand_lat is not None
+            else None
+        )
+        dist_km = round(raw_dist, 1) if raw_dist is not None else None
+        if dist_km is not None:
+            reasons.append(f"Approx. {dist_km} km from pool origin (Haversine)")
+
         if is_member:
             score += 15.0
             reasons.append("Confirmed active member of this collector group")
@@ -1683,6 +1698,7 @@ def recommend_collectors_for_pool(
                 compatible_available_quantity=avail_qty,
                 unit=pool.unit,
                 compatible_lot_count=len(lots),
+                distance_km=dist_km,
                 suitability_score=round(min(score, 100.0), 1),
                 match_reasons=reasons,
             )
@@ -1695,14 +1711,17 @@ def recommend_collectors_for_pool(
         ),
         reverse=True,
     )
+    geo_available = any(item.distance_km is not None for item in recommendations)
     return PoolCollectorMatchResponse(
         pool_id=pool.id,
         material_category=pool.material_category,
         material_grade=pool.material_grade,
         unit=pool.unit,
         remaining_to_target=remaining,
-        geolocation_available=False,
-        distance_note=DISTANCE_UNAVAILABLE_NOTE,
+        geolocation_available=geo_available,
+        distance_note=(
+            DISTANCE_AVAILABLE_NOTE if geo_available else DISTANCE_UNAVAILABLE_NOTE
+        ),
         recommendations=recommendations,
     )
 
@@ -1748,6 +1767,7 @@ def recommend_pools_for_collector(
         else {}
     )
 
+    my_lat, my_lng = get_user_default_coordinates(db, current_user.id)
     recommendations: List[RecommendedPoolOut] = []
     for pool in pools:
         compat_qty = stock_by_mat_unit.get(
@@ -1780,6 +1800,16 @@ def recommend_pools_for_collector(
         score += loc_score
         reasons.extend(loc_reasons)
 
+        pool_lat, pool_lng = get_user_default_coordinates(db, pool.created_by_user_id)
+        raw_dist = (
+            haversine_km(my_lat, my_lng, pool_lat, pool_lng)
+            if my_lat is not None and pool_lat is not None
+            else None
+        )
+        dist_km = round(raw_dist, 1) if raw_dist is not None else None
+        if dist_km is not None:
+            reasons.append(f"Approx. {dist_km} km from your saved location (Haversine)")
+
         if is_member:
             score += 15.0
             reasons.append("Confirmed member of hosting collector group")
@@ -1805,6 +1835,7 @@ def recommend_pools_for_collector(
                 target_quantity=breakdown.target_quantity,
                 remaining_to_target=remaining,
                 my_compatible_available_quantity=compat_qty,
+                distance_km=dist_km,
                 participation_status=participation_status,  # type: ignore[arg-type]
                 suitability_score=round(min(score, 100.0), 1),
                 match_reasons=reasons,
@@ -1818,9 +1849,12 @@ def recommend_pools_for_collector(
         ),
         reverse=True,
     )
+    geo_available = any(item.distance_km is not None for item in recommendations)
     return CollectorPoolMatchResponse(
         collector_user_id=current_user.id,
-        geolocation_available=False,
-        distance_note=DISTANCE_UNAVAILABLE_NOTE,
+        geolocation_available=geo_available,
+        distance_note=(
+            DISTANCE_AVAILABLE_NOTE if geo_available else DISTANCE_UNAVAILABLE_NOTE
+        ),
         recommendations=recommendations,
     )

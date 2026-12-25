@@ -17,9 +17,16 @@ from sqlalchemy.orm import Session
 from app.core.config import BACKEND_ROOT, settings
 from app.core.security import get_current_user, get_optional_current_user, require_roles
 from app.db.session import get_db, with_row_lock
+from app.models.location import SavedLocation
 from app.models.pickup import PickupRequest, PickupStatus, TransactionRecord
 from app.models.recycler import RecyclerBatch, RecyclerProfile
 from app.models.user import AuditLog, User, UserRole
+from app.services.geo_service import (
+    get_user_default_coordinates,
+    haversine_km,
+    normalize_coordinate_pair,
+)
+from app.services.notification_service import notify_user
 from app.schemas.recycler import (
     RecyclerBatchCreateRequest,
     RecyclerBatchOut,
@@ -43,10 +50,34 @@ def list_recyclers(
     verified_only: bool = Query(default=False),
     city: Optional[str] = Query(default=None),
     category: Optional[str] = Query(default=None),
+    sort_by: Optional[str] = Query(default=None),
+    max_distance_km: Optional[float] = Query(default=None, gt=0, le=20000),
+    origin_lat: Optional[float] = Query(default=None, ge=-90.0, le=90.0),
+    origin_lng: Optional[float] = Query(default=None, ge=-180.0, le=180.0),
     current_user: Optional[User] = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ) -> List[RecyclerProfileOut]:
     """Lists real registered recycler facilities from DB (never returns mock recyclers)."""
+    try:
+        ref_lat, ref_lng = normalize_coordinate_pair(origin_lat, origin_lng)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    if (ref_lat is None or ref_lng is None) and current_user is not None:
+        ref_lat, ref_lng = get_user_default_coordinates(db, current_user.id)
+
+    has_origin = ref_lat is not None and ref_lng is not None
+    if max_distance_km is not None and not has_origin:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "Origin coordinates or a default saved location are required "
+                "for distance radius filtering."
+            ),
+        )
+
     query = db.query(RecyclerProfile)
     if verified_only:
         query = query.filter(RecyclerProfile.is_verified.is_(True))
@@ -55,14 +86,23 @@ def list_recyclers(
 
     rows = query.order_by(RecyclerProfile.is_verified.desc(), RecyclerProfile.facility_name.asc()).all()
     is_admin = current_user is not None and current_user.role == UserRole.admin.value
-    results = [
-        RecyclerProfileOut.from_orm_row(
-            r,
-            include_private=is_admin
-            or (current_user is not None and r.user_id == current_user.id),
+    results = []
+    for r in rows:
+        dist = (
+            haversine_km(ref_lat, ref_lng, r.latitude, r.longitude)
+            if has_origin
+            else None
         )
-        for r in rows
-    ]
+        if max_distance_km is not None and (dist is None or dist > max_distance_km):
+            continue
+        results.append(
+            RecyclerProfileOut.from_orm_row(
+                r,
+                include_private=is_admin
+                or (current_user is not None and r.user_id == current_user.id),
+                distance_km=dist,
+            )
+        )
     if category:
         cat_lower = category.strip().lower()
         results = [
@@ -70,6 +110,15 @@ def list_recyclers(
             for r in results
             if any(cat_lower in c.lower() for c in r.accepted_categories)
         ]
+    if sort_by == "distance":
+        results.sort(
+            key=lambda item: (
+                item.distance_km is None,
+                item.distance_km if item.distance_km is not None else 0.0,
+                not item.is_verified,
+                item.facility_name.lower(),
+            )
+        )
     return results
 
 
@@ -110,13 +159,51 @@ def upsert_my_recycler_profile(
     )
     now = datetime.now(timezone.utc)
     cats_json = json.dumps([c.strip() for c in payload.accepted_categories if c.strip()])
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    resolved_city = payload.city
+    resolved_area = payload.area
+    resolved_address = payload.address_line
+
+    if payload.saved_location_id:
+        saved = (
+            db.query(SavedLocation)
+            .filter(SavedLocation.id == payload.saved_location_id)
+            .first()
+        )
+        if saved is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Referenced saved location was not found.",
+            )
+        if saved.user_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You cannot use another user's saved location.",
+            )
+        lat = float(saved.latitude)
+        lng = float(saved.longitude)
+        resolved_city = resolved_city or saved.city
+        resolved_area = resolved_area or saved.area
+        resolved_address = resolved_address or saved.address_line
+    elif payload.latitude is not None or payload.longitude is not None:
+        try:
+            lat, lng = normalize_coordinate_pair(payload.latitude, payload.longitude)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from exc
+
     if profile is None:
         profile = RecyclerProfile(
             user_id=current_user.id,
             facility_name=payload.facility_name.strip(),
-            city=payload.city or current_user.city,
-            area=payload.area or current_user.area,
-            address_line=payload.address_line,
+            city=resolved_city or current_user.city,
+            area=resolved_area or current_user.area,
+            address_line=resolved_address,
+            latitude=lat,
+            longitude=lng,
             accepted_categories_json=cats_json,
             operating_hours=payload.operating_hours,
             doorstep_pickup=payload.doorstep_pickup,
@@ -129,9 +216,16 @@ def upsert_my_recycler_profile(
         action = "recycler.profile_created"
     else:
         profile.facility_name = payload.facility_name.strip()
-        profile.city = payload.city
-        profile.area = payload.area
-        profile.address_line = payload.address_line
+        profile.city = resolved_city
+        profile.area = resolved_area
+        profile.address_line = resolved_address
+        if (
+            payload.saved_location_id is not None
+            or payload.latitude is not None
+            or payload.longitude is not None
+        ):
+            profile.latitude = lat
+            profile.longitude = lng
         profile.accepted_categories_json = cats_json
         profile.operating_hours = payload.operating_hours
         profile.doorstep_pickup = payload.doorstep_pickup
@@ -316,6 +410,31 @@ def verify_recycler(
     owner = db.query(User).filter(User.id == profile.user_id).first()
     if owner is not None:
         owner.is_verified = next_verified
+
+    if next_status in {"verified", "rejected"}:
+        if next_verified:
+            title = "Recycler facility verified"
+            body = f"'{profile.facility_name}' has been verified by Admin and is now eligible for verified directory discovery and auctions."
+        else:
+            reason_note = (
+                f" Remarks: {payload.admin_remarks.strip()}"
+                if payload.admin_remarks and payload.admin_remarks.strip()
+                else ""
+            )
+            title = "Recycler verification update"
+            body = f"Verification for '{profile.facility_name}' was rejected.{reason_note}"
+        notify_user(
+            db,
+            user_id=profile.user_id,
+            event_type=f"recycler.verification_{next_status}",
+            title=title,
+            body=body,
+            category="verification",
+            resource_type="recycler_profile",
+            resource_id=profile.id,
+            priority="high",
+            dedup_key=f"recycler.verify:{profile.id}:{next_status}:{now.isoformat()}",
+        )
 
     db.add(
         AuditLog(

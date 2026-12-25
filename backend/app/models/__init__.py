@@ -24,6 +24,8 @@ from app.models.collector_pooling import (
     ScrapPool,
 )
 from app.models.listing import ListingStatus, VisionScan, WasteListing
+from app.models.location import SavedLocation
+from app.models.notification import UserNotification
 from app.models.offer import OfferStatus, PickupOffer
 from app.models.pickup import (
     PickupRequest,
@@ -91,6 +93,7 @@ __all__ = [
     "SafetyChecklistLog",
     "SafetyGuide",
     "SafetyIncidentReport",
+    "SavedLocation",
     "ScrapAuction",
     "ScrapDnaEvent",
     "ScrapDnaEvidence",
@@ -103,6 +106,7 @@ __all__ = [
     "TrainingLesson",
     "TransactionRecord",
     "User",
+    "UserNotification",
     "UserRole",
     "VisionScan",
     "WasteListing",

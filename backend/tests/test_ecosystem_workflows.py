@@ -1,4 +1,4 @@
-﻿"""End-to-end integration tests for Pickups, Transactions, Recyclers, ScrapDNA, Analytics, and Kabadi AI."""
+"""End-to-end integration tests for Pickups, Transactions, Recyclers, ScrapDNA, Analytics, and Kabadi AI."""
 
 from __future__ import annotations
 
@@ -240,7 +240,11 @@ def test_kabadi_ai_retrieval_and_honest_key_status(
     monkeypatch,
 ):
     client, _ = eco_client
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", "")
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
 
     status_resp = client.get("/api/v1/kabadi-ai/status")
     assert status_resp.status_code == 200
