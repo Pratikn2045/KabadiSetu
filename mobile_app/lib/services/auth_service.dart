@@ -27,6 +27,23 @@ class AuthService {
   UserModel? _currentUser;
   String? _accessToken;
   String? _refreshToken;
+  final List<VoidCallback> _sessionListeners = <VoidCallback>[];
+
+  void addSessionListener(VoidCallback listener) {
+    if (!_sessionListeners.contains(listener)) {
+      _sessionListeners.add(listener);
+    }
+  }
+
+  void removeSessionListener(VoidCallback listener) {
+    _sessionListeners.remove(listener);
+  }
+
+  void _notifySessionListeners() {
+    for (final listener in List<VoidCallback>.from(_sessionListeners)) {
+      listener();
+    }
+  }
 
   UserModel? get currentUser => _currentUser;
   String? get accessToken => _accessToken;
@@ -90,6 +107,7 @@ class AuthService {
       refreshToken: refreshToken,
       userJson: jsonEncode(user.toJson()),
     );
+    _notifySessionListeners();
     return user;
   }
 
@@ -529,6 +547,7 @@ class AuthService {
     _refreshToken = null;
     _currentUser = UserModel.guest(role: role);
     await LocalStorage.clearAuthSession();
+    _notifySessionListeners();
     return _currentUser!;
   }
 
@@ -553,5 +572,6 @@ class AuthService {
     _accessToken = null;
     _refreshToken = null;
     await LocalStorage.clearAuthSession();
+    _notifySessionListeners();
   }
 }

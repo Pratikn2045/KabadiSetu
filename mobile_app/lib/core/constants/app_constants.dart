@@ -46,6 +46,17 @@ class AppConstants {
   static const String apiV1Prefix = '/api/v1';
   static const Duration apiTimeout = Duration(seconds: 6);
 
+  // Configurable map tile provider (override via --dart-define=MAP_TILE_URL=...)
+  static const String mapTileUrlTemplate = String.fromEnvironment(
+    'MAP_TILE_URL',
+    defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  );
+  static const String mapTileAttribution = String.fromEnvironment(
+    'MAP_TILE_ATTRIBUTION',
+    defaultValue: '© OpenStreetMap contributors',
+  );
+  static const String mapUserAgentPackageName = 'com.kabadisetu.mobile_app';
+
   /// Strips trailing slashes/whitespace from any configured API base URL.
   static String normalizeBaseUrl(String rawUrl) =>
       rawUrl.trim().replaceAll(RegExp(r'/+$'), '');

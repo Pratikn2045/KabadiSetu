@@ -6,10 +6,12 @@ import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/ecosystem_models.dart';
 import '../../models/user_model.dart';
+import '../../providers/notification_provider.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/floating_kabadi_ai.dart';
+import '../../widgets/notifications/notification_badge_button.dart';
 import '../../widgets/responsive_layout.dart';
 import '../admin/admin_dashboard_screen.dart';
 import '../auctions/auctions_screen.dart';
@@ -40,6 +42,12 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    NotificationProvider.instance.bindToAuthSession();
+  }
 
   void switchTab(int index) {
     setState(() {
@@ -380,42 +388,7 @@ class _HomeDashboardTabState extends State<_HomeDashboardTab> {
         ),
         Row(
           children: [
-            // Notification Icon with active dot
-            Stack(
-              children: [
-                IconButton(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('No new notifications at this time.'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.notifications_outlined),
-                  color: AppColors.textPrimary,
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: AppColors.borderLight),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: AppColors.secondary,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            const NotificationBadgeButton(outlined: false),
             const SizedBox(width: 8),
 
             // Profile / Avatar Action Button

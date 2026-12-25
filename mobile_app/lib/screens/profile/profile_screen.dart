@@ -7,6 +7,7 @@ import '../../core/utils/local_storage.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/maps/location_picker_sheet.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
 import '../onboarding/onboarding_screen.dart';
@@ -583,6 +584,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         icon: const Icon(Icons.password_rounded),
                         label: const Text('Change Passphrase'),
                       ),
+                      if (user.role == UserRole.household ||
+                          user.role == UserRole.kabadiwala ||
+                          user.role == UserRole.recycler) ...[
+                        const SizedBox(height: AppConstants.spacingSm),
+                        OutlinedButton.icon(
+                          onPressed: () => LocationPickerSheet.show(
+                            context,
+                            manageSavedLocationsOnly: true,
+                            initialCity: user.city,
+                            initialArea: user.area,
+                            title: user.role == UserRole.recycler
+                                ? 'Manage Facility Locations'
+                                : (user.role == UserRole.kabadiwala
+                                      ? 'Manage Base & Work Locations'
+                                      : 'Manage Saved Pickup Locations'),
+                          ),
+                          icon: const Icon(Icons.map_outlined),
+                          label: Text(
+                            user.role == UserRole.recycler
+                                ? 'Saved Facility Locations'
+                                : (user.role == UserRole.kabadiwala
+                                      ? 'Saved Base Locations'
+                                      : 'Saved Pickup Locations'),
+                          ),
+                        ),
+                      ],
                       if (user.role == UserRole.kabadiwala) ...[
                         const SizedBox(height: AppConstants.spacingSm),
                         OutlinedButton.icon(

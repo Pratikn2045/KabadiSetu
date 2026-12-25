@@ -13,6 +13,7 @@ import '../../services/ecosystem_service.dart';
 import '../../services/worker_welfare_service.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/notifications/notification_badge_button.dart';
 import '../../widgets/responsive_layout.dart';
 import '../admin/admin_dashboard_screen.dart';
 import '../auctions/auctions_screen.dart';
@@ -296,6 +297,7 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
               icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
               label: const Text('Open Governance Workspace'),
             ),
+            const NotificationBadgeButton(tooltip: 'Admin Notifications'),
             IconButton.outlined(
               tooltip: 'Refresh Admin Overview',
               onPressed: _isLoading ? null : _loadAdminOverview,

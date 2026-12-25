@@ -483,6 +483,7 @@ class PoolCandidateCollectorModel {
   final double compatibleAvailableQuantity;
   final String unit;
   final int compatibleLotCount;
+  final double? distanceKm;
   final double suitabilityScore;
   final List<String> matchReasons;
 
@@ -495,6 +496,7 @@ class PoolCandidateCollectorModel {
     this.compatibleAvailableQuantity = 0,
     required this.unit,
     this.compatibleLotCount = 0,
+    this.distanceKm,
     this.suitabilityScore = 0,
     this.matchReasons = const [],
   });
@@ -511,6 +513,7 @@ class PoolCandidateCollectorModel {
           _parseDecimalDouble(json['compatible_available_quantity']),
       unit: (json['unit'] ?? 'kg').toString(),
       compatibleLotCount: (json['compatible_lot_count'] as num?)?.toInt() ?? 0,
+      distanceKm: (json['distance_km'] as num?)?.toDouble(),
       suitabilityScore: _parseDecimalDouble(json['suitability_score']),
       matchReasons: (json['match_reasons'] as List<dynamic>? ?? const [])
           .map((e) => e.toString())
@@ -572,6 +575,7 @@ class RecommendedPoolModel {
   final double targetQuantity;
   final double remainingToTarget;
   final double myCompatibleAvailableQuantity;
+  final double? distanceKm;
   final String participationStatus;
   final double suitabilityScore;
   final List<String> matchReasons;
@@ -591,6 +595,7 @@ class RecommendedPoolModel {
     this.targetQuantity = 0,
     this.remainingToTarget = 0,
     this.myCompatibleAvailableQuantity = 0,
+    this.distanceKm,
     required this.participationStatus,
     this.suitabilityScore = 0,
     this.matchReasons = const [],
@@ -613,6 +618,7 @@ class RecommendedPoolModel {
       remainingToTarget: _parseDecimalDouble(json['remaining_to_target']),
       myCompatibleAvailableQuantity:
           _parseDecimalDouble(json['my_compatible_available_quantity']),
+      distanceKm: (json['distance_km'] as num?)?.toDouble(),
       participationStatus:
           (json['participation_status'] ?? 'recommended_candidate').toString(),
       suitabilityScore: _parseDecimalDouble(json['suitability_score']),

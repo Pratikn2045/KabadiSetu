@@ -11,6 +11,7 @@ import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/notifications/notification_badge_button.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
 import '../negotiation/negotiation_screen.dart';
@@ -347,6 +348,7 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
               icon: const Icon(Icons.gavel_rounded, size: 18),
               label: Text('Browse Auctions (${_openAuctions.length})'),
             ),
+            const NotificationBadgeButton(tooltip: 'Recycler Notifications'),
             IconButton.outlined(
               tooltip: 'Refresh Recycler Dashboard',
               onPressed: _isLoading ? null : _loadRecyclerData,

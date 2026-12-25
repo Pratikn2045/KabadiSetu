@@ -11,6 +11,7 @@ import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/notifications/notification_badge_button.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
 import '../home/home_screen.dart';
@@ -332,6 +333,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         appBar: AppBar(
           title: const Text('Admin Governance Workspace'),
           actions: [
+            const NotificationBadgeButton(
+              outlined: false,
+              tooltip: 'Admin Notifications',
+            ),
             IconButton(
               icon: const Icon(Icons.dashboard_outlined),
               onPressed: () {

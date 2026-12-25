@@ -6,11 +6,14 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/ecosystem_models.dart';
+import '../../models/listing_model.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
+import '../../services/listing_service.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/maps/kabadi_map_view.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
@@ -94,6 +97,57 @@ class _PickupsScreenState extends State<PickupsScreen> {
         setState(() => _busyPickupIds.remove(pickupId));
       }
     }
+  }
+
+  Future<void> _openPickupLocationDialog(PickupRequestModel pickup) async {
+    WasteListingModel? listing;
+    String? err;
+    try {
+      listing = await ListingService.instance.fetchListingById(pickup.listingId);
+    } on ListingException catch (e) {
+      err = e.message;
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => ResponsiveDialog(
+        title: pickup.listingTitle ?? 'Pickup Location',
+        maxWidth: 640,
+        content: err != null
+            ? Text(err, style: const TextStyle(color: AppColors.error))
+            : listing == null || !listing.hasRenderableCoordinates
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'No GPS coordinates are saved on this pickup listing yet.',
+                  ),
+                  if (listing?.addressLine != null &&
+                      listing!.addressLine!.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text('Address: ${listing.addressLine}'),
+                  ],
+                  if (listing?.area != null || listing?.city != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Area: ${[listing?.area, listing?.city].whereType<String>().where((s) => s.isNotEmpty).join(', ')}',
+                    ),
+                  ],
+                ],
+              )
+            : KabadiMapView(
+                height: 300,
+                markers: [listing.toMapMarkerData(roleTag: 'pickup')],
+              ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _scheduleDialog(PickupRequestModel pickup) async {
@@ -514,6 +568,25 @@ class _PickupsScreenState extends State<PickupsScreen> {
                                                     ),
                                               child: const Text(
                                                 'Confirm Handover',
+                                              ),
+                                            ),
+                                          if ((isCollector ||
+                                                  isHouseholdOwner ||
+                                                  user?.role ==
+                                                      UserRole.admin) &&
+                                              p.status != 'cancelled' &&
+                                              p.status != 'rejected')
+                                            OutlinedButton.icon(
+                                              style: AdaptiveButtonStyles
+                                                  .inlineOutlined,
+                                              onPressed: () =>
+                                                  _openPickupLocationDialog(p),
+                                              icon: const Icon(
+                                                Icons.map_outlined,
+                                                size: 16,
+                                              ),
+                                              label: const Text(
+                                                'Pickup Location',
                                               ),
                                             ),
                                           if (p.status != 'cancelled' &&

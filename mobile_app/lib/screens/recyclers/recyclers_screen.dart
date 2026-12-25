@@ -12,6 +12,8 @@ import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/maps/kabadi_map_view.dart';
+import '../../widgets/maps/location_picker_sheet.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
 import '../listings/waste_listings_screen.dart';
@@ -93,6 +95,9 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
   String _selectedFilter = 'All';
   String _searchQuery = '';
   bool _verifiedOnly = false;
+  bool _sortByDistance = false;
+  bool _showMap = false;
+  String? _selectedMapRecyclerId;
 
   bool _isLoading = true;
   bool _isUsingOfflineDemo = false;
@@ -118,7 +123,10 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
       _errorMessage = null;
     });
     try {
-      final items = await _service.fetchRecyclers(verifiedOnly: _verifiedOnly);
+      final items = await _service.fetchRecyclers(
+        verifiedOnly: _verifiedOnly,
+        sortBy: _sortByDistance ? 'distance' : null,
+      );
       if (!mounted) return;
       setState(() {
         _liveRecyclers = items;
@@ -215,6 +223,10 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
     final nameCtrl = TextEditingController(text: existing?.facilityName ?? '');
     final cityCtrl = TextEditingController(text: existing?.city ?? '');
     final areaCtrl = TextEditingController(text: existing?.area ?? '');
+    final addressCtrl = TextEditingController(text: existing?.addressLine ?? '');
+    double? facilityLat = existing?.latitude;
+    double? facilityLng = existing?.longitude;
+    String? savedLocationId;
     final hoursCtrl = TextEditingController(
       text: existing?.operatingHours ?? '9:00 AM - 6:00 PM',
     );
@@ -246,6 +258,7 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
               nameCtrl,
               cityCtrl,
               areaCtrl,
+              addressCtrl,
               hoursCtrl,
               licenseCtrl,
               catsCtrl,
@@ -314,6 +327,52 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                   ),
                   const SizedBox(height: 8),
                   TextField(
+                    controller: addressCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Facility Address Line',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final res = await LocationPickerSheet.show(
+                        ctx,
+                        initialLatitude: facilityLat,
+                        initialLongitude: facilityLng,
+                        initialLabel: nameCtrl.text.trim().isEmpty
+                            ? 'Recycling Facility'
+                            : nameCtrl.text.trim(),
+                        initialAddressLine: addressCtrl.text.trim(),
+                        initialArea: areaCtrl.text.trim(),
+                        initialCity: cityCtrl.text.trim(),
+                        title: 'Select Facility Map Location',
+                      );
+                      if (res == null) return;
+                      setSheetState(() {
+                        savedLocationId = res.savedLocationId;
+                        facilityLat = res.latitude;
+                        facilityLng = res.longitude;
+                        if (res.city != null && res.city!.isNotEmpty) {
+                          cityCtrl.text = res.city!;
+                        }
+                        if (res.area != null && res.area!.isNotEmpty) {
+                          areaCtrl.text = res.area!;
+                        }
+                        if (res.addressLine != null &&
+                            res.addressLine!.isNotEmpty) {
+                          addressCtrl.text = res.addressLine!;
+                        }
+                      });
+                    },
+                    icon: const Icon(Icons.location_on_outlined, size: 18),
+                    label: Text(
+                      facilityLat != null && facilityLng != null
+                          ? 'Facility Pin: ${facilityLat!.toStringAsFixed(4)}, ${facilityLng!.toStringAsFixed(4)}'
+                          : 'Set Facility Pin on KabadiMap',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
                     controller: catsCtrl,
                     decoration: const InputDecoration(
                       labelText: 'Accepted Categories (comma-separated)',
@@ -355,6 +414,14 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                                         facilityName: nameCtrl.text.trim(),
                                         city: cityCtrl.text.trim(),
                                         area: areaCtrl.text.trim(),
+                                        addressLine: addressCtrl.text.trim(),
+                                        savedLocationId: savedLocationId,
+                                        latitude: savedLocationId == null
+                                            ? facilityLat
+                                            : null,
+                                        longitude: savedLocationId == null
+                                            ? facilityLng
+                                            : null,
                                         acceptedCategories: catsCtrl.text
                                             .split(',')
                                             .map((s) => s.trim())
@@ -730,25 +797,40 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                       ),
                     )
                   else if (AuthService.instance.isAuthenticated)
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         FilterChip(
                           label: const Text('Verified Only'),
                           selected: _verifiedOnly,
-                            onSelected: (v) {
-                              setState(() => _verifiedOnly = v);
-                              _loadRecyclers();
-                            },
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Live directory (${_liveRecyclers.length} registered)',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                        ],
-                      ),
+                          onSelected: (v) {
+                            setState(() => _verifiedOnly = v);
+                            _loadRecyclers();
+                          },
+                        ),
+                        FilterChip(
+                          avatar: const Icon(Icons.map_outlined, size: 16),
+                          label: const Text('Map View'),
+                          selected: _showMap,
+                          onSelected: (v) => setState(() => _showMap = v),
+                        ),
+                        FilterChip(
+                          avatar: const Icon(Icons.near_me_outlined, size: 16),
+                          label: const Text('Nearest First'),
+                          selected: _sortByDistance,
+                          onSelected: (v) {
+                            setState(() => _sortByDistance = v);
+                            _loadRecyclers();
+                          },
+                        ),
+                        Text(
+                          'Live directory (${_liveRecyclers.length} registered)',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 10),
                     TextField(
                       controller: _searchController,
@@ -827,6 +909,22 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                                 : 24,
                           ),
                           children: [
+                            if (_showMap) ...[
+                              KabadiMapView(
+                                height:
+                                    ScreenSize.of(context) == ScreenSize.desktop
+                                    ? 320
+                                    : 240,
+                                markers: liveItems
+                                    .map((r) => r.toMapMarkerData())
+                                    .toList(),
+                                selectedMarkerId: _selectedMapRecyclerId,
+                                onMarkerTap: (m) => setState(
+                                  () => _selectedMapRecyclerId = m.id,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                            ],
                             ResponsiveGrid(
                               mobileColumns: 1,
                               tabletColumns: 2,
@@ -912,6 +1010,22 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                                 : 24,
                           ),
                           children: [
+                            if (_showMap) ...[
+                              KabadiMapView(
+                                height:
+                                    ScreenSize.of(context) == ScreenSize.desktop
+                                    ? 320
+                                    : 240,
+                                markers: liveItems
+                                    .map((r) => r.toMapMarkerData())
+                                    .toList(),
+                                selectedMarkerId: _selectedMapRecyclerId,
+                                onMarkerTap: (m) => setState(
+                                  () => _selectedMapRecyclerId = m.id,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                            ],
                             ResponsiveGrid(
                               mobileColumns: 1,
                               tabletColumns: 2,
@@ -995,6 +1109,15 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                         style: TextStyle(
                           fontSize: AppTypography.of(context).secondary,
                           color: AppColors.textSecondary,
+                        ),
+                      ),
+                    if (recycler.distanceKm != null)
+                      Text(
+                        '${recycler.distanceKm!.toStringAsFixed(1)} km away',
+                        style: TextStyle(
+                          fontSize: AppTypography.of(context).statusChip,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
                         ),
                       ),
                   ],

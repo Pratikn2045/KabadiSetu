@@ -1,3 +1,5 @@
+import 'location_model.dart';
+
 /// Canonical waste listing lifecycle status values matching backend ListingStatus.
 enum ListingStatus {
   draft,
@@ -77,6 +79,12 @@ class WasteListingModel {
   final String? city;
   final String? area;
   final String? addressLine;
+  final double? latitude;
+  final double? longitude;
+  final double? approxLatitude;
+  final double? approxLongitude;
+  final String locationPrecision;
+  final double? distanceKm;
   final String? preferredTimeSlot;
   final ListingStatus status;
   final String? assignedKabadiwalaId;
@@ -96,6 +104,12 @@ class WasteListingModel {
     this.city,
     this.area,
     this.addressLine,
+    this.latitude,
+    this.longitude,
+    this.approxLatitude,
+    this.approxLongitude,
+    this.locationPrecision = 'none',
+    this.distanceKm,
     this.preferredTimeSlot,
     this.status = ListingStatus.open,
     this.assignedKabadiwalaId,
@@ -104,6 +118,30 @@ class WasteListingModel {
     this.createdAt,
     this.updatedAt,
   });
+
+  bool get hasRenderableCoordinates =>
+      (latitude != null && longitude != null) ||
+      (approxLatitude != null && approxLongitude != null);
+
+  KabadiMapMarkerData toMapMarkerData({String roleTag = 'listing'}) {
+    final areaCity = [
+      area,
+      city,
+    ].whereType<String>().where((s) => s.trim().isNotEmpty).join(', ');
+    return KabadiMapMarkerData(
+      id: id,
+      title: title,
+      subtitle:
+          '${category} • ${estimatedWeightKg.toStringAsFixed(1)} kg${areaCity.isNotEmpty ? ' • $areaCity' : ''}',
+      roleTag: roleTag,
+      latitude: latitude,
+      longitude: longitude,
+      approxLatitude: approxLatitude,
+      approxLongitude: approxLongitude,
+      locationPrecision: locationPrecision,
+      distanceKm: distanceKm,
+    );
+  }
 
   factory WasteListingModel.fromJson(Map<String, dynamic> json) {
     return WasteListingModel(
@@ -118,6 +156,12 @@ class WasteListingModel {
       city: json['city'] as String?,
       area: json['area'] as String?,
       addressLine: json['address_line'] as String?,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      approxLatitude: (json['approx_latitude'] as num?)?.toDouble(),
+      approxLongitude: (json['approx_longitude'] as num?)?.toDouble(),
+      locationPrecision: (json['location_precision'] ?? 'none').toString(),
+      distanceKm: (json['distance_km'] as num?)?.toDouble(),
       preferredTimeSlot: json['preferred_time_slot'] as String?,
       status: ListingStatusExtension.fromApi(json['status'] as String?),
       assignedKabadiwalaId: json['assigned_kabadiwala_id'] as String?,

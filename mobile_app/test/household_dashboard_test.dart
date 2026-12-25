@@ -15,9 +15,11 @@ import 'package:mobile_app/screens/pickups/pickups_screen.dart';
 import 'package:mobile_app/screens/recyclers/recyclers_screen.dart';
 import 'package:mobile_app/screens/scrap_dna/scrap_dna_screen.dart';
 import 'package:mobile_app/screens/valuation/valuation_screen.dart';
+import 'package:mobile_app/providers/notification_provider.dart';
 import 'package:mobile_app/services/auth_service.dart';
 import 'package:mobile_app/services/ecosystem_service.dart';
 import 'package:mobile_app/services/listing_service.dart';
+import 'package:mobile_app/services/notification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _signInHousehold() async {
@@ -143,14 +145,62 @@ void _mockLiveHouseholdApis() {
       );
     }),
   );
+
+  NotificationService.instance.setHttpClientForTest(
+    MockClient((req) async {
+      if (req.url.path.endsWith('/unread-count')) {
+        return http.Response(jsonEncode({'unread_count': 2}), 200);
+      }
+      if (req.url.path.endsWith('/notifications')) {
+        return http.Response(
+          jsonEncode({
+            'items': [
+              {
+                'id': 'notif-1',
+                'user_id': 'hh-1',
+                'event_type': 'offer.submitted',
+                'title': 'New Collector Offer Received',
+                'body': 'Ramesh Collector offered INR 28.00/kg for Clean PET Bottles',
+                'category': 'offer',
+                'resource_type': 'pickup_offer',
+                'resource_id': 'off-1',
+                'priority': 'normal',
+                'is_read': false,
+                'created_at': '2026-12-25T09:00:00Z',
+              },
+              {
+                'id': 'notif-2',
+                'user_id': 'hh-1',
+                'event_type': 'pickup.scheduled',
+                'title': 'Pickup Scheduled',
+                'body': 'Tomorrow 10 AM window confirmed.',
+                'category': 'pickup',
+                'resource_type': 'pickup_request',
+                'resource_id': 'pk-1',
+                'priority': 'normal',
+                'is_read': false,
+                'created_at': '2026-12-25T09:30:00Z',
+              },
+            ],
+            'unread_count': 2,
+            'total': 2,
+          }),
+          200,
+        );
+      }
+      return http.Response('{}', 200);
+    }),
+  );
 }
 
 void main() {
   tearDown(() async {
+    NotificationProvider.instance.clearSession();
     await AuthService.instance.signOut(notifyServer: false);
     AuthService.instance.resetHttpClientForTest();
     EcosystemService.instance.resetHttpClientForTest();
     ListingService.instance.resetHttpClientForTest();
+    NotificationService.instance.resetHttpClientForTest();
   });
 
   group('Household Dashboard Chunk 1: Responsive & Live Data Tests', () {
@@ -201,12 +251,12 @@ void main() {
             expect(find.text('WORKSPACES'), findsOneWidget);
           }
 
-          // Open real notifications dialog
+          // Open persistent notifications centre
           await tester.tap(find.byTooltip('Household Notifications'));
           await tester.pumpAndSettle();
-          expect(find.text('Household Notifications'), findsOneWidget);
-          expect(find.text('Pending Collector Offers (1)'), findsOneWidget);
-          expect(find.text('Active Pickups (1)'), findsOneWidget);
+          expect(find.text('Notifications'), findsOneWidget);
+          expect(find.text('New Collector Offer Received'), findsOneWidget);
+          expect(find.text('Pickup Scheduled'), findsOneWidget);
 
           expect(tester.takeException(), isNull);
         },

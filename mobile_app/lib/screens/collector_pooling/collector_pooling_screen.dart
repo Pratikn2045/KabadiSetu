@@ -1368,8 +1368,9 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Compatible Stock: ${cand.compatibleAvailableQuantity.toStringAsFixed(1)} ${cand.unit} '
-                    '• ${cand.matchReasons.join(' • ')}',
+                    'Compatible Stock: ${cand.compatibleAvailableQuantity.toStringAsFixed(1)} ${cand.unit}'
+                    '${cand.distanceKm != null ? ' • ${cand.distanceKm!.toStringAsFixed(1)} km' : ''}'
+                    ' • ${cand.matchReasons.join(' • ')}',
                     style: TextStyle(
                       fontSize: AppTypography.of(context).secondary,
                       color: AppColors.textSecondary,
@@ -2202,7 +2203,8 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  '${rec.groupName} • ${rec.materialCategory.toUpperCase()} (${rec.unit}) • '
+                                  '${rec.groupName} • ${rec.materialCategory.toUpperCase()} (${rec.unit})'
+                                  '${rec.distanceKm != null ? ' • ${rec.distanceKm!.toStringAsFixed(1)} km' : ''} • '
                                   'Match Score: ${rec.suitabilityScore.toStringAsFixed(0)}%',
                                   style: TextStyle(
                                     fontSize: AppTypography.of(

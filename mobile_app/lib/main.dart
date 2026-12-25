@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'core/constants/app_strings.dart';
 import 'core/theme/app_theme.dart';
+import 'providers/notification_provider.dart';
 import 'screens/splash/splash_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  NotificationProvider.instance.bindToAuthSession();
   runApp(const KabadiSetuApp());
 }
 

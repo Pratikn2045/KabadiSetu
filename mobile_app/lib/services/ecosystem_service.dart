@@ -263,12 +263,28 @@ class EcosystemService {
 
   Future<List<RecyclerProfileModel>> fetchRecyclers({
     bool verifiedOnly = false,
+    String? sortBy,
+    double? maxDistanceKm,
+    double? originLat,
+    double? originLng,
   }) async {
+    final query = <String, String>{};
+    if (verifiedOnly) query['verified_only'] = 'true';
+    if (sortBy != null && sortBy.isNotEmpty) query['sort_by'] = sortBy;
+    if (maxDistanceKm != null) {
+      query['max_distance_km'] = maxDistanceKm.toString();
+    }
+    if (originLat != null && originLng != null) {
+      query['origin_lat'] = originLat.toString();
+      query['origin_lng'] = originLng.toString();
+    }
     final uri = _uri('/recyclers').replace(
-      queryParameters: verifiedOnly ? {'verified_only': 'true'} : null,
+      queryParameters: query.isEmpty ? null : query,
     );
     try {
-      final resp = await _client.get(uri).timeout(AppConstants.apiTimeout);
+      final resp = AuthService.instance.isAuthenticated
+          ? await _authedRequest((h) => _client.get(uri, headers: h))
+          : await _client.get(uri).timeout(AppConstants.apiTimeout);
       if (resp.statusCode == 200) {
         final decoded = jsonDecode(resp.body) as List<dynamic>;
         return decoded
@@ -760,6 +776,9 @@ class EcosystemService {
     String? city,
     String? area,
     String? addressLine,
+    String? savedLocationId,
+    double? latitude,
+    double? longitude,
     required List<String> acceptedCategories,
     String? operatingHours,
     bool doorstepPickup = true,
@@ -776,6 +795,10 @@ class EcosystemService {
             if (area != null && area.isNotEmpty) 'area': area,
             if (addressLine != null && addressLine.isNotEmpty)
               'address_line': addressLine,
+            if (savedLocationId != null && savedLocationId.isNotEmpty)
+              'saved_location_id': savedLocationId,
+            if (latitude != null && longitude != null) 'latitude': latitude,
+            if (latitude != null && longitude != null) 'longitude': longitude,
             'accepted_categories': acceptedCategories,
             if (operatingHours != null && operatingHours.isNotEmpty)
               'operating_hours': operatingHours,

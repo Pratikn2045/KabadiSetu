@@ -13,6 +13,8 @@ import '../../services/ecosystem_service.dart';
 import '../../services/listing_service.dart';
 import '../../services/waste_image_picker_service.dart';
 import '../../widgets/animated_primitives.dart';
+import '../../widgets/maps/kabadi_map_view.dart';
+import '../../widgets/maps/location_picker_sheet.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
 import '../auth/login_screen.dart';
@@ -65,6 +67,9 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
   String _searchQuery = '';
   String _selectedCategory = 'All';
   bool _openOnly = false;
+  bool _sortByDistance = false;
+  bool _showMap = false;
+  String? _selectedMapListingId;
 
   List<WasteListingModel> _listings = [];
   Set<String> _activePickupListingIds = {};
@@ -146,7 +151,9 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
       _errorMessage = null;
     });
     try {
-      final items = await _service.fetchListings();
+      final items = await _service.fetchListings(
+        sortBy: _sortByDistance ? 'distance' : null,
+      );
       Set<String> activePickupIds = {};
       try {
         final pickups = await _ecosystem.fetchPickups();
@@ -238,6 +245,24 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
     bool submitting = false;
     String? sheetError;
     PickedWasteImage? attachedPhoto;
+    LocationSelectionResult? selectedLocation =
+        (existing?.latitude != null && existing?.longitude != null)
+        ? LocationSelectionResult(
+            label: existing?.area ?? existing?.city ?? 'Existing Location',
+            addressLine: existing?.addressLine,
+            area: existing?.area,
+            city: existing?.city,
+            latitude: existing!.latitude!,
+            longitude: existing.longitude!,
+          )
+        : null;
+    final cityCtrl = TextEditingController(
+      text: existing?.city ?? AuthService.instance.currentUser?.city ?? '',
+    );
+    final areaCtrl = TextEditingController(
+      text: existing?.area ?? AuthService.instance.currentUser?.area ?? '',
+    );
+    final addressCtrl = TextEditingController(text: existing?.addressLine ?? '');
 
     final saved = await showModalBottomSheet<WasteListingModel>(
       context: context,
@@ -278,6 +303,16 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                     condition: selectedCondition,
                     preferredTimeSlot: slotCtrl.text.trim(),
                     description: descCtrl.text.trim(),
+                    city: cityCtrl.text.trim(),
+                    area: areaCtrl.text.trim(),
+                    addressLine: addressCtrl.text.trim(),
+                    savedLocationId: selectedLocation?.savedLocationId,
+                    latitude: selectedLocation?.savedLocationId == null
+                        ? selectedLocation?.latitude
+                        : null,
+                    longitude: selectedLocation?.savedLocationId == null
+                        ? selectedLocation?.longitude
+                        : null,
                     status: targetStatus,
                   );
                 } else {
@@ -288,6 +323,16 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                     condition: selectedCondition,
                     preferredTimeSlot: slotCtrl.text.trim(),
                     description: descCtrl.text.trim(),
+                    city: cityCtrl.text.trim(),
+                    area: areaCtrl.text.trim(),
+                    addressLine: addressCtrl.text.trim(),
+                    savedLocationId: selectedLocation?.savedLocationId,
+                    latitude: selectedLocation?.savedLocationId == null
+                        ? selectedLocation?.latitude
+                        : null,
+                    longitude: selectedLocation?.savedLocationId == null
+                        ? selectedLocation?.longitude
+                        : null,
                     status: targetStatus,
                     aiScanId: prefillScanId,
                   );
@@ -310,7 +355,15 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
             }
 
             return ResponsiveBottomSheet(
-              disposeOnUnmount: [titleCtrl, weightCtrl, slotCtrl, descCtrl],
+              disposeOnUnmount: [
+                titleCtrl,
+                weightCtrl,
+                slotCtrl,
+                descCtrl,
+                cityCtrl,
+                areaCtrl,
+                addressCtrl,
+              ],
               child: Form(
                 key: formKey,
                 child: Column(
@@ -423,6 +476,66 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                         maxLines: 2,
                         decoration: const InputDecoration(
                           labelText: 'Notes (optional)',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      AdaptiveFormPair(
+                        gap: 10,
+                        splitMinWidth: 420,
+                        first: TextFormField(
+                          controller: areaCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Area (optional)',
+                          ),
+                        ),
+                        second: TextFormField(
+                          controller: cityCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'City (optional)',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: addressCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Pickup Address (optional, private)',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: submitting
+                            ? null
+                            : () async {
+                                final res = await LocationPickerSheet.show(
+                                  ctx,
+                                  initialLatitude: selectedLocation?.latitude,
+                                  initialLongitude: selectedLocation?.longitude,
+                                  initialAddressLine: addressCtrl.text.trim(),
+                                  initialArea: areaCtrl.text.trim(),
+                                  initialCity: cityCtrl.text.trim(),
+                                  title: 'Select Pickup Location',
+                                );
+                                if (res == null) return;
+                                setSheetState(() {
+                                  selectedLocation = res;
+                                  if (res.city != null && res.city!.isNotEmpty) {
+                                    cityCtrl.text = res.city!;
+                                  }
+                                  if (res.area != null && res.area!.isNotEmpty) {
+                                    areaCtrl.text = res.area!;
+                                  }
+                                  if (res.addressLine != null &&
+                                      res.addressLine!.isNotEmpty) {
+                                    addressCtrl.text = res.addressLine!;
+                                  }
+                                });
+                              },
+                        icon: const Icon(Icons.map_outlined, size: 18),
+                        label: Text(
+                          selectedLocation == null
+                              ? 'Pick on KabadiMap / Saved Location'
+                              : 'Location Set: ${selectedLocation!.label} (${selectedLocation!.latitude.toStringAsFixed(4)}, ${selectedLocation!.longitude.toStringAsFixed(4)})',
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -784,14 +897,37 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                     ],
                     Padding(
                       padding: const EdgeInsets.fromLTRB(0, 12, 0, 4),
-                      child: TextField(
-                        controller: _searchCtrl,
-                        decoration: const InputDecoration(
-                          hintText:
-                              'Search by material, city, area, or title...',
-                          prefixIcon: Icon(Icons.search_rounded),
-                          isDense: true,
-                        ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _searchCtrl,
+                              decoration: const InputDecoration(
+                                hintText:
+                                    'Search by material, city, area, or title...',
+                                prefixIcon: Icon(Icons.search_rounded),
+                                isDense: true,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          FilterChip(
+                            avatar: const Icon(Icons.map_outlined, size: 16),
+                            label: const Text('Map View'),
+                            selected: _showMap,
+                            onSelected: (v) => setState(() => _showMap = v),
+                          ),
+                          const SizedBox(width: 6),
+                          FilterChip(
+                            avatar: const Icon(Icons.near_me_outlined, size: 16),
+                            label: const Text('Nearest'),
+                            selected: _sortByDistance,
+                            onSelected: (v) {
+                              setState(() => _sortByDistance = v);
+                              _loadListings();
+                            },
+                          ),
+                        ],
                       ),
                     ),
                     SizedBox(
@@ -865,6 +1001,27 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                                   AppConstants.floatingOverlayBottomClearance,
                                 ),
                                 children: [
+                                  if (_showMap) ...[
+                                    KabadiMapView(
+                                      height:
+                                          ScreenSize.of(context) ==
+                                              ScreenSize.desktop
+                                          ? 340
+                                          : 250,
+                                      markers: _filteredListings
+                                          .map(
+                                            (e) => e.toMapMarkerData(
+                                              roleTag: 'listing',
+                                            ),
+                                          )
+                                          .toList(),
+                                      selectedMarkerId: _selectedMapListingId,
+                                      onMarkerTap: (m) => setState(
+                                        () => _selectedMapListingId = m.id,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 14),
+                                  ],
                                   ResponsiveGrid(
                                     mobileColumns: 1,
                                     tabletColumns: 2,
@@ -1414,6 +1571,14 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                                   .where((s) => s != null && s.isNotEmpty)
                                   .join(', '),
                             ),
+                          if (m.distanceKm != null)
+                            Text(
+                              '${m.distanceKm!.toStringAsFixed(1)} km away',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primary,
+                              ),
+                            ),
                           const SizedBox(height: 4),
                           ...m.matchReasons.map(
                             (reason) => Text(
@@ -1484,8 +1649,35 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                     item.city,
                   ].where((s) => s != null && s.isNotEmpty).join(', '),
                 ),
+              if (item.distanceKm != null)
+                Text(
+                  '${item.distanceKm!.toStringAsFixed(1)} km away',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primary,
+                  ),
+                ),
             ],
           ),
+          if (item.locationPrecision == 'approximate_area') ...[
+            const SizedBox(height: 6),
+            Chip(
+              avatar: const Icon(Icons.radar_rounded, size: 15),
+              label: const Text('Approximate pickup area'),
+              backgroundColor: AppColors.warningContainer,
+            ),
+          ] else if (item.locationPrecision == 'exact') ...[
+            const SizedBox(height: 6),
+            Text(
+              item.addressLine != null && item.addressLine!.isNotEmpty
+                  ? 'Exact pickup: ${item.addressLine}'
+                  : 'Exact map coordinates set',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppColors.primaryDark,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
           if (item.preferredTimeSlot != null &&
               item.preferredTimeSlot!.isNotEmpty) ...[
             const SizedBox(height: 6),

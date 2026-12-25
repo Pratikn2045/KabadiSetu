@@ -78,11 +78,23 @@ class ListingService {
     String? status,
     String? category,
     bool mineOnly = false,
+    String? sortBy,
+    double? maxDistanceKm,
+    double? originLat,
+    double? originLng,
   }) async {
     final query = <String, String>{};
     if (status != null && status.isNotEmpty) query['status'] = status;
     if (category != null && category.isNotEmpty) query['category'] = category;
     if (mineOnly) query['mine'] = 'true';
+    if (sortBy != null && sortBy.isNotEmpty) query['sort_by'] = sortBy;
+    if (maxDistanceKm != null) {
+      query['max_distance_km'] = maxDistanceKm.toString();
+    }
+    if (originLat != null && originLng != null) {
+      query['origin_lat'] = originLat.toString();
+      query['origin_lng'] = originLng.toString();
+    }
 
     final uri = _uri().replace(queryParameters: query.isEmpty ? null : query);
     try {
@@ -110,6 +122,30 @@ class ListingService {
     }
   }
 
+  /// Fetches a single waste listing by ID via GET /api/v1/listings/{id}.
+  Future<WasteListingModel> fetchListingById(String listingId) async {
+    try {
+      final response = await _withTokenRefresh(
+        (headers) => _client.get(_uri('/$listingId'), headers: headers),
+      );
+      if (response.statusCode == 200) {
+        return WasteListingModel.fromJson(
+          jsonDecode(response.body) as Map<String, dynamic>,
+        );
+      }
+      throw ListingException(
+        _extractError(response, 'Failed to load listing details (HTTP ${response.statusCode}).'),
+        statusCode: response.statusCode,
+      );
+    } on ListingException {
+      rethrow;
+    } on TimeoutException {
+      throw const ListingException('Timed out while loading listing details.');
+    } catch (_) {
+      throw ListingException('Could not reach server at $baseUrl.');
+    }
+  }
+
   /// Creates a new waste listing via POST /api/v1/listings.
   Future<WasteListingModel> createListing({
     required String title,
@@ -120,6 +156,9 @@ class ListingService {
     String? city,
     String? area,
     String? addressLine,
+    String? savedLocationId,
+    double? latitude,
+    double? longitude,
     String? preferredTimeSlot,
     String status = 'open',
     String? aiScanId,
@@ -138,6 +177,13 @@ class ListingService {
     if (area != null && area.trim().isNotEmpty) payload['area'] = area.trim();
     if (addressLine != null && addressLine.trim().isNotEmpty) {
       payload['address_line'] = addressLine.trim();
+    }
+    if (savedLocationId != null && savedLocationId.trim().isNotEmpty) {
+      payload['saved_location_id'] = savedLocationId.trim();
+    }
+    if (latitude != null && longitude != null) {
+      payload['latitude'] = latitude;
+      payload['longitude'] = longitude;
     }
     if (preferredTimeSlot != null && preferredTimeSlot.trim().isNotEmpty) {
       payload['preferred_time_slot'] = preferredTimeSlot.trim();
@@ -182,6 +228,12 @@ class ListingService {
     double? estimatedWeightKg,
     String? condition,
     String? description,
+    String? city,
+    String? area,
+    String? addressLine,
+    String? savedLocationId,
+    double? latitude,
+    double? longitude,
     String? preferredTimeSlot,
     String? status,
   }) async {
@@ -195,6 +247,16 @@ class ListingService {
     }
     if (condition != null) payload['condition'] = condition;
     if (description != null) payload['description'] = description.trim();
+    if (city != null) payload['city'] = city.trim();
+    if (area != null) payload['area'] = area.trim();
+    if (addressLine != null) payload['address_line'] = addressLine.trim();
+    if (savedLocationId != null && savedLocationId.trim().isNotEmpty) {
+      payload['saved_location_id'] = savedLocationId.trim();
+    }
+    if (latitude != null && longitude != null) {
+      payload['latitude'] = latitude;
+      payload['longitude'] = longitude;
+    }
     if (preferredTimeSlot != null) {
       payload['preferred_time_slot'] = preferredTimeSlot.trim();
     }

@@ -12,6 +12,7 @@ import '../../services/ecosystem_service.dart';
 import '../../services/listing_service.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/notifications/notification_badge_button.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
 import '../listings/waste_listings_screen.dart';
@@ -109,114 +110,6 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
     return s != 'completed' && s != 'cancelled' && s != 'rejected';
   }).toList();
 
-  int get _notificationCount => _pendingOffers.length + _activePickups.length;
-
-  void _openNotificationsDialog() {
-    final pendingOffers = _pendingOffers;
-    final activePickups = _activePickups;
-
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.notifications_active_outlined, color: AppColors.primary),
-            SizedBox(width: 8),
-            Expanded(child: Text('Household Notifications')),
-          ],
-        ),
-        content: SizedBox(
-          width: 440,
-          child: pendingOffers.isEmpty && activePickups.isEmpty
-              ? const Text(
-                  'No pending collector offers or active pickup updates right now.',
-                  style: TextStyle(color: AppColors.textSecondary),
-                )
-              : SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (pendingOffers.isNotEmpty) ...[
-                        Text(
-                          'Pending Collector Offers (${pendingOffers.length})',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: AppTypography.of(context).body,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        ...pendingOffers
-                            .take(5)
-                            .map(
-                              (o) => _ClickableFeedRow(
-                                icon: Icons.local_offer_outlined,
-                                iconColor: AppColors.warning,
-                                title: o.listingTitle ?? 'Scrap Listing Offer',
-                                subtitle:
-                                    '${o.kabadiwalaName ?? 'Collector'} offered INR ${o.offeredRatePerKg.toStringAsFixed(2)}/kg',
-                                onTap: () {
-                                  Navigator.of(ctx).pop();
-                                  _pushAndRefresh(const WasteListingsScreen());
-                                },
-                              ),
-                            ),
-                      ],
-                      if (activePickups.isNotEmpty) ...[
-                        if (pendingOffers.isNotEmpty) const Divider(height: 16),
-                        Text(
-                          'Active Pickups (${activePickups.length})',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: AppTypography.of(context).body,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        ...activePickups
-                            .take(5)
-                            .map(
-                              (p) => _ClickableFeedRow(
-                                icon: Icons.local_shipping_outlined,
-                                iconColor: AppColors.primary,
-                                title: p.listingTitle ?? 'Scheduled Pickup',
-                                subtitle:
-                                    'Status: ${p.status.toUpperCase()}${p.scheduledWindow != null ? ' • ${p.scheduledWindow}' : ''}',
-                                onTap: () {
-                                  Navigator.of(ctx).pop();
-                                  _pushAndRefresh(const PickupsScreen());
-                                },
-                              ),
-                            ),
-                      ],
-                    ],
-                  ),
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
-          ),
-          if (pendingOffers.isNotEmpty || activePickups.isNotEmpty)
-            ElevatedButton(
-              style: AdaptiveButtonStyles.inlinePrimary,
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                _pushAndRefresh(
-                  activePickups.isNotEmpty
-                      ? const PickupsScreen()
-                      : const WasteListingsScreen(),
-                );
-              },
-              child: Text(
-                activePickups.isNotEmpty ? 'View Pickups' : 'Review Offers',
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _pushAndRefresh(Widget screen) async {
     await Navigator.of(context).push(PageTransitions.slideFadeRoute(screen));
     if (mounted && AuthService.instance.isAuthenticated) {
@@ -304,45 +197,9 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
       user?.city,
     ].whereType<String>().where((s) => s.trim().isNotEmpty).join(', ');
 
-    final bellButton = Stack(
-      clipBehavior: Clip.none,
-      children: [
-        IconButton(
-          tooltip: 'Household Notifications',
-          onPressed: _openNotificationsDialog,
-          icon: const Icon(Icons.notifications_outlined),
-          color: AppColors.textPrimary,
-          style: IconButton.styleFrom(
-            backgroundColor: Colors.white,
-            side: const BorderSide(color: AppColors.borderLight),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        ),
-        if (_notificationCount > 0)
-          Positioned(
-            top: 4,
-            right: 4,
-            child: IgnorePointer(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.error,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  '$_notificationCount',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: AppTypography.of(context).statusChip,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
+    const bellButton = NotificationBadgeButton(
+      tooltip: 'Household Notifications',
+      outlined: false,
     );
 
     final avatarButton = Semantics(
@@ -441,11 +298,15 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                                 color: AppColors.textSecondary,
                               ),
                               const SizedBox(width: 4),
-                              Text(
-                                cityArea,
-                                style: TextStyle(
-                                  fontSize: AppTypography.of(context).secondary,
-                                  color: AppColors.textSecondary,
+                              Flexible(
+                                child: Text(
+                                  cityArea,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: AppTypography.of(context).secondary,
+                                    color: AppColors.textSecondary,
+                                  ),
                                 ),
                               ),
                             ],

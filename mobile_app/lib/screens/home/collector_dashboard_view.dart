@@ -18,6 +18,7 @@ import '../../services/listing_service.dart';
 import '../../services/offline_voice_store.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/notifications/notification_badge_button.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
 import '../collector_business/collector_business_screen.dart';
@@ -186,128 +187,6 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
   List<PickupOfferModel> get _pendingOffers =>
       _offers.where((o) => o.status.toLowerCase() == 'pending').toList();
 
-  int get _notificationCount =>
-      _activePickups.length + _pendingOffers.length + _pendingVoiceOpsCount;
-
-  void _openNotificationsDialog() {
-    final activePickups = _activePickups;
-    final pendingOffers = _pendingOffers;
-
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.notifications_active_outlined, color: AppColors.primary),
-            SizedBox(width: 8),
-            Expanded(child: Text('Collector Action Queue')),
-          ],
-        ),
-        content: SizedBox(
-          width: 440,
-          child:
-              activePickups.isEmpty &&
-                  pendingOffers.isEmpty &&
-                  _pendingVoiceOpsCount == 0
-              ? const Text(
-                  'No pending pickups, awaiting offers, or queued offline voice operations right now.',
-                  style: TextStyle(color: AppColors.textSecondary),
-                )
-              : SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (_pendingVoiceOpsCount > 0) ...[
-                        _CollectorQueueRow(
-                          icon: Icons.cloud_upload_outlined,
-                          color: AppColors.warning,
-                          title: 'Offline Voice Operations Queued',
-                          subtitle:
-                              '$_pendingVoiceOpsCount spoken business record(s) awaiting sync',
-                          onTap: () {
-                            Navigator.of(ctx).pop();
-                            _pushAndRefresh(const KabadiAIScreen());
-                          },
-                        ),
-                        if (activePickups.isNotEmpty ||
-                            pendingOffers.isNotEmpty)
-                          const Divider(height: 16),
-                      ],
-                      if (activePickups.isNotEmpty) ...[
-                        Text(
-                          'Active Pickups (${activePickups.length})',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: AppTypography.of(context).body,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        ...activePickups
-                            .take(4)
-                            .map(
-                              (p) => _CollectorQueueRow(
-                                icon: Icons.local_shipping_outlined,
-                                color: AppColors.primary,
-                                title: p.listingTitle ?? 'Assigned Pickup',
-                                subtitle:
-                                    'Status: ${p.status.toUpperCase()}${p.scheduledWindow != null ? ' • ${p.scheduledWindow}' : ''}',
-                                onTap: () {
-                                  Navigator.of(ctx).pop();
-                                  _pushAndRefresh(const PickupsScreen());
-                                },
-                              ),
-                            ),
-                      ],
-                      if (pendingOffers.isNotEmpty) ...[
-                        if (activePickups.isNotEmpty) const Divider(height: 16),
-                        Text(
-                          'Pending Offers (${pendingOffers.length})',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: AppTypography.of(context).body,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        ...pendingOffers
-                            .take(4)
-                            .map(
-                              (o) => _CollectorQueueRow(
-                                icon: Icons.local_offer_outlined,
-                                color: AppColors.accent,
-                                title: o.listingTitle ?? 'Household Listing',
-                                subtitle:
-                                    'Offered INR ${o.offeredRatePerKg.toStringAsFixed(2)}/kg',
-                                onTap: () {
-                                  Navigator.of(ctx).pop();
-                                  _pushAndRefresh(const WasteListingsScreen());
-                                },
-                              ),
-                            ),
-                      ],
-                    ],
-                  ),
-                ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
-          ),
-          if (activePickups.isNotEmpty)
-            ElevatedButton(
-              style: AdaptiveButtonStyles.inlinePrimary,
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                _pushAndRefresh(const PickupsScreen());
-              },
-              child: const Text('Open Pickups'),
-            ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final user = AuthService.instance.currentUser;
@@ -461,40 +340,10 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
                   : const Icon(Icons.sync_rounded, size: 18),
               label: Text(_isSyncingPickups ? 'Syncing...' : 'Sync Pickups'),
             ),
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                IconButton.outlined(
-                  tooltip: 'Action Queue & Notifications',
-                  onPressed: _openNotificationsDialog,
-                  icon: const Icon(Icons.notifications_outlined),
-                ),
-                if (_notificationCount > 0)
-                  Positioned(
-                    right: -2,
-                    top: -2,
-                    child: IgnorePointer(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.error,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '$_notificationCount',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: AppTypography.of(context).statusChip,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            NotificationBadgeButton(
+              tooltip: 'Action Queue & Notifications',
+              extraBadgeCount: _pendingVoiceOpsCount,
+              onOpenOfflineVoice: () => _pushAndRefresh(const KabadiAIScreen()),
             ),
             IconButton.outlined(
               tooltip: 'Refresh Collector Dashboard',

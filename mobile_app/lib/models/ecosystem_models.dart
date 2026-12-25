@@ -1,3 +1,5 @@
+import 'location_model.dart';
+
 /// Financial settlement transaction returned by /api/v1/pickups/transactions.
 class TransactionModel {
   final String id;
@@ -175,6 +177,10 @@ class RecyclerProfileModel {
   final String facilityName;
   final String? city;
   final String? area;
+  final String? addressLine;
+  final double? latitude;
+  final double? longitude;
+  final double? distanceKm;
   final List<String> acceptedCategories;
   final String? operatingHours;
   final bool doorstepPickup;
@@ -190,6 +196,10 @@ class RecyclerProfileModel {
     required this.facilityName,
     this.city,
     this.area,
+    this.addressLine,
+    this.latitude,
+    this.longitude,
+    this.distanceKm,
     this.acceptedCategories = const [],
     this.operatingHours,
     this.doorstepPickup = true,
@@ -200,6 +210,25 @@ class RecyclerProfileModel {
     this.licenseNumber,
   });
 
+  bool get hasCoordinates => latitude != null && longitude != null;
+
+  KabadiMapMarkerData toMapMarkerData() {
+    final areaCity = [
+      area,
+      city,
+    ].whereType<String>().where((s) => s.trim().isNotEmpty).join(', ');
+    return KabadiMapMarkerData(
+      id: id,
+      title: facilityName,
+      subtitle: areaCity.isNotEmpty ? areaCity : 'Recycler Facility',
+      roleTag: 'recycler',
+      latitude: latitude,
+      longitude: longitude,
+      locationPrecision: hasCoordinates ? 'exact' : 'none',
+      distanceKm: distanceKm,
+    );
+  }
+
   factory RecyclerProfileModel.fromJson(Map<String, dynamic> json) {
     final rawCats = json['accepted_categories'];
     final isVer = (json['is_verified'] as bool?) ?? false;
@@ -209,6 +238,10 @@ class RecyclerProfileModel {
       facilityName: (json['facility_name'] ?? '').toString(),
       city: json['city'] as String?,
       area: json['area'] as String?,
+      addressLine: json['address_line'] as String?,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      distanceKm: (json['distance_km'] as num?)?.toDouble(),
       acceptedCategories: rawCats is List
           ? rawCats.map((e) => e.toString()).toList()
           : const [],
@@ -684,6 +717,9 @@ class MatchedRecyclerModel {
   final String facilityName;
   final String? city;
   final String? area;
+  final double? latitude;
+  final double? longitude;
+  final double? distanceKm;
   final List<String> acceptedCategories;
   final String? operatingHours;
   final bool doorstepPickup;
@@ -697,6 +733,9 @@ class MatchedRecyclerModel {
     required this.facilityName,
     this.city,
     this.area,
+    this.latitude,
+    this.longitude,
+    this.distanceKm,
     this.acceptedCategories = const [],
     this.operatingHours,
     this.doorstepPickup = false,
@@ -712,6 +751,9 @@ class MatchedRecyclerModel {
       facilityName: (json['facility_name'] ?? '').toString(),
       city: json['city'] as String?,
       area: json['area'] as String?,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      distanceKm: (json['distance_km'] as num?)?.toDouble(),
       acceptedCategories:
           (json['accepted_categories'] as List?)
               ?.map((e) => e.toString())
