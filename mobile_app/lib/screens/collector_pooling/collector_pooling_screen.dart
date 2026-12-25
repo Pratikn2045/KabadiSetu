@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_constants.dart';
 import '../../models/collector_business_models.dart';
 import '../../models/collector_pooling_models.dart';
 import '../../services/auth_service.dart';
 import '../../services/collector_business_service.dart';
 import '../../services/collector_pooling_service.dart';
 import '../../services/ecosystem_service.dart';
+import '../../widgets/animated_primitives.dart';
 import '../../widgets/responsive_layout.dart';
 
 class CollectorPoolingScreen extends StatefulWidget {
@@ -36,19 +38,9 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
   bool _loadingDesktopPool = false;
   final TextEditingController _desktopInviteCtrl = TextEditingController();
 
-  static const _inlinePrimaryStyle = ButtonStyle(
-    minimumSize: WidgetStatePropertyAll(Size(0, 40)),
-    padding: WidgetStatePropertyAll(
-      EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-    ),
-  );
+  static const _inlinePrimaryStyle = AdaptiveButtonStyles.inlinePrimary;
 
-  static const _inlineOutlinedStyle = ButtonStyle(
-    minimumSize: WidgetStatePropertyAll(Size(0, 40)),
-    padding: WidgetStatePropertyAll(
-      EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    ),
-  );
+  static const _inlineOutlinedStyle = AdaptiveButtonStyles.inlineOutlined;
 
   @override
   void initState() {
@@ -153,7 +145,7 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
       child: Text(
         label.toUpperCase(),
         style: TextStyle(
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           color: color,
         ),
@@ -175,68 +167,70 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
     final created = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Create Collector Group'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Group Name *',
-                    hintText: 'e.g. East Delhi PET Collective',
-                  ),
+        builder: (ctx, setDialogState) => ResponsiveDialog(
+          title: 'Create Collector Group',
+          disposeOnUnmount: [nameCtrl, descCtrl, cityCtrl, areaCtrl],
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Group Name *',
+                  hintText: 'e.g. East Delhi PET Collective',
                 ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: primaryMaterial,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Primary Material Focus',
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'plastic',
-                      child: Text('Plastic', overflow: TextOverflow.ellipsis),
-                    ),
-                    DropdownMenuItem(
-                      value: 'paper',
-                      child: Text('Paper', overflow: TextOverflow.ellipsis),
-                    ),
-                    DropdownMenuItem(
-                      value: 'metal',
-                      child: Text('Metal', overflow: TextOverflow.ellipsis),
-                    ),
-                    DropdownMenuItem(
-                      value: 'glass',
-                      child: Text('Glass', overflow: TextOverflow.ellipsis),
-                    ),
-                    DropdownMenuItem(
-                      value: 'cardboard',
-                      child: Text('Cardboard', overflow: TextOverflow.ellipsis),
-                    ),
-                  ],
-                  onChanged: (v) => setDialogState(() => primaryMaterial = v),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: primaryMaterial,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Primary Material Focus',
                 ),
-                const SizedBox(height: 10),
-                TextField(
+                items: const [
+                  DropdownMenuItem(
+                    value: 'plastic',
+                    child: Text('Plastic', overflow: TextOverflow.ellipsis),
+                  ),
+                  DropdownMenuItem(
+                    value: 'paper',
+                    child: Text('Paper', overflow: TextOverflow.ellipsis),
+                  ),
+                  DropdownMenuItem(
+                    value: 'metal',
+                    child: Text('Metal', overflow: TextOverflow.ellipsis),
+                  ),
+                  DropdownMenuItem(
+                    value: 'glass',
+                    child: Text('Glass', overflow: TextOverflow.ellipsis),
+                  ),
+                  DropdownMenuItem(
+                    value: 'cardboard',
+                    child: Text('Cardboard', overflow: TextOverflow.ellipsis),
+                  ),
+                ],
+                onChanged: (v) => setDialogState(() => primaryMaterial = v),
+              ),
+              const SizedBox(height: 12),
+              AdaptiveFormPair(
+                gap: 10,
+                splitMinWidth: 420,
+                first: TextField(
                   controller: cityCtrl,
                   decoration: const InputDecoration(labelText: 'City'),
                 ),
-                const SizedBox(height: 10),
-                TextField(
+                second: TextField(
                   controller: areaCtrl,
                   decoration: const InputDecoration(labelText: 'Area / Zone'),
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Description'),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: descCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Description'),
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -302,147 +296,142 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
     final created = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Create Scrap Pool'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: selectedGroupId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Collector Group *'),
-                  items: activeGroups
-                      .map(
-                        (g) => DropdownMenuItem(
-                          value: g.id,
-                          child: Text(g.name, overflow: TextOverflow.ellipsis),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setDialogState(() => selectedGroupId = v);
-                  },
+        builder: (ctx, setDialogState) => ResponsiveDialog(
+          title: 'Create Scrap Pool',
+          disposeOnUnmount: [
+            titleCtrl,
+            gradeCtrl,
+            targetCtrl,
+            thresholdCtrl,
+            notesCtrl,
+          ],
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: selectedGroupId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Collector Group *'),
+                items: activeGroups
+                    .map(
+                      (g) => DropdownMenuItem(
+                        value: g.id,
+                        child: Text(g.name, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setDialogState(() => selectedGroupId = v);
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Pool Title *',
+                  hintText: 'e.g. Clean PET Bottles Batch',
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Pool Title *',
-                    hintText: 'e.g. Clean PET Bottles Batch',
-                  ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: material,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Material *'),
+                items: const [
+                  DropdownMenuItem(value: 'plastic', child: Text('Plastic')),
+                  DropdownMenuItem(value: 'paper', child: Text('Paper')),
+                  DropdownMenuItem(value: 'metal', child: Text('Metal')),
+                  DropdownMenuItem(value: 'glass', child: Text('Glass')),
+                  DropdownMenuItem(value: 'cardboard', child: Text('Cardboard')),
+                ],
+                onChanged: (v) {
+                  if (v != null) setDialogState(() => material = v);
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: gradeCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Material Grade (optional)',
+                  hintText: 'e.g. pet_clear, occ_11',
                 ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: material,
+              ),
+              const SizedBox(height: 12),
+              AdaptiveFormPair(
+                gap: 10,
+                splitMinWidth: 420,
+                first: DropdownButtonFormField<String>(
+                  initialValue: quality,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Material *'),
+                  decoration: const InputDecoration(labelText: 'Quality'),
                   items: const [
-                    DropdownMenuItem(value: 'plastic', child: Text('Plastic')),
-                    DropdownMenuItem(value: 'paper', child: Text('Paper')),
-                    DropdownMenuItem(value: 'metal', child: Text('Metal')),
-                    DropdownMenuItem(value: 'glass', child: Text('Glass')),
-                    DropdownMenuItem(value: 'cardboard', child: Text('Cardboard')),
+                    DropdownMenuItem(
+                      value: 'any',
+                      child: Text('Any', overflow: TextOverflow.ellipsis),
+                    ),
+                    DropdownMenuItem(
+                      value: 'clean',
+                      child: Text('Clean', overflow: TextOverflow.ellipsis),
+                    ),
+                    DropdownMenuItem(
+                      value: 'mixed',
+                      child: Text('Mixed', overflow: TextOverflow.ellipsis),
+                    ),
                   ],
                   onChanged: (v) {
-                    if (v != null) setDialogState(() => material = v);
+                    if (v != null) setDialogState(() => quality = v);
                   },
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: gradeCtrl,
+                second: DropdownButtonFormField<String>(
+                  initialValue: unit,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Unit'),
+                  items: const [
+                    DropdownMenuItem(value: 'kg', child: Text('kg')),
+                    DropdownMenuItem(value: 'ton', child: Text('ton')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setDialogState(() => unit = v);
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+              AdaptiveFormPair(
+                gap: 10,
+                splitMinWidth: 420,
+                first: TextField(
+                  controller: thresholdCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
-                    labelText: 'Material Grade (optional)',
-                    hintText: 'e.g. pet_clear, occ_11',
+                    labelText: 'Min Threshold *',
                   ),
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: quality,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Quality'),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'any',
-                            child: Text('Any', overflow: TextOverflow.ellipsis),
-                          ),
-                          DropdownMenuItem(
-                            value: 'clean',
-                            child: Text('Clean', overflow: TextOverflow.ellipsis),
-                          ),
-                          DropdownMenuItem(
-                            value: 'mixed',
-                            child: Text('Mixed', overflow: TextOverflow.ellipsis),
-                          ),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) setDialogState(() => quality = v);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: unit,
-                        isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Unit'),
-                        items: const [
-                          DropdownMenuItem(value: 'kg', child: Text('kg')),
-                          DropdownMenuItem(value: 'ton', child: Text('ton')),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) setDialogState(() => unit = v);
-                        },
-                      ),
-                    ),
-                  ],
+                second: TextField(
+                  controller: targetCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Target Qty *',
+                  ),
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: thresholdCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Min Threshold *',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: targetCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Target Qty *',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: openImmediately,
-                  onChanged: (v) =>
-                      setDialogState(() => openImmediately = v ?? true),
-                  title: const Text('Open immediately for contributions'),
-                ),
-                TextField(
-                  controller: notesCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Notes'),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: openImmediately,
+                onChanged: (v) =>
+                    setDialogState(() => openImmediately = v ?? true),
+                title: const Text('Open immediately for contributions'),
+              ),
+              TextField(
+                controller: notesCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Notes'),
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -1876,24 +1865,30 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
           ),
           Expanded(
             child: _pools.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.inventory_2_outlined,
-                            size: 48,
-                            color: AppColors.textSecondary,
+                ? RefreshIndicator(
+                    onRefresh: _loadAll,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: const [
+                        Padding(
+                          padding: EdgeInsets.all(32),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.inventory_2_outlined,
+                                size: 48,
+                                color: AppColors.textSecondary,
+                              ),
+                              SizedBox(height: 10),
+                              Text(
+                                'No scrap pools match this filter.',
+                                style: TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                            ],
                           ),
-                          SizedBox(height: 10),
-                          Text(
-                            'No scrap pools match this filter.',
-                            style: TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   )
                 : isDesktop
@@ -2281,7 +2276,13 @@ class _CollectorPoolingScreenState extends State<CollectorPoolingScreen>
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Padding(
+              padding: EdgeInsets.all(AppConstants.spacingLg),
+              child: ResponsivePageContainer(
+                desktopMaxWidth: AppConstants.desktopMaxWidth,
+                child: SkeletonCardList(itemCount: 4, cardHeight: 112),
+              ),
+            )
           : _error != null
               ? Center(
                   child: Padding(

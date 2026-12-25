@@ -119,9 +119,9 @@ class ValuationResultCard extends StatelessWidget {
                 const Text(
                   'Estimated Total Value',
                   style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.accent,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.accentOnPrimary,
                   ),
                 ),
                 const SizedBox(height: 6),

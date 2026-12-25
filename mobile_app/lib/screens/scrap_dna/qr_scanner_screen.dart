@@ -10,22 +10,45 @@ class QrScannerScreen extends StatefulWidget {
   State<QrScannerScreen> createState() => _QrScannerScreenState();
 }
 
-class _QrScannerScreenState extends State<QrScannerScreen> {
-  final MobileScannerController _controller = MobileScannerController();
+class _QrScannerScreenState extends State<QrScannerScreen>
+    with WidgetsBindingObserver {
+  final MobileScannerController _controller = MobileScannerController(
+    detectionSpeed: DetectionSpeed.noDuplicates,
+    formats: const [BarcodeFormat.qrCode],
+  );
   bool _hasPopped = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      _controller.stop();
+    } else if (state == AppLifecycleState.resumed && !_hasPopped) {
+      _controller.start();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
   }
 
-  void _onDetect(BarcodeCapture capture) {
+  Future<void> _onDetect(BarcodeCapture capture) async {
     if (_hasPopped) return;
     for (final barcode in capture.barcodes) {
       final raw = barcode.rawValue?.trim();
       if (raw != null && raw.isNotEmpty) {
         _hasPopped = true;
+        await _controller.stop().catchError((_) {});
+        if (!mounted) return;
         Navigator.of(context).pop(raw);
         return;
       }
@@ -39,6 +62,18 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
         title: const Text('Scan ScrapDNA QR'),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            tooltip: 'Toggle Flash',
+            onPressed: _controller.toggleTorch,
+            icon: const Icon(Icons.flash_on_rounded),
+          ),
+          IconButton(
+            tooltip: 'Switch Camera',
+            onPressed: _controller.switchCamera,
+            icon: const Icon(Icons.cameraswitch_outlined),
+          ),
+        ],
       ),
       body: Stack(
         children: [
@@ -73,16 +108,31 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
               );
             },
           ),
+          Center(
+            child: IgnorePointer(
+              child: Container(
+                width: 220,
+                height: 220,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppColors.accent, width: 2.5),
+                ),
+              ),
+            ),
+          ),
           Align(
             alignment: Alignment.bottomCenter,
             child: Container(
               width: double.infinity,
-              color: Colors.black.withValues(alpha: 0.65),
+              color: Colors.black.withValues(alpha: 0.72),
               padding: const EdgeInsets.all(16),
-              child: const Text(
-                'Point the camera at a ScrapDNA QR tag, or navigate back to enter code manually.',
-                style: TextStyle(color: Colors.white, fontSize: 12.5),
-                textAlign: TextAlign.center,
+              child: const SafeArea(
+                top: false,
+                child: Text(
+                  'Point the camera at a ScrapDNA QR tag, or navigate back to enter code manually.',
+                  style: TextStyle(color: Colors.white, fontSize: 13),
+                  textAlign: TextAlign.center,
+                ),
               ),
             ),
           ),

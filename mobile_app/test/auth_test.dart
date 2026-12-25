@@ -211,7 +211,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.text('Aarav Mehta'), findsOneWidget);
+      expect(find.text('Aarav Mehta'), findsWidgets);
 
       await tester.tap(find.byIcon(Icons.person_outline));
       await tester.pumpAndSettle();
@@ -288,7 +288,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.text('Guest Explorer'), findsOneWidget);
+      expect(find.text('Guest Explorer'), findsWidgets);
       expect(AuthService.instance.currentUser?.isGuest, isTrue);
     });
   });

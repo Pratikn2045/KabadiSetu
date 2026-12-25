@@ -6,6 +6,7 @@ import '../../models/ecosystem_models.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
+import '../../widgets/animated_primitives.dart';
 import '../../widgets/responsive_layout.dart';
 import 'qr_scanner_screen.dart';
 
@@ -192,11 +193,13 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
     ];
     String chosen = stages.first;
     final notesCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
+    final res = await showDialog<({String stage, String notes})>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Record Custody Checkpoint'),
+        builder: (ctx, setDlg) => ResponsiveDialog(
+          title: 'Record Custody Checkpoint',
+          maxWidth: 440,
+          disposeOnUnmount: [notesCtrl],
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -210,7 +213,7 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
                   if (v != null) setDlg(() => chosen = v);
                 },
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               TextField(
                 controller: notesCtrl,
                 decoration: const InputDecoration(
@@ -221,25 +224,28 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
+              onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
               style: AdaptiveButtonStyles.inlinePrimary,
-              onPressed: () => Navigator.of(ctx).pop(true),
+              onPressed: () => Navigator.of(ctx).pop((
+                stage: chosen,
+                notes: notesCtrl.text.trim(),
+              )),
               child: const Text('Save Checkpoint'),
             ),
           ],
         ),
       ),
     );
-    if (ok != true || !mounted) return;
+    if (res == null || !mounted) return;
     setState(() => _busy = true);
     try {
       final updated = await _service.appendScrapDnaEvent(
         passportCode: _passport!.passportCode,
-        stage: chosen,
-        notes: notesCtrl.text.trim(),
+        stage: res.stage,
+        notes: res.notes,
       );
       if (!mounted) return;
       setState(() {
@@ -253,7 +259,6 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
         _busy = false;
       });
     }
-    notesCtrl.dispose();
   }
 
   Future<void> _transferCustody() async {
@@ -264,67 +269,73 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
     const transferStages = ['transferred', 'received_by_recycler'];
     String stage = transferStages.first;
 
-    final ok = await showDialog<bool>(
+    final res = await showDialog<
+      ({String custodian, String stage, String location, String notes})
+    >(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Transfer ScrapDNA Custody'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: custodianCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'New Custodian User ID',
-                    hintText: 'Recipient user ID',
-                  ),
+        builder: (ctx, setDlg) => ResponsiveDialog(
+          title: 'Transfer ScrapDNA Custody',
+          maxWidth: 460,
+          disposeOnUnmount: [custodianCtrl, locationCtrl, notesCtrl],
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: custodianCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'New Custodian User ID',
+                  hintText: 'Recipient user ID',
                 ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: stage,
-                  isExpanded: true,
-                  items: transferStages
-                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setDlg(() => stage = v);
-                  },
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: stage,
+                isExpanded: true,
+                items: transferStages
+                    .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setDlg(() => stage = v);
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: locationCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Handover Location (optional)',
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: locationCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Handover Location (optional)',
-                  ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: notesCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Handover Notes (optional)',
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: notesCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Handover Notes (optional)',
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
+              onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
               style: AdaptiveButtonStyles.inlinePrimary,
-              onPressed: () => Navigator.of(ctx).pop(true),
+              onPressed: () => Navigator.of(ctx).pop((
+                custodian: custodianCtrl.text.trim(),
+                stage: stage,
+                location: locationCtrl.text.trim(),
+                notes: notesCtrl.text.trim(),
+              )),
               child: const Text('Confirm Transfer'),
             ),
           ],
         ),
       ),
     );
-    if (ok != true || !mounted) return;
-    final targetId = custodianCtrl.text.trim();
-    if (targetId.isEmpty) {
+    if (res == null || !mounted) return;
+    if (res.custodian.isEmpty) {
       setState(() => _statusMessage = 'Enter the recipient custodian user ID.');
       return;
     }
@@ -335,10 +346,10 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
     try {
       final updated = await _service.transferScrapDnaCustody(
         passportCode: _passport!.passportCode,
-        toCustodianId: targetId,
-        stage: stage,
-        location: locationCtrl.text.trim(),
-        notes: notesCtrl.text.trim(),
+        toCustodianId: res.custodian,
+        stage: res.stage,
+        location: res.location,
+        notes: res.notes,
       );
       if (!mounted) return;
       setState(() {
@@ -369,11 +380,13 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
     final titleCtrl = TextEditingController(text: 'Weighment Photo');
     final notesCtrl = TextEditingController();
 
-    final proceed = await showDialog<bool>(
+    final res = await showDialog<({String type, String title, String notes})>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Attach Lifecycle Evidence'),
+        builder: (ctx, setDlg) => ResponsiveDialog(
+          title: 'Attach Lifecycle Evidence',
+          maxWidth: 460,
+          disposeOnUnmount: [titleCtrl, notesCtrl],
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -393,12 +406,12 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
                   if (v != null) setDlg(() => chosenType = v);
                 },
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               TextField(
                 controller: titleCtrl,
                 decoration: const InputDecoration(labelText: 'Evidence Title'),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               TextField(
                 controller: notesCtrl,
                 decoration: const InputDecoration(labelText: 'Notes (optional)'),
@@ -407,19 +420,23 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
+              onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
               style: AdaptiveButtonStyles.inlinePrimary,
-              onPressed: () => Navigator.of(ctx).pop(true),
+              onPressed: () => Navigator.of(ctx).pop((
+                type: chosenType,
+                title: titleCtrl.text.trim(),
+                notes: notesCtrl.text.trim(),
+              )),
               child: const Text('Choose Photo'),
             ),
           ],
         ),
       ),
     );
-    if (proceed != true || !mounted) return;
+    if (res == null || !mounted) return;
 
     final picker = ImagePicker();
     final picked = await picker.pickImage(source: ImageSource.gallery);
@@ -430,11 +447,11 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
     try {
       final updated = await _service.uploadScrapDnaEvidence(
         passportCode: _passport!.passportCode,
-        evidenceType: chosenType,
-        title: titleCtrl.text.trim().isEmpty ? chosenType : titleCtrl.text.trim(),
+        evidenceType: res.type,
+        title: res.title.isEmpty ? res.type : res.title,
         bytes: bytes,
         filename: picked.name,
-        notes: notesCtrl.text.trim(),
+        notes: res.notes,
       );
       if (!mounted) return;
       setState(() {
@@ -448,8 +465,6 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
         _busy = false;
       });
     }
-    titleCtrl.dispose();
-    notesCtrl.dispose();
   }
 
   Future<void> _recordProcessingConfirmation() async {
@@ -466,11 +481,13 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
     final weightCtrl = TextEditingController();
     final notesCtrl = TextEditingController();
 
-    final ok = await showDialog<bool>(
+    final res = await showDialog<({String stage, String weight, String notes})>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Recycler Processing Confirmation'),
+        builder: (ctx, setDlg) => ResponsiveDialog(
+          title: 'Recycler Processing Confirmation',
+          maxWidth: 460,
+          disposeOnUnmount: [weightCtrl, notesCtrl],
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -490,7 +507,7 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
                   if (v != null) setDlg(() => chosen = v);
                 },
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               TextField(
                 controller: weightCtrl,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -498,7 +515,7 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
                   labelText: 'Measured Facility Weight (kg, optional)',
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               TextField(
                 controller: notesCtrl,
                 decoration: const InputDecoration(
@@ -509,27 +526,31 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
+              onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
               style: AdaptiveButtonStyles.inlinePrimary,
-              onPressed: () => Navigator.of(ctx).pop(true),
+              onPressed: () => Navigator.of(ctx).pop((
+                stage: chosen,
+                weight: weightCtrl.text.trim(),
+                notes: notesCtrl.text.trim(),
+              )),
               child: const Text('Confirm Stage'),
             ),
           ],
         ),
       ),
     );
-    if (ok != true || !mounted) return;
+    if (res == null || !mounted) return;
     setState(() => _busy = true);
     try {
       final updated = await _service.updateScrapDnaProcessing(
         passportCode: _passport!.passportCode,
-        processingStatus: chosen,
-        measuredWeightKg: weightCtrl.text.trim(),
+        processingStatus: res.stage,
+        measuredWeightKg: res.weight,
         claimLevel: 'declared_by_recycler',
-        notes: notesCtrl.text.trim(),
+        notes: res.notes,
       );
       if (!mounted) return;
       setState(() {
@@ -543,8 +564,6 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
         _busy = false;
       });
     }
-    weightCtrl.dispose();
-    notesCtrl.dispose();
   }
 
   Future<void> _adminAuditDialog() async {
@@ -553,11 +572,15 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
     String claimChoice = 'independently_certified';
     final notesCtrl = TextEditingController();
 
-    final ok = await showDialog<bool>(
+    final res = await showDialog<
+      ({String status, String claim, String notes})
+    >(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Admin Independent Audit'),
+        builder: (ctx, setDlg) => ResponsiveDialog(
+          title: 'Admin Independent Audit',
+          maxWidth: 460,
+          disposeOnUnmount: [notesCtrl],
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -574,7 +597,7 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
                   if (v != null) setDlg(() => statusChoice = v);
                 },
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: claimChoice,
                 isExpanded: true,
@@ -587,7 +610,7 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
                   if (v != null) setDlg(() => claimChoice = v);
                 },
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               TextField(
                 controller: notesCtrl,
                 decoration: const InputDecoration(labelText: 'Audit Rationale (required)'),
@@ -596,20 +619,24 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
+              onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
               style: AdaptiveButtonStyles.inlinePrimary,
-              onPressed: () => Navigator.of(ctx).pop(true),
+              onPressed: () => Navigator.of(ctx).pop((
+                status: statusChoice,
+                claim: claimChoice,
+                notes: notesCtrl.text.trim(),
+              )),
               child: const Text('Record Audit'),
             ),
           ],
         ),
       ),
     );
-    if (ok != true || !mounted) return;
-    if (notesCtrl.text.trim().length < 3) {
+    if (res == null || !mounted) return;
+    if (res.notes.length < 3) {
       setState(() => _statusMessage = 'Audit rationale must be at least 3 characters.');
       return;
     }
@@ -617,9 +644,9 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
     try {
       final updated = await _service.adminAuditScrapDna(
         passportCode: _passport!.passportCode,
-        verificationStatus: statusChoice,
-        processingClaimLevel: claimChoice,
-        notes: notesCtrl.text.trim(),
+        verificationStatus: res.status,
+        processingClaimLevel: res.claim,
+        notes: res.notes,
       );
       if (!mounted) return;
       setState(() {
@@ -733,25 +760,20 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _categoryCtrl,
-                          decoration: const InputDecoration(labelText: 'Material'),
-                        ),
+                  AdaptiveFormPair(
+                    gap: 10,
+                    splitMinWidth: 400,
+                    first: TextField(
+                      controller: _categoryCtrl,
+                      decoration: const InputDecoration(labelText: 'Material'),
+                    ),
+                    second: TextField(
+                      controller: _weightCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: _weightCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(labelText: 'Weight (kg)'),
-                        ),
-                      ),
-                    ],
+                      decoration: const InputDecoration(labelText: 'Weight (kg)'),
+                    ),
                   ),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
@@ -1015,7 +1037,7 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
                         leading: const Icon(Icons.description_outlined, color: AppColors.primary),
                         title: Text('${ev.title} (${ev.evidenceType.replaceAll('_', ' ')})'),
                         subtitle: Text(
-                          'SHA-256: ${ev.sha256Digest.substring(0, 12)}... • ${(ev.fileSizeBytes / 1024).toStringAsFixed(1)} KB • ${ev.isPrivate ? "Private" : "Public"}',
+                          'SHA-256: ${ev.sha256Digest.length > 12 ? '${ev.sha256Digest.substring(0, 12)}...' : ev.sha256Digest} • ${(ev.fileSizeBytes / 1024).toStringAsFixed(1)} KB • ${ev.isPrivate ? "Private" : "Public"}',
                         ),
                       ),
                     ),
@@ -1043,7 +1065,8 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
                           ev.location,
                           ev.notes,
                           if (ev.recordedQuantity != null) '${ev.recordedQuantity} ${_passport!.unit}',
-                          if (ev.eventHash != null) 'hash:${ev.eventHash!.substring(0, 10)}',
+                          if (ev.eventHash != null)
+                            'hash:${ev.eventHash!.length > 10 ? ev.eventHash!.substring(0, 10) : ev.eventHash}',
                         ].where((s) => s != null && s.isNotEmpty).join(' • '),
                       ),
                     ),
@@ -1058,31 +1081,50 @@ class _ScrapDnaScreenState extends State<ScrapDnaScreen> {
       appBar: AppBar(title: const Text('ScrapDNA QR Passport')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
+          padding: const EdgeInsets.fromLTRB(
+            0,
+            AppConstants.spacingMd,
+            0,
+            AppConstants.floatingOverlayBottomClearance,
+          ),
           child: ResponsivePageContainer(
             desktopMaxWidth: 1320,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                if (constraints.maxWidth >= 880) {
-                  return ResponsiveSplitView(
-                    primaryFlex: 5,
-                    secondaryFlex: 6,
-                    splitMinWidth: 880,
-                    primary: actionsPanel,
-                    secondary: passportInspector,
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    actionsPanel,
-                    if (_passport != null) ...[
-                      const SizedBox(height: 14),
-                      passportInspector,
-                    ],
-                  ],
-                );
-              },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_busy) ...[
+                  const ClipRRect(
+                    borderRadius: BorderRadius.all(Radius.circular(4)),
+                    child: LinearProgressIndicator(minHeight: 3),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                FadeSlideEntrance(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth >= 880) {
+                        return ResponsiveSplitView(
+                          primaryFlex: 5,
+                          secondaryFlex: 6,
+                          splitMinWidth: 880,
+                          primary: actionsPanel,
+                          secondary: passportInspector,
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          actionsPanel,
+                          if (_passport != null) ...[
+                            const SizedBox(height: 14),
+                            passportInspector,
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
         ),

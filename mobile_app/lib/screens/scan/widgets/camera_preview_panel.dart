@@ -18,6 +18,7 @@ class CameraPreviewPanel extends StatefulWidget {
   final VoidCallback onFallbackToGallery;
   final VoidCallback onCloseCamera;
   final CamerasLoader? camerasLoader;
+  final bool isActiveTab;
 
   /// Optional test preview child allowing responsive widget verification of the
   /// viewfinder frame and controls without live hardware camera channels.
@@ -29,6 +30,7 @@ class CameraPreviewPanel extends StatefulWidget {
     required this.onFallbackToGallery,
     required this.onCloseCamera,
     this.camerasLoader,
+    this.isActiveTab = true,
     this.previewOverride,
   });
 
@@ -52,6 +54,7 @@ class _CameraPreviewPanelState extends State<CameraPreviewPanel>
   _CameraInitState _initState = _CameraInitState.loading;
   String? _statusMessage;
   bool _isCapturing = false;
+  bool _pausedByLifecycle = false;
   FlashMode _flashMode = FlashMode.off;
 
   @override
@@ -60,8 +63,29 @@ class _CameraPreviewPanelState extends State<CameraPreviewPanel>
     WidgetsBinding.instance.addObserver(this);
     if (widget.previewOverride != null) {
       _initState = _CameraInitState.ready;
-    } else {
+    } else if (widget.isActiveTab) {
       _initializeCamera();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant CameraPreviewPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.previewOverride != null) return;
+    if (oldWidget.isActiveTab && !widget.isActiveTab) {
+      final controller = _controller;
+      _controller = null;
+      controller?.dispose();
+      _pausedByLifecycle = true;
+    } else if (!oldWidget.isActiveTab &&
+        widget.isActiveTab &&
+        _pausedByLifecycle) {
+      _pausedByLifecycle = false;
+      if (_cameras.isNotEmpty) {
+        _startCameraAt(_selectedCameraIndex);
+      } else {
+        _initializeCamera();
+      }
     }
   }
 
@@ -74,14 +98,22 @@ class _CameraPreviewPanelState extends State<CameraPreviewPanel>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) return;
-
-    if (state == AppLifecycleState.inactive) {
-      controller.dispose();
-      _controller = null;
-    } else if (state == AppLifecycleState.resumed) {
-      _startCameraAt(_selectedCameraIndex);
+    if (widget.previewOverride != null || !widget.isActiveTab) return;
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      final controller = _controller;
+      if (controller != null) {
+        _pausedByLifecycle = true;
+        _controller = null;
+        controller.dispose();
+      }
+    } else if (state == AppLifecycleState.resumed && _pausedByLifecycle) {
+      _pausedByLifecycle = false;
+      if (_cameras.isNotEmpty) {
+        _startCameraAt(_selectedCameraIndex);
+      } else {
+        _initializeCamera();
+      }
     }
   }
 
@@ -401,30 +433,40 @@ class _CameraPreviewPanelState extends State<CameraPreviewPanel>
             ? 4 / 3
             : (controller != null && controller.value.aspectRatio > 0
                 ? (kIsWeb
-                    ? 4 / 3
-                    : (1 / controller.value.aspectRatio).clamp(0.7, 1.35))
+                    ? controller.value.aspectRatio.clamp(1.1, 1.78)
+                    : (1 / controller.value.aspectRatio).clamp(0.75, 1.35))
                 : 4 / 3);
+        final previewW = controller?.value.previewSize?.width ?? 640;
+        final previewH = controller?.value.previewSize?.height ?? 480;
+        final fittedW = kIsWeb ? previewW : previewH;
+        final fittedH = kIsWeb ? previewH : previewW;
+        final maxViewHeight = (MediaQuery.sizeOf(context).height * 0.56).clamp(
+          220.0,
+          460.0,
+        );
 
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Camera Viewfinder with subtle waste-scanning frame
-            AspectRatio(
-              aspectRatio: aspectRatio,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  widget.previewOverride ??
-                      ClipRect(
-                        child: FittedBox(
-                          fit: BoxFit.cover,
-                          child: SizedBox(
-                            width: controller!.value.previewSize?.height ?? 480,
-                            height: controller.value.previewSize?.width ?? 640,
-                            child: CameraPreview(controller),
+            // Camera Viewfinder bounded safely so controls remain visible on 360x640 phones
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxViewHeight),
+              child: AspectRatio(
+                aspectRatio: aspectRatio,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    widget.previewOverride ??
+                        ClipRect(
+                          child: FittedBox(
+                            fit: BoxFit.cover,
+                            child: SizedBox(
+                              width: fittedW,
+                              height: fittedH,
+                              child: CameraPreview(controller!),
+                            ),
                           ),
                         ),
-                      ),
 
                   // Top toolbar overlay
                   Positioned(
@@ -439,33 +481,35 @@ class _CameraPreviewPanelState extends State<CameraPreviewPanel>
                           tooltip: 'Close Camera',
                           onPressed: widget.onCloseCamera,
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.45),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.center_focus_weak_rounded,
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.45),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.center_focus_weak_rounded,
                                 size: 14,
                                 color: AppColors.accent,
                               ),
                               SizedBox(width: 6),
                               Text(
-                                'Material Frame',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
+                                  'Material Frame',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                         Row(
@@ -519,6 +563,7 @@ class _CameraPreviewPanelState extends State<CameraPreviewPanel>
                   ),
                 ],
               ),
+            ),
             ),
 
             // Instruction + Helper Banner cleanly separated below viewfinder

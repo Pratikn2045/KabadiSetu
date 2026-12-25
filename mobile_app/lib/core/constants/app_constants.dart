@@ -3,10 +3,17 @@ class AppConstants {
   AppConstants._();
 
   // Animation Timers
-  static const Duration splashDelay = Duration(milliseconds: 2800);
-  static const Duration animationFast = Duration(milliseconds: 250);
+  static const Duration splashDelay = Duration(milliseconds: 2600);
+  static const Duration animationFast = Duration(milliseconds: 180);
+  static const Duration animationStandard = Duration(milliseconds: 280);
   static const Duration animationMedium = Duration(milliseconds: 400);
   static const Duration animationSlow = Duration(milliseconds: 700);
+
+  // Layout & Accessibility Metrics
+  static const double desktopMaxWidth = 1360.0;
+  static const double tabletMaxWidth = 960.0;
+  static const double minTouchTarget = 48.0;
+  static const double floatingOverlayBottomClearance = 88.0;
 
   // Spacing & Dimensions
   static const double spacingXs = 4.0;

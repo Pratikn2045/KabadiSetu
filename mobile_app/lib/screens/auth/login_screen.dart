@@ -137,15 +137,15 @@ class _LoginScreenState extends State<LoginScreen> {
     bool busy = false;
     String? dialogMsg;
 
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Reset Passphrase'),
-          content: SizedBox(
-            width: 400,
-            child: SingleChildScrollView(
-              child: Column(
+    try {
+      if (mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => StatefulBuilder(
+            builder: (ctx, setDlg) => ResponsiveDialog(
+              title: 'Reset Passphrase',
+              maxWidth: 420,
+              content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -159,12 +159,16 @@ class _LoginScreenState extends State<LoginScreen> {
                   if (!tokenStep)
                     TextField(
                       controller: idCtrl,
-                      decoration: const InputDecoration(labelText: 'Email or Phone'),
+                      decoration: const InputDecoration(
+                        labelText: 'Email or Phone',
+                      ),
                     )
                   else ...[
                     TextField(
                       controller: tokenCtrl,
-                      decoration: const InputDecoration(labelText: 'Reset Token'),
+                      decoration: const InputDecoration(
+                        labelText: 'Reset Token',
+                      ),
                     ),
                     const SizedBox(height: 10),
                     TextField(
@@ -179,76 +183,83 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 8),
                     Text(
                       dialogMsg!,
-                      style: const TextStyle(fontSize: 12.5, color: AppColors.primary),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ],
                 ],
               ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => setDlg(() => tokenStep = !tokenStep),
-              child: Text(tokenStep ? 'Request Token' : 'I Have a Token'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Close'),
-            ),
-            ElevatedButton(
-              onPressed: busy
-                  ? null
-                  : () async {
-                      setDlg(() {
-                        busy = true;
-                        dialogMsg = null;
-                      });
-                      try {
-                        if (!tokenStep) {
-                          final msg = await AuthService.instance
-                              .requestPasswordReset(idCtrl.text.trim());
+              actions: [
+                TextButton(
+                  onPressed: () => setDlg(() => tokenStep = !tokenStep),
+                  child: Text(tokenStep ? 'Request Token' : 'I Have a Token'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Close'),
+                ),
+                ElevatedButton(
+                  onPressed: busy
+                      ? null
+                      : () async {
                           setDlg(() {
-                            busy = false;
-                            dialogMsg = msg;
-                            tokenStep = true;
+                            busy = true;
+                            dialogMsg = null;
                           });
-                        } else {
-                          if (newPassCtrl.text.length < 15) {
+                          try {
+                            if (!tokenStep) {
+                              final msg = await AuthService.instance
+                                  .requestPasswordReset(idCtrl.text.trim());
+                              setDlg(() {
+                                busy = false;
+                                dialogMsg = msg;
+                                tokenStep = true;
+                              });
+                            } else {
+                              if (newPassCtrl.text.length < 15) {
+                                setDlg(() {
+                                  busy = false;
+                                  dialogMsg =
+                                      'Passphrase must be at least 15 characters.';
+                                });
+                                return;
+                              }
+                              await AuthService.instance.confirmPasswordReset(
+                                token: tokenCtrl.text.trim(),
+                                newPassword: newPassCtrl.text,
+                              );
+                              if (ctx.mounted) Navigator.of(ctx).pop();
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Passphrase updated. You can now sign in.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            }
+                          } on AuthException catch (e) {
                             setDlg(() {
                               busy = false;
-                              dialogMsg = 'Passphrase must be at least 15 characters.';
+                              dialogMsg = e.message;
                             });
-                            return;
                           }
-                          await AuthService.instance.confirmPasswordReset(
-                            token: tokenCtrl.text.trim(),
-                            newPassword: newPassCtrl.text,
-                          );
-                          if (ctx.mounted) Navigator.of(ctx).pop();
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Passphrase updated. You can now sign in.'),
-                              ),
-                            );
-                          }
-                        }
-                      } on AuthException catch (e) {
-                        setDlg(() {
-                          busy = false;
-                          dialogMsg = e.message;
-                        });
-                      }
-                    },
-              child: Text(tokenStep ? 'Confirm Reset' : 'Request Reset'),
+                        },
+                  child: Text(tokenStep ? 'Confirm Reset' : 'Request Reset'),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
-    );
-    idCtrl.dispose();
-    tokenCtrl.dispose();
-    newPassCtrl.dispose();
+          ),
+        );
+      }
+    } finally {
+      idCtrl.dispose();
+      tokenCtrl.dispose();
+      newPassCtrl.dispose();
+    }
   }
 
   Future<void> _continueAsGuest() async {
@@ -616,7 +627,7 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final isDesktop = constraints.maxWidth >= 920;
+            final isDesktop = constraints.maxWidth > ScreenSize.tabletMax;
             if (!isDesktop) {
               return Center(
                 child: SingleChildScrollView(
@@ -639,7 +650,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: ResponsiveSplitView(
                     primaryFlex: 5,
                     secondaryFlex: 5,
-                    splitMinWidth: 900,
+                    splitMinWidth: 960,
                     gap: 32,
                     primary: Container(
                       padding: const EdgeInsets.all(36),
@@ -781,20 +792,31 @@ class _ModeTabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.surface : Colors.transparent,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        color: selected ? AppColors.surface : Colors.transparent,
+        borderRadius: BorderRadius.circular(AppConstants.radiusSm),
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(AppConstants.radiusSm),
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: selected ? AppColors.primary : AppColors.textSecondary,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppConstants.minTouchTarget),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: selected ? AppColors.primary : AppColors.textSecondary,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),

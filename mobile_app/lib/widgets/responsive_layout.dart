@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_constants.dart';
+import '../core/utils/motion_tokens.dart';
 import 'app_logo.dart';
 
 /// Canonical responsive viewport tiers for KabadiSetu.
@@ -38,50 +39,43 @@ class ResponsivePageContainer extends StatelessWidget {
   const ResponsivePageContainer({
     super.key,
     required this.child,
-    this.tabletMaxWidth = 960,
-    this.desktopMaxWidth = 1400,
+    this.tabletMaxWidth = AppConstants.tabletMaxWidth,
+    this.desktopMaxWidth = AppConstants.desktopMaxWidth,
     this.padding,
   });
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth.isFinite
-            ? constraints.maxWidth
-            : MediaQuery.sizeOf(context).width;
-        final size = ScreenSize.fromWidth(width);
-        final double maxWidth;
-        final EdgeInsetsGeometry resolvedPadding;
-        switch (size) {
-          case ScreenSize.mobile:
-            maxWidth = double.infinity;
-            resolvedPadding =
-                padding ?? const EdgeInsets.symmetric(horizontal: 16);
-          case ScreenSize.tablet:
-            maxWidth = tabletMaxWidth;
-            resolvedPadding =
-                padding ?? const EdgeInsets.symmetric(horizontal: 24);
-          case ScreenSize.desktop:
-            maxWidth = desktopMaxWidth;
-            resolvedPadding =
-                padding ?? const EdgeInsets.symmetric(horizontal: 24);
-        }
+    final screen = ScreenSize.of(context);
+    final double maxWidth;
+    final EdgeInsetsGeometry resolvedPadding;
+    switch (screen) {
+      case ScreenSize.mobile:
+        maxWidth = double.infinity;
+        resolvedPadding =
+            padding ?? const EdgeInsets.symmetric(horizontal: 16);
+      case ScreenSize.tablet:
+        maxWidth = tabletMaxWidth;
+        resolvedPadding =
+            padding ?? const EdgeInsets.symmetric(horizontal: 24);
+      case ScreenSize.desktop:
+        maxWidth = desktopMaxWidth;
+        resolvedPadding =
+            padding ?? const EdgeInsets.symmetric(horizontal: 24);
+    }
 
-        return Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
-            child: SizedBox(
-              width: double.infinity,
-              child: Padding(
-                padding: resolvedPadding,
-                child: child,
-              ),
-            ),
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: SizedBox(
+          width: double.infinity,
+          child: Padding(
+            padding: resolvedPadding,
+            child: child,
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -108,64 +102,57 @@ class ResponsiveGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (children.isEmpty) return const SizedBox.shrink();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth.isFinite
-            ? constraints.maxWidth
-            : MediaQuery.sizeOf(context).width;
-        final screen = ScreenSize.fromWidth(width);
-        final cols = switch (screen) {
-          ScreenSize.mobile => mobileColumns,
-          ScreenSize.tablet => tabletColumns,
-          ScreenSize.desktop => desktopColumns,
-        }
-            .clamp(1, 6);
+    final screen = ScreenSize.of(context);
+    final cols = switch (screen) {
+      ScreenSize.mobile => mobileColumns,
+      ScreenSize.tablet => tabletColumns,
+      ScreenSize.desktop => desktopColumns,
+    }
+        .clamp(1, 6);
 
-        if (cols <= 1) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                children[i],
-                if (i < children.length - 1) SizedBox(height: runSpacing),
-              ],
-            ],
-          );
-        }
+    if (cols <= 1) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            children[i],
+            if (i < children.length - 1) SizedBox(height: runSpacing),
+          ],
+        ],
+      );
+    }
 
-        final rows = <Widget>[];
-        for (var i = 0; i < children.length; i += cols) {
-          final rowChildren = <Widget>[];
-          for (var c = 0; c < cols; c++) {
-            final idx = i + c;
-            rowChildren.add(
-              Expanded(
-                child: idx < children.length
-                    ? children[idx]
-                    : const SizedBox.shrink(),
-              ),
-            );
-            if (c < cols - 1) {
-              rowChildren.add(SizedBox(width: spacing));
-            }
-          }
-          rows.add(
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: rowChildren,
-              ),
-            ),
-          );
-          if (i + cols < children.length) {
-            rows.add(SizedBox(height: runSpacing));
-          }
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: rows,
+    final rows = <Widget>[];
+    for (var i = 0; i < children.length; i += cols) {
+      final rowChildren = <Widget>[];
+      for (var c = 0; c < cols; c++) {
+        final idx = i + c;
+        rowChildren.add(
+          Expanded(
+            child: idx < children.length
+                ? children[idx]
+                : const SizedBox.shrink(),
+          ),
         );
-      },
+        if (c < cols - 1) {
+          rowChildren.add(SizedBox(width: spacing));
+        }
+      }
+      rows.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: rowChildren,
+          ),
+        ),
+      );
+      if (i + cols < children.length) {
+        rows.add(SizedBox(height: runSpacing));
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: rows,
     );
   }
 }
@@ -221,20 +208,52 @@ class ResponsiveSplitView extends StatelessWidget {
 }
 
 /// Clean scrollable desktop DataTable wrapper with uniform white card surface.
-class DesktopDataTableCard extends StatelessWidget {
+class DesktopDataTableCard extends StatefulWidget {
   final List<DataColumn> columns;
   final List<DataRow> rows;
   final double minTableWidth;
+  final String? emptyMessage;
 
   const DesktopDataTableCard({
     super.key,
     required this.columns,
     required this.rows,
     this.minTableWidth = 760,
+    this.emptyMessage,
   });
 
   @override
+  State<DesktopDataTableCard> createState() => _DesktopDataTableCardState();
+}
+
+class _DesktopDataTableCardState extends State<DesktopDataTableCard> {
+  final ScrollController _horizontalController = ScrollController();
+
+  @override
+  void dispose() {
+    _horizontalController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (widget.rows.isEmpty && widget.emptyMessage != null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+          border: Border.all(color: AppColors.borderLight),
+        ),
+        child: Text(
+          widget.emptyMessage!,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      );
+    }
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -246,24 +265,30 @@ class DesktopDataTableCard extends StatelessWidget {
         builder: (context, constraints) {
           final width = constraints.maxWidth.isFinite
               ? constraints.maxWidth
-              : minTableWidth;
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minWidth: width > minTableWidth ? width : minTableWidth,
-              ),
-              child: DataTable(
-                headingRowColor: WidgetStatePropertyAll(
-                  AppColors.surfaceVariant.withValues(alpha: 0.65),
+              : widget.minTableWidth;
+          return Scrollbar(
+            controller: _horizontalController,
+            child: SingleChildScrollView(
+              controller: _horizontalController,
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minWidth: width > widget.minTableWidth
+                      ? width
+                      : widget.minTableWidth,
                 ),
-                headingRowHeight: 48,
-                dataRowMinHeight: 54,
-                dataRowMaxHeight: 74,
-                horizontalMargin: 16,
-                columnSpacing: 20,
-                columns: columns,
-                rows: rows,
+                child: DataTable(
+                  headingRowColor: WidgetStatePropertyAll(
+                    AppColors.surfaceVariant.withValues(alpha: 0.72),
+                  ),
+                  headingRowHeight: 50,
+                  dataRowMinHeight: 54,
+                  dataRowMaxHeight: double.infinity,
+                  horizontalMargin: 16,
+                  columnSpacing: 20,
+                  columns: widget.columns,
+                  rows: widget.rows,
+                ),
               ),
             ),
           );
@@ -273,20 +298,158 @@ class DesktopDataTableCard extends StatelessWidget {
   }
 }
 
-/// Reusable inline button styles that override AppTheme's `double.infinity`
-/// minimum width so buttons sit safely inside Rows, Wraps, Toolbars, and AppBars.
+/// Shared keyboard-safe, bounded-width AlertDialog wrapper.
+class ResponsiveDialog extends StatefulWidget {
+  final String title;
+  final Widget content;
+  final List<Widget>? actions;
+  final double maxWidth;
+  final List<ChangeNotifier> disposeOnUnmount;
+
+  const ResponsiveDialog({
+    super.key,
+    required this.title,
+    required this.content,
+    this.actions,
+    this.maxWidth = 520,
+    this.disposeOnUnmount = const [],
+  });
+
+  @override
+  State<ResponsiveDialog> createState() => _ResponsiveDialogState();
+}
+
+class _ResponsiveDialogState extends State<ResponsiveDialog> {
+  @override
+  void dispose() {
+    for (final notifier in widget.disposeOnUnmount) {
+      notifier.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final boundedWidth = (screenWidth - 48).clamp(240.0, widget.maxWidth);
+    return AlertDialog(
+      title: Text(widget.title),
+      content: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: boundedWidth),
+        child: SingleChildScrollView(child: widget.content),
+      ),
+      actions: widget.actions,
+    );
+  }
+}
+
+/// Shared SafeArea + keyboard-inset bottom sheet wrapper.
+class ResponsiveBottomSheet extends StatefulWidget {
+  final Widget child;
+  final double maxWidth;
+  final double maxHeightFactor;
+  final List<ChangeNotifier> disposeOnUnmount;
+
+  const ResponsiveBottomSheet({
+    super.key,
+    required this.child,
+    this.maxWidth = 640,
+    this.maxHeightFactor = 0.88,
+    this.disposeOnUnmount = const [],
+  });
+
+  @override
+  State<ResponsiveBottomSheet> createState() => _ResponsiveBottomSheetState();
+}
+
+class _ResponsiveBottomSheetState extends State<ResponsiveBottomSheet> {
+  @override
+  void dispose() {
+    for (final notifier in widget.disposeOnUnmount) {
+      notifier.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      child: Center(
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: widget.maxWidth,
+            maxHeight: size.height * widget.maxHeightFactor,
+          ),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Places two form inputs side-by-side when width >= 460px and stacks cleanly on 360-430px phones.
+class AdaptiveFormPair extends StatelessWidget {
+  final Widget first;
+  final Widget second;
+  final double gap;
+  final double splitMinWidth;
+
+  const AdaptiveFormPair({
+    super.key,
+    required this.first,
+    required this.second,
+    this.gap = 12,
+    this.splitMinWidth = 460,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < splitMinWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              first,
+              SizedBox(height: gap),
+              second,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: first),
+            SizedBox(width: gap),
+            Expanded(child: second),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Reusable inline button styles with accessible 48dp touch height for toolbars,
+/// Rows, Wraps, and AppBars.
 class AdaptiveButtonStyles {
   AdaptiveButtonStyles._();
 
   static const ButtonStyle inlinePrimary = ButtonStyle(
-    minimumSize: WidgetStatePropertyAll(Size(0, 42)),
+    minimumSize: WidgetStatePropertyAll(Size(0, AppConstants.minTouchTarget)),
     padding: WidgetStatePropertyAll(
       EdgeInsets.symmetric(horizontal: 16, vertical: 10),
     ),
   );
 
   static const ButtonStyle inlineOutlined = ButtonStyle(
-    minimumSize: WidgetStatePropertyAll(Size(0, 42)),
+    minimumSize: WidgetStatePropertyAll(Size(0, AppConstants.minTouchTarget)),
     padding: WidgetStatePropertyAll(
       EdgeInsets.symmetric(horizontal: 14, vertical: 10),
     ),
@@ -402,29 +565,55 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
         body: SafeArea(
           child: Row(
             children: [
-              NavigationRail(
-                selectedIndex: widget.selectedIndex,
-                onDestinationSelected: widget.onDestinationSelected,
-                backgroundColor: Colors.white,
-                indicatorColor: AppColors.secondaryLight,
-                labelType: NavigationRailLabelType.all,
-                leading: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: AppLogo(size: 36, showText: false),
-                ),
-                destinations: widget.destinations
-                    .map(
-                      (d) => NavigationRailDestination(
-                        icon: Icon(d.icon),
-                        selectedIcon:
-                            Icon(d.selectedIcon, color: AppColors.primary),
-                        label: Text(d.label),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                      child: IntrinsicHeight(
+                        child: NavigationRail(
+                          selectedIndex: widget.selectedIndex,
+                          onDestinationSelected: widget.onDestinationSelected,
+                          backgroundColor: Colors.white,
+                          indicatorColor: AppColors.secondaryLight,
+                          labelType: NavigationRailLabelType.all,
+                          leading: const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 12),
+                            child: AppLogo(size: 36, showText: false),
+                          ),
+                          destinations: widget.destinations
+                              .map(
+                                (d) => NavigationRailDestination(
+                                  icon: Icon(d.icon),
+                                  selectedIcon: Icon(
+                                    d.selectedIcon,
+                                    color: AppColors.primary,
+                                  ),
+                                  label: Text(d.label),
+                                ),
+                              )
+                              .toList(),
+                        ),
                       ),
-                    )
-                    .toList(),
+                    ),
+                  );
+                },
               ),
               const VerticalDivider(width: 1, color: AppColors.borderLight),
-              Expanded(child: bodyWithOverlay),
+              Expanded(
+                child: Column(
+                  children: [
+                    _DesktopTopBar(
+                      title: widget.currentTitle,
+                      userName: widget.userName,
+                      userRoleLabel: widget.userRoleLabel,
+                      compact: true,
+                      shortcuts: widget.shortcuts,
+                    ),
+                    Expanded(child: bodyWithOverlay),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -440,8 +629,11 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
         child: Row(
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOut,
+              duration: MotionHelper.effectiveDuration(
+                context,
+                MotionDurations.fast,
+              ),
+              curve: MotionCurves.enter,
               width: sidebarWidth,
               decoration: const BoxDecoration(
                 color: Colors.white,
@@ -512,7 +704,7 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
                               child: Text(
                                 'WORKSPACES',
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 0.7,
                                   color: AppColors.textSecondary,
@@ -600,32 +792,35 @@ class _SidebarItemTile extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: onTap,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: collapsed ? 0 : 12,
-                vertical: 11,
-              ),
-              child: collapsed
-                  ? Center(child: Icon(icon, color: fg, size: 22))
-                  : Row(
-                      children: [
-                        Icon(icon, color: fg, size: 21),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight:
-                                  selected ? FontWeight.w700 : FontWeight.w500,
-                              color: fg,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: collapsed ? 0 : 12,
+                  vertical: 12,
+                ),
+                child: collapsed
+                    ? Center(child: Icon(icon, color: fg, size: 22))
+                    : Row(
+                        children: [
+                          Icon(icon, color: fg, size: 21),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight:
+                                    selected ? FontWeight.w700 : FontWeight.w500,
+                                color: fg,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+              ),
             ),
           ),
         ),
@@ -655,33 +850,40 @@ class _SidebarShortcutTile extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: shortcut.onTap,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: collapsed ? 0 : 12,
-                vertical: 9,
-              ),
-              child: collapsed
-                  ? Center(
-                      child: Icon(shortcut.icon, color: shortcut.color, size: 20),
-                    )
-                  : Row(
-                      children: [
-                        Icon(shortcut.icon, color: shortcut.color, size: 19),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            shortcut.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: collapsed ? 0 : 12,
+                  vertical: 10,
+                ),
+                child: collapsed
+                    ? Center(
+                        child: Icon(
+                          shortcut.icon,
+                          color: shortcut.color,
+                          size: 20,
+                        ),
+                      )
+                    : Row(
+                        children: [
+                          Icon(shortcut.icon, color: shortcut.color, size: 19),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              shortcut.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+              ),
             ),
           ),
         ),
@@ -694,18 +896,53 @@ class _DesktopTopBar extends StatelessWidget {
   final String title;
   final String? userName;
   final String? userRoleLabel;
+  final bool compact;
+  final List<AdaptiveWorkspaceShortcut> shortcuts;
 
   const _DesktopTopBar({
     required this.title,
     this.userName,
     this.userRoleLabel,
+    this.compact = false,
+    this.shortcuts = const [],
   });
+
+  void _openShortcutsSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => ResponsiveBottomSheet(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Quick Workspaces',
+              style: Theme.of(ctx).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            for (final s in shortcuts)
+              ListTile(
+                minVerticalPadding: 12,
+                leading: Icon(s.icon, color: s.color),
+                title: Text(s.label),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  s.onTap();
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 62,
-      padding: const EdgeInsets.symmetric(horizontal: 28),
+      height: compact ? 56 : 62,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 18 : 28),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(
@@ -719,13 +956,22 @@ class _DesktopTopBar extends StatelessWidget {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 18,
+              style: TextStyle(
+                fontSize: compact ? 17 : 19,
                 fontWeight: FontWeight.w700,
                 color: AppColors.textPrimary,
               ),
             ),
           ),
+          if (compact && shortcuts.isNotEmpty) ...[
+            OutlinedButton.icon(
+              style: AdaptiveButtonStyles.inlineOutlined,
+              onPressed: () => _openShortcutsSheet(context),
+              icon: const Icon(Icons.apps_rounded, size: 18),
+              label: const Text('Workspaces'),
+            ),
+            const SizedBox(width: 10),
+          ],
           if (userRoleLabel != null && userRoleLabel!.isNotEmpty)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -736,7 +982,7 @@ class _DesktopTopBar extends StatelessWidget {
               child: Text(
                 userRoleLabel!,
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: AppColors.primaryDark,
                 ),
@@ -744,14 +990,20 @@ class _DesktopTopBar extends StatelessWidget {
             ),
           if (userName != null && userName!.isNotEmpty) ...[
             const SizedBox(width: 12),
-            Text(
-              userName!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+            Flexible(
+              flex: 0,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: compact ? 130 : 200),
+                child: Text(
+                  userName!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
               ),
             ),
           ],

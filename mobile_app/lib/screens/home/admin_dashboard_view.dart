@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/ecosystem_models.dart';
 import '../../models/listing_model.dart';
@@ -9,6 +10,7 @@ import '../../models/worker_welfare_models.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
 import '../../services/worker_welfare_service.dart';
+import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/responsive_layout.dart';
 import '../admin/admin_dashboard_screen.dart';
@@ -46,6 +48,7 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
 
   bool _isLoading = false;
   String? _loadError;
+  final Set<String> _verifyingRecyclerIds = <String>{};
 
   @override
   void initState() {
@@ -123,6 +126,8 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
   }
 
   Future<void> _verifyRecyclerQuick(RecyclerProfileModel recycler) async {
+    if (_verifyingRecyclerIds.contains(recycler.id)) return;
+    setState(() => _verifyingRecyclerIds.add(recycler.id));
     try {
       await EcosystemService.instance.verifyRecycler(
         recyclerId: recycler.id,
@@ -141,6 +146,10 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
       );
+    } finally {
+      if (mounted) {
+        setState(() => _verifyingRecyclerIds.remove(recycler.id));
+      }
     }
   }
 
@@ -158,56 +167,75 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
       onRefresh: _loadAdminOverview,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          screenWidth > 600 ? 24 : 16,
+        padding: const EdgeInsets.fromLTRB(
+          0,
           16,
-          screenWidth > 600 ? 24 : 16,
-          32,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
         ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1340),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildHeader(userName: user?.name ?? 'Admin'),
-                if (_loadError != null && _overview == null) ...[
-                  const SizedBox(height: 12),
-                  _buildErrorBanner(_loadError!),
-                ],
+        child: ResponsivePageContainer(
+          desktopMaxWidth: AppConstants.desktopMaxWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FadeSlideEntrance(
+                child: _buildHeader(userName: user?.name ?? 'Admin'),
+              ),
+              if (_loadError != null && _overview == null) ...[
+                const SizedBox(height: 12),
+                _buildErrorBanner(_loadError!),
+              ],
+              if (_isLoading && _overview == null && _users.isEmpty) ...[
+                const SizedBox(height: 12),
+                const ClipRRect(
+                  borderRadius: BorderRadius.all(Radius.circular(4)),
+                  child: LinearProgressIndicator(minHeight: 3),
+                ),
+                const SizedBox(height: 12),
+                const SkeletonCardList(itemCount: 3, cardHeight: 96),
+              ] else ...[
                 const SizedBox(height: 14),
-                _buildGovernanceBanner(),
+                FadeSlideEntrance(
+                  delay: const Duration(milliseconds: 40),
+                  child: _buildGovernanceBanner(),
+                ),
                 const SizedBox(height: 16),
-                _buildKpiSection(screenWidth: screenWidth),
+                FadeSlideEntrance(
+                  delay: const Duration(milliseconds: 70),
+                  child: _buildKpiSection(screenWidth: screenWidth),
+                ),
                 const SizedBox(height: 18),
                 if (isDesktop)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 7,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildModulesGrid(columns: 2),
-                            const SizedBox(height: 16),
-                            _buildProgrammeSnapshotCard(),
-                          ],
+                  FadeSlideEntrance(
+                    delay: const Duration(milliseconds: 100),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 7,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildModulesGrid(columns: 2),
+                              const SizedBox(height: 16),
+                              _buildProgrammeSnapshotCard(),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 20),
-                      Expanded(
-                        flex: 5,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildPendingRecyclersCard(),
-                            const SizedBox(height: 16),
-                            _buildAuditFeedCard(),
-                          ],
+                        const SizedBox(width: 20),
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildPendingRecyclersCard(),
+                              const SizedBox(height: 16),
+                              _buildAuditFeedCard(),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   )
                 else ...[
                   _buildPendingRecyclersCard(),
@@ -219,7 +247,7 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                   _buildAuditFeedCard(),
                 ],
               ],
-            ),
+            ],
           ),
         ),
       ),
@@ -239,13 +267,19 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
           children: [
             Text(
               'Admin Command Center • $userName',
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w800),
+              style: TextStyle(
+                fontSize: ScreenSize.of(context) == ScreenSize.desktop
+                    ? 28
+                    : 22,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+                letterSpacing: -0.3,
+              ),
             ),
             const SizedBox(height: 4),
-            Text(
+            const Text(
               'Platform Governance, Verification Queues, Pricing & Audit Compliance',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
             ),
           ],
         ),
@@ -311,35 +345,43 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
     return AppCard(
       backgroundColor: const Color(0xFFB71C1C).withValues(alpha: 0.06),
       padding: const EdgeInsets.all(14),
-      child: Row(
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 10,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          const Icon(Icons.shield_outlined, color: Color(0xFFB71C1C), size: 24),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  pendingCount > 0
-                      ? '$pendingCount Recycler Facility Awaiting Verification'
-                      : 'Ecosystem Governance & 8-Tab Console Ready',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.shield_outlined, color: Color(0xFFB71C1C), size: 24),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      pendingCount > 0
+                          ? '$pendingCount Recycler Facility Awaiting Verification'
+                          : 'Ecosystem Governance & 8-Tab Console Ready',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'Manage users, verify recyclers, publish verified material rates, moderate listings, and audit logs.',
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  'Manage users, verify recyclers, publish verified material rates, moderate listings, and audit logs.',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12.5,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
           OutlinedButton(
             style: AdaptiveButtonStyles.inlineOutlined,
             onPressed: () => _pushAndRefresh(const AdminDashboardScreen()),
@@ -396,81 +438,66 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
       ),
     ];
 
-    final columns = screenWidth > 1024
-        ? 4
-        : screenWidth > 600
-        ? 2
-        : 1;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const spacing = 12.0;
-        final width = columns <= 1
-            ? constraints.maxWidth
-            : (constraints.maxWidth - (spacing * (columns - 1))) / columns;
-
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: kpis
-              .map(
-                (kpi) => SizedBox(
-                  width: width,
-                  child: AppCard(
-                    onTap: kpi.onTap,
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: kpi.color.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Icon(kpi.icon, color: kpi.color, size: 18),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                kpi.label,
-                                style: TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
+    return ResponsiveGrid(
+      mobileColumns: 1,
+      tabletColumns: 2,
+      desktopColumns: 4,
+      spacing: 12,
+      runSpacing: 12,
+      children: kpis
+          .map(
+            (kpi) => AppCard(
+              onTap: kpi.onTap,
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: kpi.color.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                        const SizedBox(height: 10),
-                        Text(
-                          kpi.value,
+                        child: Icon(kpi.icon, color: kpi.color, size: 18),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          kpi.label,
                           style: const TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          kpi.subtitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
                             color: AppColors.textSecondary,
-                            fontSize: 11.5,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    kpi.value,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                ),
-              )
-              .toList(),
-        );
-      },
+                  const SizedBox(height: 4),
+                  Text(
+                    kpi.subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(),
     );
   }
 
@@ -552,70 +579,61 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            const spacing = 12.0;
-            final width = columns <= 1
-                ? constraints.maxWidth
-                : (constraints.maxWidth - spacing) / 2;
-
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: modules
-                  .map(
-                    (m) => SizedBox(
-                      width: width,
-                      child: AppCard(
-                        onTap: m.onTap,
-                        padding: const EdgeInsets.all(14),
-                        child: Row(
+        ResponsiveGrid(
+          mobileColumns: 1,
+          tabletColumns: columns,
+          desktopColumns: columns,
+          spacing: 12,
+          runSpacing: 12,
+          children: modules
+              .map(
+                (m) => AppCard(
+                  onTap: m.onTap,
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: m.color.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(m.icon, color: m.color, size: 22),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: m.color.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(m.icon, color: m.color, size: 22),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    m.title,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14.5,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    m.subtitle,
-                                    style: TextStyle(
-                                      color: AppColors.textSecondary,
-                                      fontSize: 12.5,
-                                      height: 1.35,
-                                    ),
-                                  ),
-                                ],
+                            Text(
+                              m.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14.5,
                               ),
                             ),
-                            const Icon(
-                              Icons.chevron_right_rounded,
-                              color: AppColors.textSecondary,
+                            const SizedBox(height: 4),
+                            Text(
+                              m.subtitle,
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 12.5,
+                                height: 1.35,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                  )
-                  .toList(),
-            );
-          },
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColors.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
+              )
+              .toList(),
         ),
       ],
     );
@@ -749,8 +767,14 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                         const SizedBox(width: 8),
                         ElevatedButton(
                           style: AdaptiveButtonStyles.inlinePrimary,
-                          onPressed: () => _verifyRecyclerQuick(r),
-                          child: const Text('Verify'),
+                          onPressed: _verifyingRecyclerIds.contains(r.id)
+                              ? null
+                              : () => _verifyRecyclerQuick(r),
+                          child: Text(
+                            _verifyingRecyclerIds.contains(r.id)
+                                ? 'Verifying...'
+                                : 'Verify',
+                          ),
                         ),
                       ],
                     ),
@@ -819,9 +843,9 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                                 '${log.resourceType}${log.detail != null && log.detail!.isNotEmpty ? ' • ${log.detail}' : ''}',
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   color: AppColors.textSecondary,
-                                  fontSize: 11.5,
+                                  fontSize: 12.5,
                                 ),
                               ),
                             ],

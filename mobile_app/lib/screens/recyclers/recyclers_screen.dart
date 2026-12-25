@@ -38,8 +38,13 @@ class _SampleDemoPartner {
 /// reserved strictly for unauthenticated offline preview.
 class RecyclersScreen extends StatefulWidget {
   final EcosystemService? ecosystemService;
+  final bool embeddedInShell;
 
-  const RecyclersScreen({super.key, this.ecosystemService});
+  const RecyclersScreen({
+    super.key,
+    this.ecosystemService,
+    this.embeddedInShell = false,
+  });
 
   @override
   State<RecyclersScreen> createState() => _RecyclersScreenState();
@@ -50,7 +55,6 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
     'All',
     'Plastic',
     'Metal',
-    'Metals',
     'Paper',
     'E-Waste',
     'Glass',
@@ -235,18 +239,21 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
       isScrollControlled: true,
       builder: (ctx) {
         return StatefulBuilder(
-          builder: (ctx, setSheetState) => Padding(
-            padding: EdgeInsets.only(
-              left: 20,
-              right: 20,
-              top: 20,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+          builder: (ctx, setSheetState) => ResponsiveBottomSheet(
+            disposeOnUnmount: [
+              nameCtrl,
+              cityCtrl,
+              areaCtrl,
+              hoursCtrl,
+              licenseCtrl,
+              catsCtrl,
+              batchCatCtrl,
+              batchWeightCtrl,
+            ],
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                   Row(
                     children: [
                       Expanded(
@@ -289,22 +296,17 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: cityCtrl,
-                          decoration: const InputDecoration(labelText: 'City'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: areaCtrl,
-                          decoration: const InputDecoration(labelText: 'Area'),
-                        ),
-                      ),
-                    ],
+                  AdaptiveFormPair(
+                    gap: 10,
+                    splitMinWidth: 420,
+                    first: TextField(
+                      controller: cityCtrl,
+                      decoration: const InputDecoration(labelText: 'City'),
+                    ),
+                    second: TextField(
+                      controller: areaCtrl,
+                      decoration: const InputDecoration(labelText: 'Area'),
+                    ),
                   ),
                   const SizedBox(height: 8),
                   TextField(
@@ -514,27 +516,22 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                     ),
                     const SizedBox(height: 8),
                   ],
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: batchCatCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Material',
-                          ),
-                        ),
+                  AdaptiveFormPair(
+                    gap: 10,
+                    splitMinWidth: 420,
+                    first: TextField(
+                      controller: batchCatCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Material',
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: batchWeightCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(labelText: 'Kg'),
-                        ),
+                    ),
+                    second: TextField(
+                      controller: batchWeightCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
                       ),
-                    ],
+                      decoration: const InputDecoration(labelText: 'Kg'),
+                    ),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton(
@@ -638,8 +635,7 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                       ),
                     ),
                   ),
-                ],
-              ),
+              ],
             ),
           ),
         );
@@ -655,79 +651,86 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
         (user.role == UserRole.recycler || user.role == UserRole.admin);
     final liveItems = _filteredLive;
     final demoItems = _filteredDemo;
+    final suppressInnerAppBar =
+        widget.embeddedInShell && ScreenSize.of(context) != ScreenSize.mobile;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Verified Recyclers'),
-        actions: [
-          if (canManageFacility)
-            TextButton.icon(
-              onPressed: _openFacilityManagementSheet,
-              icon: const Icon(Icons.factory_outlined, size: 18),
-              label: const Text('My Facility'),
-            ),
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _isLoading ? null : _loadRecyclers,
-            tooltip: 'Refresh Directory',
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: ResponsivePageContainer(
-          desktopMaxWidth: 1320,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            children: [
+    final bodyContent = SafeArea(
+      child: ResponsivePageContainer(
+        desktopMaxWidth: AppConstants.desktopMaxWidth,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          children: [
+            if (suppressInnerAppBar)
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    if (_isUsingOfflineDemo)
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
+                    if (canManageFacility) ...[
+                      OutlinedButton.icon(
+                        style: AdaptiveButtonStyles.inlineOutlined,
+                        onPressed: _openFacilityManagementSheet,
+                        icon: const Icon(Icons.factory_outlined, size: 18),
+                        label: const Text('My Facility'),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    IconButton.outlined(
+                      icon: const Icon(Icons.refresh_rounded),
+                      onPressed: _isLoading ? null : _loadRecyclers,
+                      tooltip: 'Refresh Directory',
+                    ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_isUsingOfflineDemo)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.secondaryLight,
+                        borderRadius: BorderRadius.circular(
+                          AppConstants.radiusMd,
                         ),
-                        decoration: BoxDecoration(
-                          color: AppColors.secondaryLight,
-                          borderRadius: BorderRadius.circular(
-                            AppConstants.radiusMd,
-                          ),
-                          border: Border.all(
-                            color: AppColors.accent.withValues(alpha: 0.7),
-                          ),
+                        border: Border.all(
+                          color: AppColors.accent.withValues(alpha: 0.7),
                         ),
-                        child: const Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline_rounded,
-                              size: 18,
-                              color: AppColors.primary,
-                            ),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Sample Recycler Directory (Demo Data) — Live partner geolocation will sync from PostgreSQL.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textPrimary,
-                                ),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline_rounded,
+                            size: 18,
+                            color: AppColors.primary,
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Sample Recycler Directory (Demo Data) — Live partner geolocation will sync from PostgreSQL.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textPrimary,
                               ),
                             ),
-                          ],
-                        ),
-                      )
-                    else if (AuthService.instance.isAuthenticated)
-                      Row(
-                        children: [
-                          FilterChip(
-                            label: const Text('Verified Only'),
-                            selected: _verifiedOnly,
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (AuthService.instance.isAuthenticated)
+                    Row(
+                      children: [
+                        FilterChip(
+                          label: const Text('Verified Only'),
+                          selected: _verifiedOnly,
                             onSelected: (v) {
                               setState(() => _verifiedOnly = v);
                               _loadRecyclers();
@@ -764,7 +767,7 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                     ),
                     const SizedBox(height: 10),
                     SizedBox(
-                      height: 38,
+                      height: 52,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: _filters.length,
@@ -797,20 +800,39 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
               const SizedBox(height: 12),
               Expanded(
                 child: _isLoading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Column(
+                          children: [
+                            LinearProgressIndicator(minHeight: 3),
+                            SizedBox(height: 12),
+                          ],
+                        ),
+                      )
                     : _isUsingOfflineDemo
-                    ? ListView(
-                        padding: const EdgeInsets.fromLTRB(4, 4, 4, 24),
-                        children: [
-                          ResponsiveGrid(
-                            mobileColumns: 1,
-                            tabletColumns: 2,
-                            desktopColumns: 2,
-                            children: demoItems
-                                .map((item) => _buildDemoCard(item))
-                                .toList(),
+                    ? RefreshIndicator(
+                        onRefresh: _loadRecyclers,
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: EdgeInsets.fromLTRB(
+                            4,
+                            4,
+                            4,
+                            widget.embeddedInShell
+                                ? AppConstants.floatingOverlayBottomClearance
+                                : 24,
                           ),
-                        ],
+                          children: [
+                            ResponsiveGrid(
+                              mobileColumns: 1,
+                              tabletColumns: 2,
+                              desktopColumns: 3,
+                              children: demoItems
+                                  .map((item) => _buildDemoCard(item))
+                                  .toList(),
+                            ),
+                          ],
+                        ),
                       )
                     : _errorMessage != null
                     ? Center(
@@ -840,22 +862,56 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24),
-                          child: Text(
-                            'No registered recyclers match this filter yet.',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                            textAlign: TextAlign.center,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'No registered recyclers match this filter yet.',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                                textAlign: TextAlign.center,
+                              ),
+                              if (_selectedFilter != 'All' ||
+                                  _searchQuery.isNotEmpty ||
+                                  _verifiedOnly) ...[
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  style: AdaptiveButtonStyles.inlineOutlined,
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() {
+                                      _selectedFilter = 'All';
+                                      _searchQuery = '';
+                                      _verifiedOnly = false;
+                                    });
+                                    _loadRecyclers();
+                                  },
+                                  icon: const Icon(
+                                    Icons.filter_alt_off_outlined,
+                                    size: 18,
+                                  ),
+                                  label: const Text('Clear Filters'),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       )
                     : RefreshIndicator(
                         onRefresh: _loadRecyclers,
                         child: ListView(
-                          padding: const EdgeInsets.fromLTRB(4, 4, 4, 24),
+                          padding: EdgeInsets.fromLTRB(
+                            4,
+                            4,
+                            4,
+                            widget.embeddedInShell
+                                ? AppConstants.floatingOverlayBottomClearance
+                                : 24,
+                          ),
                           children: [
                             ResponsiveGrid(
                               mobileColumns: 1,
                               tabletColumns: 2,
-                              desktopColumns: 2,
+                              desktopColumns: 3,
                               children: liveItems
                                   .map((item) => _buildLiveCard(item))
                                   .toList(),
@@ -867,7 +923,34 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
             ],
           ),
         ),
+      );
+
+    if (suppressInnerAppBar) {
+      return Material(
+        color: AppColors.background,
+        child: bodyContent,
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('Verified Recyclers'),
+        actions: [
+          if (canManageFacility)
+            TextButton.icon(
+              onPressed: _openFacilityManagementSheet,
+              icon: const Icon(Icons.factory_outlined, size: 18),
+              label: const Text('My Facility'),
+            ),
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _isLoading ? null : _loadRecyclers,
+            tooltip: 'Refresh Directory',
+          ),
+        ],
       ),
+      body: bodyContent,
     );
   }
 
@@ -915,11 +998,11 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                     ? AppColors.successContainer
                     : AppColors.warningContainer,
                 labelStyle: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: recycler.isVerified
-                      ? AppColors.success
-                      : AppColors.warning,
+                      ? AppColors.primaryDark
+                      : const Color(0xFF92400E),
                 ),
               ),
             ],

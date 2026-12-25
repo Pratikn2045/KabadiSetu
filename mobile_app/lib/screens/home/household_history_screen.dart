@@ -8,6 +8,7 @@ import '../../models/listing_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
 import '../../services/listing_service.dart';
+import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
@@ -117,6 +118,7 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
   void initState() {
     super.initState();
     _searchCtrl.addListener(() {
+      if (!mounted) return;
       setState(() => _searchQuery = _searchCtrl.text.trim().toLowerCase());
     });
     if (AuthService.instance.isAuthenticated) {
@@ -634,16 +636,27 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
                   _listings.isEmpty &&
                   _pickups.isEmpty &&
                   _transactions.isEmpty
-            ? const Center(child: CircularProgressIndicator())
+            ? const Padding(
+                padding: EdgeInsets.all(AppConstants.spacingLg),
+                child: ResponsivePageContainer(
+                  desktopMaxWidth: AppConstants.desktopMaxWidth,
+                  child: SkeletonCardList(itemCount: 4, cardHeight: 112),
+                ),
+              )
             : _error != null
             ? _buildErrorState()
             : RefreshIndicator(
                 onRefresh: _loadAll,
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  padding: const EdgeInsets.fromLTRB(
+                    0,
+                    16,
+                    0,
+                    AppConstants.floatingOverlayBottomClearance,
+                  ),
                   child: ResponsivePageContainer(
-                    desktopMaxWidth: 1360,
+                    desktopMaxWidth: AppConstants.desktopMaxWidth,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -651,9 +664,12 @@ class _HouseholdHistoryScreenState extends State<HouseholdHistoryScreen> {
                           const LinearProgressIndicator(minHeight: 3),
                           const SizedBox(height: 12),
                         ],
-                        _buildHeaderBanner(),
+                        FadeSlideEntrance(child: _buildHeaderBanner()),
                         const SizedBox(height: 16),
-                        _buildImpactKpiGrid(),
+                        FadeSlideEntrance(
+                          delay: const Duration(milliseconds: 50),
+                          child: _buildImpactKpiGrid(),
+                        ),
                         if (_substantiatedCo2Summary != null) ...[
                           const SizedBox(height: 12),
                           _buildMethodologyBanner(_substantiatedCo2Summary!),
@@ -1391,24 +1407,33 @@ class _ImpactKpiCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
             children: [
-              Icon(icon, size: 18, color: badgeColor),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 18, color: badgeColor),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: badgeColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
@@ -1416,7 +1441,7 @@ class _ImpactKpiCard extends StatelessWidget {
                 child: Text(
                   badgeText,
                   style: TextStyle(
-                    fontSize: 9.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: badgeColor,
                   ),
@@ -1431,7 +1456,7 @@ class _ImpactKpiCard extends StatelessWidget {
             child: Text(
               value,
               style: const TextStyle(
-                fontSize: 19,
+                fontSize: 21,
                 fontWeight: FontWeight.bold,
                 color: AppColors.textPrimary,
               ),
@@ -1443,7 +1468,7 @@ class _ImpactKpiCard extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 11.5,
+              fontSize: 12.5,
               color: AppColors.textSecondary,
             ),
           ),
@@ -1470,7 +1495,7 @@ class _PillTag extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           color: color,
         ),

@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/auction_models.dart';
 import '../../models/ecosystem_models.dart';
 import '../../services/auction_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
+import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
@@ -208,60 +210,79 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
       onRefresh: _loadRecyclerData,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          screenWidth > 600 ? 24 : 16,
+        padding: const EdgeInsets.fromLTRB(
+          0,
           16,
-          screenWidth > 600 ? 24 : 16,
-          32,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
         ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1340),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildHeader(userName: user?.name ?? 'Recycler'),
+        child: ResponsivePageContainer(
+          desktopMaxWidth: AppConstants.desktopMaxWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FadeSlideEntrance(
+                child: _buildHeader(userName: user?.name ?? 'Recycler'),
+              ),
+              if (_isLoading && _batches.isEmpty && _wonAwards.isEmpty) ...[
                 const SizedBox(height: 12),
-                _buildFacilityBanner(),
+                const ClipRRect(
+                  borderRadius: BorderRadius.all(Radius.circular(4)),
+                  child: LinearProgressIndicator(minHeight: 3),
+                ),
+                const SizedBox(height: 12),
+                const SkeletonCardList(itemCount: 3, cardHeight: 96),
+              ] else ...[
+                const SizedBox(height: 12),
+                FadeSlideEntrance(
+                  delay: const Duration(milliseconds: 40),
+                  child: _buildFacilityBanner(),
+                ),
                 if (_loadError != null) ...[
                   const SizedBox(height: 12),
                   _buildErrorBanner(_loadError!),
                 ],
                 const SizedBox(height: 16),
-                _buildKpiSection(screenWidth: screenWidth),
+                FadeSlideEntrance(
+                  delay: const Duration(milliseconds: 70),
+                  child: _buildKpiSection(screenWidth: screenWidth),
+                ),
                 const SizedBox(height: 18),
                 if (isDesktop)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 7,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildQuickActionsBanner(),
-                            const SizedBox(height: 16),
-                            _buildIntakeBatchesCard(),
-                            const SizedBox(height: 16),
-                            _buildWorkspacesGrid(columns: 2),
-                          ],
+                  FadeSlideEntrance(
+                    delay: const Duration(milliseconds: 100),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 7,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildQuickActionsBanner(),
+                              const SizedBox(height: 16),
+                              _buildIntakeBatchesCard(),
+                              const SizedBox(height: 16),
+                              _buildWorkspacesGrid(columns: 2),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 20),
-                      Expanded(
-                        flex: 5,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildWonAwardsCard(),
-                            const SizedBox(height: 16),
-                            _buildOpenAuctionsCard(),
-                            const SizedBox(height: 16),
-                            _buildCollectorMediatedPolicyCard(),
-                          ],
+                        const SizedBox(width: 20),
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _buildWonAwardsCard(),
+                              const SizedBox(height: 16),
+                              _buildOpenAuctionsCard(),
+                              const SizedBox(height: 16),
+                              _buildCollectorMediatedPolicyCard(),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   )
                 else ...[
                   _buildQuickActionsBanner(),
@@ -277,7 +298,7 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                   _buildWorkspacesGrid(columns: isTablet ? 2 : 1),
                 ],
               ],
-            ),
+            ],
           ),
         ),
       ),
@@ -297,13 +318,19 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
           children: [
             Text(
               '${_greeting()} ${_profile?.facilityName.isNotEmpty == true ? _profile!.facilityName : userName}',
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w800),
+              style: TextStyle(
+                fontSize: ScreenSize.of(context) == ScreenSize.desktop
+                    ? 28
+                    : 22,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+                letterSpacing: -0.3,
+              ),
             ),
             const SizedBox(height: 4),
-            Text(
+            const Text(
               'Facility Intake, Processing Stages, Auction Bidding & ScrapDNA Compliance',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
             ),
           ],
         ),
@@ -486,81 +513,66 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
       ),
     ];
 
-    final columns = screenWidth > 1024
-        ? 4
-        : screenWidth > 600
-        ? 2
-        : 1;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const spacing = 12.0;
-        final width = columns <= 1
-            ? constraints.maxWidth
-            : (constraints.maxWidth - (spacing * (columns - 1))) / columns;
-
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: kpis
-              .map(
-                (kpi) => SizedBox(
-                  width: width,
-                  child: AppCard(
-                    onTap: kpi.onTap,
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: kpi.color.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Icon(kpi.icon, color: kpi.color, size: 18),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                kpi.label,
-                                style: TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
+    return ResponsiveGrid(
+      mobileColumns: 1,
+      tabletColumns: 2,
+      desktopColumns: 4,
+      spacing: 12,
+      runSpacing: 12,
+      children: kpis
+          .map(
+            (kpi) => AppCard(
+              onTap: kpi.onTap,
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: kpi.color.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                        const SizedBox(height: 10),
-                        Text(
-                          kpi.value,
+                        child: Icon(kpi.icon, color: kpi.color, size: 18),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          kpi.label,
                           style: const TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          kpi.subtitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
                             color: AppColors.textSecondary,
-                            fontSize: 11.5,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    kpi.value,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                ),
-              )
-              .toList(),
-        );
-      },
+                  const SizedBox(height: 4),
+                  Text(
+                    kpi.subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(),
     );
   }
 
@@ -1037,43 +1049,49 @@ class _RecyclerFeedRow extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 18),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13.5,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppConstants.minTouchTarget,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          child: Row(
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
                     ),
-                  ),
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12.5,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: AppColors.textSecondary,
-            ),
-          ],
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: AppColors.textSecondary,
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -71,19 +71,19 @@ class AppTheme {
         clipBehavior: Clip.antiAlias,
       ),
 
-      // Elevated Buttons
+      // Elevated Buttons (48dp accessible touch height, no global infinite width)
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.textWhite,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          minimumSize: const Size(double.infinity, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          minimumSize: const Size(0, AppConstants.minTouchTarget),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppConstants.radiusMd),
           ),
           textStyle: const TextStyle(
-            fontSize: 16,
+            fontSize: 15.5,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.2,
           ),
@@ -95,14 +95,14 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          minimumSize: const Size(double.infinity, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          minimumSize: const Size(0, AppConstants.minTouchTarget),
           side: const BorderSide(color: AppColors.primary, width: 1.5),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppConstants.radiusMd),
           ),
           textStyle: const TextStyle(
-            fontSize: 16,
+            fontSize: 15.5,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.2,
           ),
@@ -113,13 +113,51 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.primary,
+          minimumSize: const Size(0, AppConstants.minTouchTarget),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           textStyle: const TextStyle(
-            fontSize: 14,
+            fontSize: 14.5,
             fontWeight: FontWeight.w600,
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppConstants.radiusSm),
           ),
+        ),
+      ),
+
+      // DataTable defaults for readable desktop tables
+      dataTableTheme: DataTableThemeData(
+        headingRowColor: WidgetStatePropertyAll(
+          AppColors.surfaceVariant.withValues(alpha: 0.72),
+        ),
+        headingTextStyle: const TextStyle(
+          fontSize: 14.5,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+        ),
+        dataTextStyle: const TextStyle(
+          fontSize: 14.5,
+          fontWeight: FontWeight.w400,
+          color: AppColors.textPrimary,
+          height: 1.4,
+        ),
+        dataRowMinHeight: 52,
+        dataRowMaxHeight: double.infinity,
+      ),
+
+      // Dialog & BottomSheet defaults
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppConstants.radiusLg),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
       ),
 
@@ -155,38 +193,49 @@ class AppTheme {
         ),
       ),
 
-      // Typography
+      // Centralized Typography Scale (V1.1 Readable Desktop & Mobile System)
       textTheme: const TextTheme(
         displayLarge: TextStyle(
           fontSize: 32,
           fontWeight: FontWeight.bold,
           color: AppColors.textPrimary,
           letterSpacing: -0.5,
+          height: 1.2,
         ),
         displayMedium: TextStyle(
-          fontSize: 26,
+          fontSize: 28,
           fontWeight: FontWeight.bold,
           color: AppColors.textPrimary,
-          letterSpacing: -0.3,
+          letterSpacing: -0.35,
+          height: 1.25,
         ),
         headlineMedium: TextStyle(
-          fontSize: 24,
+          fontSize: 23,
           fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
           letterSpacing: -0.2,
+          height: 1.3,
+        ),
+        headlineSmall: TextStyle(
+          fontSize: 21,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textPrimary,
+          height: 1.3,
         ),
         titleLarge: TextStyle(
           fontSize: 19,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
           color: AppColors.textPrimary,
+          height: 1.35,
         ),
         titleMedium: TextStyle(
-          fontSize: 16,
+          fontSize: 17,
           fontWeight: FontWeight.w600,
           color: AppColors.textPrimary,
+          height: 1.35,
         ),
         bodyLarge: TextStyle(
-          fontSize: 16,
+          fontSize: 16.5,
           fontWeight: FontWeight.w400,
           color: AppColors.textPrimary,
           height: 1.5,
@@ -197,9 +246,21 @@ class AppTheme {
           color: AppColors.textSecondary,
           height: 1.48,
         ),
+        bodySmall: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w400,
+          color: AppColors.textSecondary,
+          height: 1.4,
+        ),
         labelLarge: TextStyle(
-          fontSize: 14,
+          fontSize: 14.5,
           fontWeight: FontWeight.w600,
+          letterSpacing: 0.1,
+        ),
+        labelMedium: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textSecondary,
           letterSpacing: 0.1,
         ),
       ),

@@ -7,6 +7,8 @@ import '../../models/ecosystem_models.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
+import '../../widgets/animated_primitives.dart';
+import '../../widgets/app_card.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
@@ -96,10 +98,11 @@ class _PickupsScreenState extends State<PickupsScreen> {
     final slotCtrl = TextEditingController(
       text: pickup.scheduledWindow ?? 'Tomorrow 10:00 AM - 12:00 PM',
     );
-    final ok = await showDialog<bool>(
+    final scheduledSlot = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Schedule Pickup Window'),
+      builder: (ctx) => ResponsiveDialog(
+        title: 'Schedule Pickup Window',
+        disposeOnUnmount: [slotCtrl],
         content: TextField(
           controller: slotCtrl,
           decoration: const InputDecoration(
@@ -108,22 +111,22 @@ class _PickupsScreenState extends State<PickupsScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
+            onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
+            onPressed: () => Navigator.of(ctx).pop(slotCtrl.text.trim()),
             child: const Text('Confirm Schedule'),
           ),
         ],
       ),
     );
-    if (ok == true && slotCtrl.text.trim().length >= 3) {
+    if (scheduledSlot != null && scheduledSlot.length >= 3) {
       await _runAction(
         pickup.id,
         () => _service.schedulePickup(
           pickup.id,
-          scheduledFor: slotCtrl.text.trim(),
+          scheduledFor: scheduledSlot,
         ),
       );
     }
@@ -134,10 +137,11 @@ class _PickupsScreenState extends State<PickupsScreen> {
     final rateCtrl = TextEditingController(
       text: pickup.agreedRatePerKg?.toStringAsFixed(2) ?? '',
     );
-    final confirmed = await showDialog<bool>(
+    final submission = await showDialog<({String weight, String rate})>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Record Verified Weight & Collect'),
+      builder: (ctx) => ResponsiveDialog(
+        title: 'Record Verified Weight & Collect',
+        disposeOnUnmount: [weightCtrl, rateCtrl],
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -150,7 +154,7 @@ class _PickupsScreenState extends State<PickupsScreen> {
                 labelText: 'Measured Weight (kg)',
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             TextField(
               controller: rateCtrl,
               keyboardType: const TextInputType.numberWithOptions(
@@ -164,24 +168,29 @@ class _PickupsScreenState extends State<PickupsScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
+            onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
+            onPressed: () => Navigator.of(ctx).pop((
+              weight: weightCtrl.text.trim(),
+              rate: rateCtrl.text.trim(),
+            )),
             child: const Text('Record Collection'),
           ),
         ],
       ),
     );
 
-    if (confirmed != true || !mounted) return;
-    final weight = double.tryParse(weightCtrl.text.trim());
-    final rate = double.tryParse(rateCtrl.text.trim());
+    if (submission == null || !mounted) return;
+    final weight = double.tryParse(submission.weight);
+    final rate = double.tryParse(submission.rate);
     if (weight == null || weight <= 0 || rate == null || rate < 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Enter a valid positive weight and non-negative rate.'),
+          content: Text(
+            'Enter a valid positive weight and non-negative rate.',
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -254,7 +263,13 @@ class _PickupsScreenState extends State<PickupsScreen> {
                 ),
               )
             : _isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? const Padding(
+                padding: EdgeInsets.all(AppConstants.spacingLg),
+                child: ResponsivePageContainer(
+                  desktopMaxWidth: AppConstants.desktopMaxWidth,
+                  child: SkeletonCardList(itemCount: 3, cardHeight: 112),
+                ),
+              )
             : _error != null
             ? Center(
                 child: ConstrainedBox(
@@ -276,73 +291,112 @@ class _PickupsScreenState extends State<PickupsScreen> {
                   ),
                 ),
               )
-            : ListView(
-                padding: const EdgeInsets.symmetric(
-                  vertical: AppConstants.spacingMd,
-                ),
-                children: [
-                  ResponsivePageContainer(
-                    desktopMaxWidth: 1320,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          'Pickup Requests (${_pickups.length})',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 10),
-                        if (_pickups.isEmpty)
-                          const Text('No pickup requests recorded yet.')
-                        else
-                          ResponsiveGrid(
-                            mobileColumns: 1,
-                            tabletColumns: 2,
-                            desktopColumns: 2,
-                            children: _pickups.map((p) {
-                              final isHouseholdOwner =
-                                  user != null && p.householdId == user.id;
-                              final shortId = p.id.substring(
-                                0,
-                                p.id.length > 8 ? 8 : p.id.length,
-                              );
-                              return Card(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(14),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              p.listingTitle ??
-                                                  'Pickup $shortId',
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .titleSmall,
+            : RefreshIndicator(
+                onRefresh: _loadAll,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(
+                    0,
+                    AppConstants.spacingMd,
+                    0,
+                    AppConstants.floatingOverlayBottomClearance,
+                  ),
+                  children: [
+                    ResponsivePageContainer(
+                      desktopMaxWidth: AppConstants.desktopMaxWidth,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Pickup Requests (${_pickups.length})',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 10),
+                          if (_pickups.isEmpty)
+                            const AppCard(
+                              child: Text('No pickup requests recorded yet.'),
+                            )
+                          else
+                            ResponsiveGrid(
+                              mobileColumns: 1,
+                              tabletColumns: 2,
+                              desktopColumns: 2,
+                              children: _pickups.asMap().entries.map((entry) {
+                                final idx = entry.key;
+                                final p = entry.value;
+                                final isHouseholdOwner =
+                                    user != null && p.householdId == user.id;
+                                final shortId = p.id.substring(
+                                  0,
+                                  p.id.length > 8 ? 8 : p.id.length,
+                                );
+                                return FadeSlideEntrance(
+                                  delay: Duration(
+                                    milliseconds: (idx < 6 ? idx : 5) * 40,
+                                  ),
+                                  child: AppCard(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                p.listingTitle ??
+                                                    'Pickup $shortId',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .titleSmall
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 10,
+                                                    vertical: 4,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.primary
+                                                    .withValues(alpha: 0.1),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              child: Text(
+                                                p.status,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.primary,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        if (p.listingCategory != null)
+                                          Text('Material: ${p.listingCategory}'),
+                                        if (p.scheduledFor != null ||
+                                            p.scheduledWindow != null)
+                                          Text(
+                                            'Schedule: ${p.scheduledFor ?? p.scheduledWindow}',
+                                          ),
+                                        if (p.totalPayoutInr != null)
+                                          Text(
+                                            'Measured: ${p.actualWeightKg?.toStringAsFixed(1)} kg • INR ${p.totalPayoutInr!.toStringAsFixed(2)}',
+                                            style: const TextStyle(
+                                              color: AppColors.primary,
+                                              fontWeight: FontWeight.w600,
                                             ),
                                           ),
-                                          Chip(label: Text(p.status)),
-                                        ],
-                                      ),
-                                      if (p.listingCategory != null)
-                                        Text('Material: ${p.listingCategory}'),
-                                      if (p.scheduledFor != null ||
-                                          p.scheduledWindow != null)
-                                        Text(
-                                          'Schedule: ${p.scheduledFor ?? p.scheduledWindow}',
-                                        ),
-                                      if (p.totalPayoutInr != null)
-                                        Text(
-                                          'Measured: ${p.actualWeightKg?.toStringAsFixed(1)} kg • INR ${p.totalPayoutInr!.toStringAsFixed(2)}',
-                                          style: const TextStyle(
-                                            color: AppColors.primary,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      if (p.status == 'collected' &&
-                                          !p.householdHandoverConfirmed)
+                                        if (p.status == 'collected' &&
+                                            !p.householdHandoverConfirmed)
                                         const Text(
                                           'Awaiting Household Handover Confirmation',
                                           style: TextStyle(
@@ -530,67 +584,126 @@ class _PickupsScreenState extends State<PickupsScreen> {
                             ),
                           ),
                         ],
-                        const SizedBox(height: 10),
-                        if (_transactions.isEmpty)
-                          const Text('No completed settlements recorded yet.')
-                        else if (ScreenSize.of(context) == ScreenSize.desktop)
-                          DesktopDataTableCard(
-                            columns: const [
-                              DataColumn(label: Text('Material')),
-                              DataColumn(label: Text('Weight')),
-                              DataColumn(label: Text('Reference')),
-                              DataColumn(label: Text('Status')),
-                              DataColumn(label: Text('Amount (INR)')),
-                            ],
-                            rows: _transactions
-                                .map(
-                                  (tx) => DataRow(
-                                    cells: [
-                                      DataCell(Text(tx.materialCategory)),
-                                      DataCell(
-                                        Text(
-                                          '${tx.verifiedWeightKg.toStringAsFixed(1)} kg',
+                          const SizedBox(height: 10),
+                          if (_transactions.isEmpty)
+                            const AppCard(
+                              child: Text(
+                                'No completed settlements recorded yet.',
+                              ),
+                            )
+                          else if (ScreenSize.of(context) == ScreenSize.desktop)
+                            DesktopDataTableCard(
+                              columns: const [
+                                DataColumn(label: Text('Material')),
+                                DataColumn(label: Text('Weight')),
+                                DataColumn(label: Text('Reference')),
+                                DataColumn(label: Text('Status')),
+                                DataColumn(label: Text('Amount (INR)')),
+                              ],
+                              rows: _transactions
+                                  .map(
+                                    (tx) => DataRow(
+                                      cells: [
+                                        DataCell(Text(tx.materialCategory)),
+                                        DataCell(
+                                          Text(
+                                            '${tx.verifiedWeightKg.toStringAsFixed(1)} kg',
+                                          ),
+                                        ),
+                                        DataCell(
+                                          Text(tx.referenceCode ?? tx.id),
+                                        ),
+                                        DataCell(Text(tx.paymentStatus)),
+                                        DataCell(
+                                          Text(
+                                            'INR ${tx.totalAmountInr.toStringAsFixed(2)}',
+                                            style: const TextStyle(
+                                              color: AppColors.primary,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                  .toList(),
+                            )
+                          else
+                            ..._transactions.asMap().entries.map((entry) {
+                              final tx = entry.value;
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: AppCard(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              '${tx.materialCategory} • ${tx.verifiedWeightKg.toStringAsFixed(1)} kg',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleSmall
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              'Ref: ${tx.referenceCode ?? tx.id}',
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.bodySmall,
+                                            ),
+                                            const SizedBox(height: 6),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 3,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.primary
+                                                    .withValues(alpha: 0.1),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                tx.paymentStatus.toUpperCase(),
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.primary,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                      DataCell(Text(tx.referenceCode ?? tx.id)),
-                                      DataCell(Text(tx.paymentStatus)),
-                                      DataCell(
-                                        Text(
-                                          'INR ${tx.totalAmountInr.toStringAsFixed(2)}',
-                                          style: const TextStyle(
-                                            color: AppColors.primary,
-                                            fontWeight: FontWeight.bold,
-                                          ),
+                                      const SizedBox(width: 12),
+                                      Text(
+                                        'INR ${tx.totalAmountInr.toStringAsFixed(2)}',
+                                        style: const TextStyle(
+                                          color: AppColors.primary,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
                                         ),
                                       ),
                                     ],
                                   ),
-                                )
-                                .toList(),
-                          )
-                        else
-                          ..._transactions.map(
-                            (tx) => ListTile(
-                              tileColor: AppColors.surface,
-                              title: Text(
-                                '${tx.materialCategory} • ${tx.verifiedWeightKg.toStringAsFixed(1)} kg',
-                              ),
-                              subtitle: Text(
-                                'Ref: ${tx.referenceCode ?? tx.id} (${tx.paymentStatus})',
-                              ),
-                              trailing: Text(
-                                'INR ${tx.totalAmountInr.toStringAsFixed(2)}',
-                                style: const TextStyle(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.bold,
                                 ),
-                              ),
-                            ),
-                          ),
-                      ],
+                              );
+                            }),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
       ),
     );

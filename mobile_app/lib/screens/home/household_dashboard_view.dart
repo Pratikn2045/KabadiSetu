@@ -9,6 +9,7 @@ import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
 import '../../services/listing_service.dart';
+import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
@@ -232,13 +233,20 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
         onRefresh: _loadHouseholdData,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.fromLTRB(
+            0,
+            16,
+            0,
+            AppConstants.floatingOverlayBottomClearance,
+          ),
           child: ResponsivePageContainer(
-            desktopMaxWidth: 1360,
+            desktopMaxWidth: AppConstants.desktopMaxWidth,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildHeader(context, user, isAuthenticated),
+                FadeSlideEntrance(
+                  child: _buildHeader(context, user, isAuthenticated),
+                ),
                 if (_isLoading) ...[
                   const SizedBox(height: 12),
                   const ClipRRect(
@@ -254,18 +262,24 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                   _buildErrorBanner(_analyticsError!),
                 ],
                 const SizedBox(height: 18),
-                _buildMetricsOverview(context, isAuthenticated),
+                FadeSlideEntrance(
+                  delay: const Duration(milliseconds: 50),
+                  child: _buildMetricsOverview(context, isAuthenticated),
+                ),
                 const SizedBox(height: 22),
-                ResponsiveSplitView(
-                  primaryFlex: 7,
-                  secondaryFlex: 5,
-                  splitMinWidth: 940,
-                  gap: 20,
-                  primary: _buildPrimaryWorkspace(context),
-                  secondary: _buildRightStatusSidebar(
-                    context,
-                    user: user,
-                    isAuthenticated: isAuthenticated,
+                FadeSlideEntrance(
+                  delay: const Duration(milliseconds: 90),
+                  child: ResponsiveSplitView(
+                    primaryFlex: 7,
+                    secondaryFlex: 5,
+                    splitMinWidth: 940,
+                    gap: 20,
+                    primary: _buildPrimaryWorkspace(context),
+                    secondary: _buildRightStatusSidebar(
+                      context,
+                      user: user,
+                      isAuthenticated: isAuthenticated,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -310,16 +324,16 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
             top: 4,
             right: 4,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
               decoration: BoxDecoration(
-                color: AppColors.warning,
+                color: AppColors.error,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
                 '$_notificationCount',
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -328,28 +342,33 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
       ],
     );
 
-    final avatarButton = GestureDetector(
-      onTap: () => widget.onSelectTab(3),
-      child: Tooltip(
-        message: 'Account & Profile',
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            gradient: AppColors.primaryGradient,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.2),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: const Icon(
-            Icons.person_rounded,
-            color: Colors.white,
-            size: 24,
+    final avatarButton = Semantics(
+      button: true,
+      label: 'Account & Profile',
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () => widget.onSelectTab(3),
+        child: Tooltip(
+          message: 'Account & Profile',
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              gradient: AppColors.primaryGradient,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.2),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.person_rounded,
+              color: Colors.white,
+              size: 24,
+            ),
           ),
         ),
       ),
@@ -383,11 +402,11 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                       children: [
                         Text(
                           displayName,
-                          style: const TextStyle(
-                            fontSize: 21,
+                          style: TextStyle(
+                            fontSize: screen == ScreenSize.desktop ? 26 : 22,
                             fontWeight: FontWeight.bold,
                             color: AppColors.textPrimary,
-                            letterSpacing: -0.2,
+                            letterSpacing: -0.3,
                           ),
                         ),
                         if (isAuthenticated)
@@ -403,7 +422,7 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                             child: const Text(
                               'Household',
                               style: TextStyle(
-                                fontSize: 11.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: AppColors.primaryDark,
                               ),
@@ -592,12 +611,16 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                 children: [
                   Icon(Icons.eco_rounded, color: AppColors.accent, size: 18),
                   SizedBox(width: 6),
-                  Text(
-                    'My Eco Impact',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13.5,
+                  Flexible(
+                    child: Text(
+                      'My Eco Impact',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                      ),
                     ),
                   ),
                 ],
@@ -659,7 +682,7 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                       child: Text(
                         '${co2Kg.toStringAsFixed(1)} kg',
                         style: const TextStyle(
-                          color: AppColors.accent,
+                          color: AppColors.accentOnPrimary,
                           fontSize: 19,
                           fontWeight: FontWeight.bold,
                         ),
@@ -668,8 +691,8 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                     Text(
                       'CO₂ Saved (Est.)',
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 11,
+                        color: Colors.white.withValues(alpha: 0.9),
+                        fontSize: 12,
                       ),
                     ),
                   ],
@@ -684,8 +707,8 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 10,
-                color: Colors.white.withValues(alpha: 0.78),
+                fontSize: 12,
+                color: Colors.white.withValues(alpha: 0.88),
               ),
             ),
           ],
@@ -840,12 +863,10 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
         const SizedBox(height: 20),
 
         // 2. Quick Actions Grid (Strictly Household-Relevant Services)
-        const Text(
+        Text(
           'Quick Actions',
-          style: TextStyle(
-            fontSize: 17,
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
           ),
         ),
         const SizedBox(height: 10),
@@ -978,8 +999,8 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
                 )
               else if (_isLoading)
                 const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Center(child: CircularProgressIndicator()),
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: SkeletonCardList(itemCount: 2, cardHeight: 68),
                 )
               else if (pendingOffers.isEmpty && activePickups.isEmpty)
                 Column(

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/motion_tokens.dart';
 
 /// Animated AI scanning beam overlay displayed while waste analysis is running.
+/// Uses RepaintBoundary + Transform.translate and honors reduced-motion settings.
 class ScanningOverlay extends StatefulWidget {
   final String statusText;
 
@@ -23,8 +25,19 @@ class _ScanningOverlayState extends State<ScanningOverlay>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1600),
-    )..repeat(reverse: true);
+      duration: MotionDurations.scanBeam,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MotionHelper.isReducedMotion(context)) {
+      _controller.stop();
+      _controller.value = 0.5;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
   }
 
   @override
@@ -35,89 +48,101 @@ class _ScanningOverlayState extends State<ScanningOverlay>
 
   @override
   Widget build(BuildContext context) {
+    final reducedMotion = MotionHelper.isReducedMotion(context);
+    final staticBeam = Container(
+      height: 3,
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            Colors.transparent,
+            AppColors.accent,
+            Colors.white,
+            AppColors.accent,
+            Colors.transparent,
+          ],
+        ),
+      ),
+    );
+
     return Semantics(
       liveRegion: true,
       label: widget.statusText,
       child: Stack(
         fit: StackFit.expand,
         children: [
-        // Dimmed tint for contrast
-        Container(
-          color: AppColors.primaryDark.withValues(alpha: 0.45),
-        ),
+          Container(
+            color: AppColors.primaryDark.withValues(alpha: 0.45),
+          ),
 
-        // Animated horizontal laser beam
-        AnimatedBuilder(
-          animation: _controller,
-          builder: (context, child) {
-            return Align(
-              alignment: Alignment(0, -0.85 + (_controller.value * 1.7)),
+          if (!reducedMotion)
+            RepaintBoundary(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final travel = (constraints.maxHeight - 24).clamp(40.0, 400.0);
+                  return AnimatedBuilder(
+                    animation: _controller,
+                    child: staticBeam,
+                    builder: (context, child) {
+                      final dy = 12 + (_controller.value * travel);
+                      return Align(
+                        alignment: Alignment.topCenter,
+                        child: Transform.translate(
+                          offset: Offset(0, dy),
+                          child: child,
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+
+          // Corner frame brackets + central status pill
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Center(
               child: Container(
-                height: 3,
-                margin: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [
-                      Colors.transparent,
-                      AppColors.accent,
-                      Colors.white,
-                      AppColors.accent,
-                      Colors.transparent,
-                    ],
+                  color: Colors.black.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: AppColors.accent.withValues(alpha: 0.7),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.accent.withValues(alpha: 0.85),
-                      blurRadius: 12,
-                      spreadRadius: 2,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors.accent,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        widget.statusText,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
-            );
-          },
-        ),
-
-        // Corner frame brackets + central status pill
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.72),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: AppColors.accent.withValues(alpha: 0.7),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      valueColor: AlwaysStoppedAnimation<Color>(AppColors.accent),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Flexible(
-                    child: Text(
-                      widget.statusText,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
-        ),
       ],
     ),
     );

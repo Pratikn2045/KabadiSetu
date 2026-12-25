@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/auction_models.dart';
 import '../../models/collector_business_models.dart';
@@ -14,6 +15,7 @@ import '../../services/collector_pooling_service.dart';
 import '../../services/ecosystem_service.dart';
 import '../../services/listing_service.dart';
 import '../../services/offline_voice_store.dart';
+import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
@@ -316,32 +318,45 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
       onRefresh: _loadCollectorData,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          screenWidth > 600 ? 24 : 16,
+        padding: const EdgeInsets.fromLTRB(
+          0,
           16,
-          screenWidth > 600 ? 24 : 16,
-          32,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
         ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1340),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildHeader(userName: user?.name ?? 'Collector'),
-                if (_pendingVoiceOpsCount > 0) ...[
-                  const SizedBox(height: 12),
-                  _buildOfflineVoiceBanner(),
-                ],
-                if (_businessError != null && _business == null) ...[
-                  const SizedBox(height: 12),
-                  _buildBusinessErrorBanner(_businessError!),
-                ],
-                const SizedBox(height: 16),
-                _buildKpiSection(screenWidth: screenWidth),
-                const SizedBox(height: 18),
-                if (isDesktop)
-                  Row(
+        child: ResponsivePageContainer(
+          desktopMaxWidth: AppConstants.desktopMaxWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FadeSlideEntrance(
+                child: _buildHeader(userName: user?.name ?? 'Collector'),
+              ),
+              if (_isLoading && _business == null) ...[
+                const SizedBox(height: 12),
+                const ClipRRect(
+                  borderRadius: BorderRadius.all(Radius.circular(4)),
+                  child: LinearProgressIndicator(minHeight: 3),
+                ),
+              ],
+              if (_pendingVoiceOpsCount > 0) ...[
+                const SizedBox(height: 12),
+                _buildOfflineVoiceBanner(),
+              ],
+              if (_businessError != null && _business == null) ...[
+                const SizedBox(height: 12),
+                _buildBusinessErrorBanner(_businessError!),
+              ],
+              const SizedBox(height: 16),
+              FadeSlideEntrance(
+                delay: const Duration(milliseconds: 50),
+                child: _buildKpiSection(screenWidth: screenWidth),
+              ),
+              const SizedBox(height: 18),
+              if (isDesktop)
+                FadeSlideEntrance(
+                  delay: const Duration(milliseconds: 90),
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
@@ -374,24 +389,24 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
                         ),
                       ),
                     ],
-                  )
-                else ...[
-                  _buildDailyOperationsCard(isDesktopOrTablet: isTablet),
-                  const SizedBox(height: 16),
-                  _buildWorkspacesGrid(columns: isTablet ? 2 : 1),
-                  const SizedBox(height: 16),
-                  _buildActivePickupsCard(),
-                  const SizedBox(height: 16),
-                  _buildInventorySnapshotCard(),
-                  const SizedBox(height: 16),
-                  _buildOpenListingsCard(),
-                  const SizedBox(height: 16),
-                  _buildPoolMatchesCard(),
-                  const SizedBox(height: 16),
-                  _buildRecentTransactionsCard(),
-                ],
+                  ),
+                )
+              else ...[
+                _buildDailyOperationsCard(isDesktopOrTablet: isTablet),
+                const SizedBox(height: 16),
+                _buildWorkspacesGrid(columns: isTablet ? 2 : 1),
+                const SizedBox(height: 16),
+                _buildActivePickupsCard(),
+                const SizedBox(height: 16),
+                _buildInventorySnapshotCard(),
+                const SizedBox(height: 16),
+                _buildOpenListingsCard(),
+                const SizedBox(height: 16),
+                _buildPoolMatchesCard(),
+                const SizedBox(height: 16),
+                _buildRecentTransactionsCard(),
               ],
-            ),
+            ],
           ),
         ),
       ),
@@ -411,13 +426,19 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
           children: [
             Text(
               '${_greeting()} $userName',
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w800),
+              style: TextStyle(
+                fontSize: ScreenSize.of(context) == ScreenSize.desktop
+                    ? 28
+                    : 22,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary,
+                letterSpacing: -0.3,
+              ),
             ),
             const SizedBox(height: 4),
-            Text(
+            const Text(
               'Field Collection, Inventory, Pooling & Livelihood Operations',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13.5),
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
             ),
           ],
         ),
@@ -1209,7 +1230,10 @@ class _CollectorKpiCard extends StatelessWidget {
             kpi.subtitle,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 11.5),
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12.5,
+            ),
           ),
         ],
       ),
@@ -1255,43 +1279,49 @@ class _CollectorQueueRow extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 18),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13.5,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppConstants.minTouchTarget,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          child: Row(
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
                     ),
-                  ),
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12.5,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: AppColors.textSecondary,
-            ),
-          ],
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: AppColors.textSecondary,
+              ),
+            ],
+          ),
         ),
       ),
     );

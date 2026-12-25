@@ -6,6 +6,7 @@ import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/collector_business_service.dart';
 import '../../services/ecosystem_service.dart';
+import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/responsive_layout.dart';
 import '../kabadi_ai/kabadi_ai_screen.dart';
@@ -41,6 +42,7 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
   String _filterContactId = '';
   String _filterStartDate = '';
   String _filterEndDate = '';
+  final TextEditingController _filterMaterialCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -48,6 +50,12 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
     if (AuthService.instance.isAuthenticated) {
       _loadAll();
     }
+  }
+
+  @override
+  void dispose() {
+    _filterMaterialCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _loadAll() async {
@@ -122,63 +130,80 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
     final cityCtrl = TextEditingController();
     String contactType = 'supplier';
 
-    final ok = await showDialog<bool>(
+    final res = await showDialog<
+      ({String name, String phone, String city, String type})
+    >(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Add Customer / Buyer'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Full Name / Shop'),
+        builder: (ctx, setLocal) => ResponsiveDialog(
+          title: 'Add Customer / Buyer',
+          maxWidth: 460,
+          disposeOnUnmount: [nameCtrl, phoneCtrl, cityCtrl],
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Full Name / Shop',
                 ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: contactType,
-                  decoration: const InputDecoration(labelText: 'Contact Type'),
-                  items: const [
-                    DropdownMenuItem(value: 'supplier', child: Text('Supplier (Seller)')),
-                    DropdownMenuItem(value: 'buyer', child: Text('Buyer (Mandi / Recycler)')),
-                    DropdownMenuItem(value: 'both', child: Text('Both')),
-                  ],
-                  onChanged: (v) => setLocal(() => contactType = v ?? 'supplier'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: phoneCtrl,
-                  decoration: const InputDecoration(labelText: 'Phone Number'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: cityCtrl,
-                  decoration: const InputDecoration(labelText: 'City / Area'),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: contactType,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Contact Type'),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'supplier',
+                    child: Text('Supplier (Seller)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'buyer',
+                    child: Text('Buyer (Mandi / Recycler)'),
+                  ),
+                  DropdownMenuItem(value: 'both', child: Text('Both')),
+                ],
+                onChanged: (v) => setLocal(() => contactType = v ?? 'supplier'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: phoneCtrl,
+                decoration: const InputDecoration(labelText: 'Phone Number'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: cityCtrl,
+                decoration: const InputDecoration(labelText: 'City / Area'),
+              ),
+            ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
+              onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
+              style: AdaptiveButtonStyles.inlinePrimary,
+              onPressed: () => Navigator.of(ctx).pop((
+                name: nameCtrl.text.trim(),
+                phone: phoneCtrl.text.trim(),
+                city: cityCtrl.text.trim(),
+                type: contactType,
+              )),
               child: const Text('Save'),
             ),
           ],
         ),
       ),
     );
-    if (ok != true || nameCtrl.text.trim().length < 2) return;
+    if (res == null || res.name.length < 2) return;
     try {
       await _service.createContact(
-        name: nameCtrl.text.trim(),
-        contactType: contactType,
-        phone: phoneCtrl.text.trim(),
-        city: cityCtrl.text.trim(),
+        name: res.name,
+        contactType: res.type,
+        phone: res.phone,
+        city: res.city,
       );
       _showSnack('Contact saved.');
       await _loadAll();
@@ -193,50 +218,59 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
       if (!mounted) return;
       await showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(detail.contact.name),
-          content: SizedBox(
-            width: 380,
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Type: ${detail.contact.contactType} | Phone: ${detail.contact.phone ?? 'N/A'}',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Receivable: INR ${detail.contact.receivableBalance.toStringAsFixed(2)} | '
-                    'Payable: INR ${detail.contact.payableBalance.toStringAsFixed(2)}',
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                  ),
-                  const Divider(height: 18),
-                  if (detail.transactions.isEmpty)
-                    const Text('No recorded transactions for this contact yet.')
-                  else
-                    ...detail.transactions.map(
-                      (t) => ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          '${t.entryType.toUpperCase()} • ${t.materialCategory} (${t.quantity.toStringAsFixed(1)} ${t.unit})',
-                        ),
-                        subtitle: Text(
-                          '${t.entryDate} • Paid INR ${t.amountPaid.toStringAsFixed(2)} / ${t.totalAmount.toStringAsFixed(2)}',
-                        ),
-                        trailing: t.balanceDue > 0
-                            ? Text(
-                                'Due ${t.balanceDue.toStringAsFixed(2)}',
-                                style: const TextStyle(color: AppColors.warning, fontWeight: FontWeight.bold),
-                              )
-                            : const Icon(Icons.check_circle_outline, color: AppColors.success, size: 18),
-                      ),
-                    ),
-                ],
+        builder: (ctx) => ResponsiveDialog(
+          title: detail.contact.name,
+          maxWidth: 480,
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Type: ${detail.contact.contactType} | Phone: ${detail.contact.phone ?? 'N/A'}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                ),
               ),
-            ),
+              const SizedBox(height: 6),
+              Text(
+                'Receivable: INR ${detail.contact.receivableBalance.toStringAsFixed(2)} | '
+                'Payable: INR ${detail.contact.payableBalance.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Divider(height: 18),
+              if (detail.transactions.isEmpty)
+                const Text('No recorded transactions for this contact yet.')
+              else
+                ...detail.transactions.map(
+                  (t) => ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      '${t.entryType.toUpperCase()} • ${t.materialCategory} (${t.quantity.toStringAsFixed(1)} ${t.unit})',
+                    ),
+                    subtitle: Text(
+                      '${t.entryDate} • Paid INR ${t.amountPaid.toStringAsFixed(2)} / ${t.totalAmount.toStringAsFixed(2)}',
+                    ),
+                    trailing: t.balanceDue > 0
+                        ? Text(
+                            'Due ${t.balanceDue.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                              color: AppColors.warning,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.check_circle_outline,
+                            color: AppColors.success,
+                            size: 18,
+                          ),
+                  ),
+                ),
+            ],
           ),
           actions: [
             TextButton(
@@ -257,69 +291,84 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
     final notesCtrl = TextEditingController();
     String unit = 'kg';
 
-    final ok = await showDialog<bool>(
+    final res = await showDialog<
+      ({String mat, String qty, String unit, String notes})
+    >(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Add Opening / Manual Stock'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: matCtrl,
-                  decoration: const InputDecoration(labelText: 'Material Type (e.g. Plastic, Paper)'),
+        builder: (ctx, setLocal) => ResponsiveDialog(
+          title: 'Add Opening / Manual Stock',
+          maxWidth: 440,
+          disposeOnUnmount: [matCtrl, qtyCtrl, notesCtrl],
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: matCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Material Type (e.g. Plastic, Paper)',
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: qtyCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Quantity'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: qtyCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: unit,
-                  decoration: const InputDecoration(labelText: 'Unit'),
-                  items: const [
-                    DropdownMenuItem(value: 'kg', child: Text('kg')),
-                    DropdownMenuItem(value: 'units', child: Text('units')),
-                  ],
-                  onChanged: (v) => setLocal(() => unit = v ?? 'kg'),
+                decoration: const InputDecoration(labelText: 'Quantity'),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: unit,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Unit'),
+                items: const [
+                  DropdownMenuItem(value: 'kg', child: Text('kg')),
+                  DropdownMenuItem(value: 'units', child: Text('units')),
+                ],
+                onChanged: (v) => setLocal(() => unit = v ?? 'kg'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: notesCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Notes (optional)',
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: notesCtrl,
-                  decoration: const InputDecoration(labelText: 'Notes (optional)'),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
+              onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
+              style: AdaptiveButtonStyles.inlinePrimary,
+              onPressed: () => Navigator.of(ctx).pop((
+                mat: matCtrl.text.trim(),
+                qty: qtyCtrl.text.trim(),
+                unit: unit,
+                notes: notesCtrl.text.trim(),
+              )),
               child: const Text('Add Stock'),
             ),
           ],
         ),
       ),
     );
-    if (ok != true) return;
-    final qty = double.tryParse(qtyCtrl.text.trim());
-    if (qty == null || qty <= 0 || matCtrl.text.trim().length < 2) {
+    if (res == null) return;
+    final qty = double.tryParse(res.qty);
+    if (qty == null || qty <= 0 || res.mat.length < 2) {
       _showSnack('Enter a valid material and positive quantity.', error: true);
       return;
     }
     try {
       await _service.addInventory(
-        materialCategory: matCtrl.text.trim(),
+        materialCategory: res.mat,
         quantity: qty,
-        unit: unit,
+        unit: res.unit,
         acquisitionSource: 'opening_stock',
-        notes: notesCtrl.text.trim(),
+        notes: res.notes,
       );
       _showSnack('Inventory lot added.');
       await _loadAll();
@@ -338,118 +387,172 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
     String paymentMode = 'cash';
     String? selectedContactId;
 
-    final ok = await showDialog<bool>(
+    final res = await showDialog<
+      ({
+        String entryType,
+        String paymentMode,
+        String? contactId,
+        String mat,
+        String qty,
+        String rate,
+        String paid,
+        String notes,
+      })
+    >(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Record Collection / Sale'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: entryType,
-                  decoration: const InputDecoration(labelText: 'Entry Type'),
-                  items: const [
-                    DropdownMenuItem(value: 'sale', child: Text('Scrap Sale (Revenue)')),
-                    DropdownMenuItem(value: 'purchase', child: Text('Scrap Purchase (Collection)')),
-                  ],
-                  onChanged: (v) => setLocal(() => entryType = v ?? 'sale'),
+        builder: (ctx, setLocal) => ResponsiveDialog(
+          title: 'Record Collection / Sale',
+          maxWidth: 480,
+          disposeOnUnmount: [matCtrl, qtyCtrl, rateCtrl, paidCtrl, notesCtrl],
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: entryType,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Entry Type'),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'sale',
+                    child: Text('Scrap Sale (Revenue)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'purchase',
+                    child: Text('Scrap Purchase (Collection)'),
+                  ),
+                ],
+                onChanged: (v) => setLocal(() => entryType = v ?? 'sale'),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String?>(
+                initialValue: selectedContactId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Customer / Buyer (optional)',
                 ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String?>(
-                  initialValue: selectedContactId,
-                  decoration: const InputDecoration(labelText: 'Customer / Buyer (optional)'),
-                  items: [
-                    const DropdownMenuItem<String?>(value: null, child: Text('Walk-in / Unlinked')),
-                    ..._contacts.map(
-                      (c) => DropdownMenuItem<String?>(
-                        value: c.id,
-                        child: Text('${c.name} (${c.contactType})'),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('Walk-in / Unlinked'),
+                  ),
+                  ..._contacts.map(
+                    (c) => DropdownMenuItem<String?>(
+                      value: c.id,
+                      child: Text(
+                        '${c.name} (${c.contactType})',
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  ],
-                  onChanged: (v) => setLocal(() => selectedContactId = v),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: matCtrl,
-                  decoration: const InputDecoration(labelText: 'Material (e.g. Plastic, Paper)'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: qtyCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Quantity (kg)'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: rateCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Rate per kg (INR)'),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: paymentMode,
-                  decoration: const InputDecoration(labelText: 'Payment Mode'),
-                  items: const [
-                    DropdownMenuItem(value: 'cash', child: Text('Cash')),
-                    DropdownMenuItem(value: 'upi', child: Text('UPI')),
-                    DropdownMenuItem(value: 'bank_transfer', child: Text('Bank Transfer')),
-                    DropdownMenuItem(value: 'credit', child: Text('Credit / Pay Later')),
-                  ],
-                  onChanged: (v) => setLocal(() => paymentMode = v ?? 'cash'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: paidCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Amount Paid Now (optional)',
-                    hintText: 'Leave blank for full/credit default',
                   ),
+                ],
+                onChanged: (v) => setLocal(() => selectedContactId = v),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: matCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Material (e.g. Plastic, Paper)',
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: notesCtrl,
-                  decoration: const InputDecoration(labelText: 'Notes (optional)'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: qtyCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-              ],
-            ),
+                decoration: const InputDecoration(labelText: 'Quantity (kg)'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: rateCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Rate per kg (INR)',
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: paymentMode,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Payment Mode'),
+                items: const [
+                  DropdownMenuItem(value: 'cash', child: Text('Cash')),
+                  DropdownMenuItem(value: 'upi', child: Text('UPI')),
+                  DropdownMenuItem(
+                    value: 'bank_transfer',
+                    child: Text('Bank Transfer'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'credit',
+                    child: Text('Credit / Pay Later'),
+                  ),
+                ],
+                onChanged: (v) => setLocal(() => paymentMode = v ?? 'cash'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: paidCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Amount Paid Now (optional)',
+                  hintText: 'Leave blank for full/credit default',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: notesCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Notes (optional)',
+                ),
+              ),
+            ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
+              onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
+              style: AdaptiveButtonStyles.inlinePrimary,
+              onPressed: () => Navigator.of(ctx).pop((
+                entryType: entryType,
+                paymentMode: paymentMode,
+                contactId: selectedContactId,
+                mat: matCtrl.text.trim(),
+                qty: qtyCtrl.text.trim(),
+                rate: rateCtrl.text.trim(),
+                paid: paidCtrl.text.trim(),
+                notes: notesCtrl.text.trim(),
+              )),
               child: const Text('Record'),
             ),
           ],
         ),
       ),
     );
-    if (ok != true) return;
-    final qty = double.tryParse(qtyCtrl.text.trim());
-    final rate = double.tryParse(rateCtrl.text.trim());
-    final paid = paidCtrl.text.trim().isEmpty
-        ? null
-        : double.tryParse(paidCtrl.text.trim());
+    if (res == null) return;
+    final qty = double.tryParse(res.qty);
+    final rate = double.tryParse(res.rate);
+    final paid = res.paid.isEmpty ? null : double.tryParse(res.paid);
     if (qty == null || qty <= 0 || rate == null || rate < 0) {
       _showSnack('Enter valid quantity and rate.', error: true);
       return;
     }
     try {
       await _service.createLedgerEntry(
-        entryType: entryType,
-        materialCategory: matCtrl.text.trim(),
+        entryType: res.entryType,
+        materialCategory: res.mat,
         quantity: qty,
         ratePerUnit: rate,
         amountPaid: paid,
-        paymentMode: paymentMode,
-        contactId: selectedContactId,
-        notes: notesCtrl.text.trim(),
+        paymentMode: res.paymentMode,
+        contactId: res.contactId,
+        notes: res.notes,
       );
       _showSnack('Ledger entry recorded.');
       await _loadAll();
@@ -459,32 +562,38 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
   }
 
   Future<void> _showSettlePaymentDialog(CollectorLedgerEntryModel entry) async {
-    final amtCtrl = TextEditingController(text: entry.balanceDue.toStringAsFixed(2));
-    final ok = await showDialog<bool>(
+    final amtCtrl = TextEditingController(
+      text: entry.balanceDue.toStringAsFixed(2),
+    );
+    final amountStr = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Settle Balance Payment'),
+      builder: (ctx) => ResponsiveDialog(
+        title: 'Settle Balance Payment',
+        maxWidth: 420,
+        disposeOnUnmount: [amtCtrl],
         content: TextField(
           controller: amtCtrl,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
-            labelText: 'Amount (Max INR ${entry.balanceDue.toStringAsFixed(2)})',
+            labelText:
+                'Amount (Max INR ${entry.balanceDue.toStringAsFixed(2)})',
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
+            onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
+            style: AdaptiveButtonStyles.inlinePrimary,
+            onPressed: () => Navigator.of(ctx).pop(amtCtrl.text.trim()),
             child: const Text('Record Payment'),
           ),
         ],
       ),
     );
-    if (ok != true) return;
-    final amt = double.tryParse(amtCtrl.text.trim());
+    if (amountStr == null) return;
+    final amt = double.tryParse(amountStr);
     if (amt == null || amt <= 0) {
       _showSnack('Enter a valid positive amount.', error: true);
       return;
@@ -506,70 +615,85 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
     final descCtrl = TextEditingController();
     String kind = initialKind;
 
-    final ok = await showDialog<bool>(
+    final res = await showDialog<
+      ({String kind, String cat, String amt, String desc})
+    >(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Record Daily Income / Expense'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  initialValue: kind,
-                  decoration: const InputDecoration(labelText: 'Entry Kind'),
-                  items: const [
-                    DropdownMenuItem(value: 'expense', child: Text('Expense')),
-                    DropdownMenuItem(value: 'income', child: Text('Other Income')),
-                  ],
-                  onChanged: (v) => setLocal(() => kind = v ?? 'expense'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: catCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Category (transport, labor, packaging, rent...)',
+        builder: (ctx, setLocal) => ResponsiveDialog(
+          title: 'Record Daily Income / Expense',
+          maxWidth: 440,
+          disposeOnUnmount: [catCtrl, amtCtrl, descCtrl],
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: kind,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Entry Kind'),
+                items: const [
+                  DropdownMenuItem(value: 'expense', child: Text('Expense')),
+                  DropdownMenuItem(
+                    value: 'income',
+                    child: Text('Other Income'),
                   ),
+                ],
+                onChanged: (v) => setLocal(() => kind = v ?? 'expense'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: catCtrl,
+                decoration: const InputDecoration(
+                  labelText:
+                      'Category (transport, labor, packaging, rent...)',
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: amtCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Amount (INR)'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: amtCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: descCtrl,
-                  decoration: const InputDecoration(labelText: 'Description'),
-                ),
-              ],
-            ),
+                decoration: const InputDecoration(labelText: 'Amount (INR)'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: descCtrl,
+                decoration: const InputDecoration(labelText: 'Description'),
+              ),
+            ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
+              onPressed: () => Navigator.of(ctx).pop(),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
+              style: AdaptiveButtonStyles.inlinePrimary,
+              onPressed: () => Navigator.of(ctx).pop((
+                kind: kind,
+                cat: catCtrl.text.trim(),
+                amt: amtCtrl.text.trim(),
+                desc: descCtrl.text.trim(),
+              )),
               child: const Text('Save'),
             ),
           ],
         ),
       ),
     );
-    if (ok != true) return;
-    final amt = double.tryParse(amtCtrl.text.trim());
-    if (amt == null || amt <= 0 || catCtrl.text.trim().length < 2) {
+    if (res == null) return;
+    final amt = double.tryParse(res.amt);
+    if (amt == null || amt <= 0 || res.cat.length < 2) {
       _showSnack('Enter a valid category and positive amount.', error: true);
       return;
     }
     try {
       await _service.createCashbookEntry(
-        kind: kind,
-        category: catCtrl.text.trim(),
+        kind: res.kind,
+        category: res.cat,
         amount: amt,
-        description: descCtrl.text.trim(),
+        description: res.desc,
       );
       _showSnack('Cashbook entry saved.');
       await _loadAll();
@@ -643,7 +767,13 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                 ),
               )
             : _isLoading && _dashboard == null
-                ? const Center(child: CircularProgressIndicator())
+                ? const Padding(
+                    padding: EdgeInsets.all(AppConstants.spacingLg),
+                    child: ResponsivePageContainer(
+                      desktopMaxWidth: 1400,
+                      child: SkeletonCardList(itemCount: 4, cardHeight: 112),
+                    ),
+                  )
                 : _error != null && _dashboard == null
                     ? Center(
                         child: ConstrainedBox(
@@ -715,7 +845,13 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
     return RefreshIndicator(
       onRefresh: _loadAll,
       child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          AppConstants.spacingMd,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
+        ),
         children: [
           ResponsivePageContainer(
             desktopMaxWidth: 1400,
@@ -777,19 +913,22 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                       ),
                       const SizedBox(height: 14),
                       if (isMobile)
-                        Wrap(
+                        ResponsiveGrid(
+                          mobileColumns: 2,
+                          tabletColumns: 2,
+                          desktopColumns: 2,
                           spacing: 10,
                           runSpacing: 10,
                           children: [
-                            _kpiPill('Collected', '${d.collectedQuantityKg.toStringAsFixed(1)} kg'),
-                            _kpiPill('Sold', '${d.soldQuantityKg.toStringAsFixed(1)} kg'),
-                            _kpiPill('Available Stock', '${d.availableInventoryKg.toStringAsFixed(1)} kg'),
-                            _kpiPill('Sales Revenue', 'INR ${d.salesRevenueInr.toStringAsFixed(2)}'),
-                            _kpiPill('Scrap Purchases', 'INR ${d.purchaseCostInr.toStringAsFixed(2)}'),
-                            _kpiPill('Op. Expenses', 'INR ${d.operatingExpensesInr.toStringAsFixed(2)}'),
-                            _kpiPill('Receivables', 'INR ${d.receivableBalanceInr.toStringAsFixed(2)}'),
-                            _kpiPill('Payables', 'INR ${d.payableBalanceInr.toStringAsFixed(2)}'),
-                            _kpiPill('Net Cash', 'INR ${d.netProfitInr.toStringAsFixed(2)}'),
+                            _kpiPill('Collected', '${d.collectedQuantityKg.toStringAsFixed(1)} kg', fullWidth: true),
+                            _kpiPill('Sold', '${d.soldQuantityKg.toStringAsFixed(1)} kg', fullWidth: true),
+                            _kpiPill('Available Stock', '${d.availableInventoryKg.toStringAsFixed(1)} kg', fullWidth: true),
+                            _kpiPill('Sales Revenue', 'INR ${d.salesRevenueInr.toStringAsFixed(2)}', fullWidth: true),
+                            _kpiPill('Scrap Purchases', 'INR ${d.purchaseCostInr.toStringAsFixed(2)}', fullWidth: true),
+                            _kpiPill('Op. Expenses', 'INR ${d.operatingExpensesInr.toStringAsFixed(2)}', fullWidth: true),
+                            _kpiPill('Receivables', 'INR ${d.receivableBalanceInr.toStringAsFixed(2)}', fullWidth: true),
+                            _kpiPill('Payables', 'INR ${d.payableBalanceInr.toStringAsFixed(2)}', fullWidth: true),
+                            _kpiPill('Net Cash', 'INR ${d.netProfitInr.toStringAsFixed(2)}', fullWidth: true),
                           ],
                         )
                       else if (isDesktop) ...[
@@ -945,11 +1084,19 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
 
   Widget _buildInventoryTab() {
     final isDesktop = ScreenSize.of(context) == ScreenSize.desktop;
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
-      children: [
-        ResponsivePageContainer(
-          desktopMaxWidth: 1400,
+    return RefreshIndicator(
+      onRefresh: _loadAll,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          AppConstants.spacingMd,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
+        ),
+        children: [
+          ResponsivePageContainer(
+            desktopMaxWidth: 1400,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -979,7 +1126,7 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                 )
               else if (isDesktop)
                 DesktopDataTableCard(
-                  minTableWidth: 980,
+                  minTableWidth: 920,
                   columns: const [
                     DataColumn(label: Text('Material')),
                     DataColumn(label: Text('Unit')),
@@ -1044,13 +1191,17 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                lot.materialCategory,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
+                              Expanded(
+                                child: Text(
+                                  lot.materialCategory,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Text(
                                 '${lot.availableQuantity.toStringAsFixed(2)} / ${lot.initialQuantity.toStringAsFixed(2)} ${lot.unit}',
                                 style: const TextStyle(
@@ -1079,6 +1230,7 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
           ),
         ),
       ],
+      ),
     );
   }
 
@@ -1120,13 +1272,13 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
         ),
         SizedBox(
           width: isDesktop ? 210 : 155,
-          child: TextFormField(
-            initialValue: _filterMaterial,
+          child: TextField(
+            controller: _filterMaterialCtrl,
             decoration: const InputDecoration(
               labelText: 'Material Filter',
               isDense: true,
             ),
-            onFieldSubmitted: (v) {
+            onSubmitted: (v) {
               setState(() => _filterMaterial = v.trim());
               _loadAll();
             },
@@ -1189,6 +1341,7 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
             _filterContactId.isNotEmpty)
           TextButton(
             onPressed: () {
+              _filterMaterialCtrl.clear();
               setState(() {
                 _filterType = '';
                 _filterMaterial = '';
@@ -1203,11 +1356,19 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
       ],
     );
 
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
-      children: [
-        ResponsivePageContainer(
-          desktopMaxWidth: 1400,
+    return RefreshIndicator(
+      onRefresh: _loadAll,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          AppConstants.spacingMd,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
+        ),
+        children: [
+          ResponsivePageContainer(
+            desktopMaxWidth: 1400,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1250,7 +1411,7 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                 )
               else if (isDesktop)
                 DesktopDataTableCard(
-                  minTableWidth: 1080,
+                  minTableWidth: 1000,
                   columns: const [
                     DataColumn(label: Text('Date')),
                     DataColumn(label: Text('Type')),
@@ -1454,16 +1615,25 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
           ),
         ),
       ],
+      ),
     );
   }
 
   Widget _buildCustomersTab() {
     final isDesktop = ScreenSize.of(context) == ScreenSize.desktop;
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
-      children: [
-        ResponsivePageContainer(
-          desktopMaxWidth: 1400,
+    return RefreshIndicator(
+      onRefresh: _loadAll,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          AppConstants.spacingMd,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
+        ),
+        children: [
+          ResponsivePageContainer(
+            desktopMaxWidth: 1400,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1493,7 +1663,7 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                 )
               else if (isDesktop)
                 DesktopDataTableCard(
-                  minTableWidth: 1020,
+                  minTableWidth: 920,
                   columns: const [
                     DataColumn(label: Text('Name')),
                     DataColumn(label: Text('Type')),
@@ -1623,16 +1793,25 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
           ),
         ),
       ],
+      ),
     );
   }
 
   Widget _buildCashbookTab() {
     final isDesktop = ScreenSize.of(context) == ScreenSize.desktop;
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
-      children: [
-        ResponsivePageContainer(
-          desktopMaxWidth: 1400,
+    return RefreshIndicator(
+      onRefresh: _loadAll,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          AppConstants.spacingMd,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
+        ),
+        children: [
+          ResponsivePageContainer(
+            desktopMaxWidth: 1400,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1663,7 +1842,7 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                 )
               else if (isDesktop)
                 DesktopDataTableCard(
-                  minTableWidth: 980,
+                  minTableWidth: 920,
                   columns: const [
                     DataColumn(label: Text('Date')),
                     DataColumn(label: Text('Kind')),
@@ -1773,6 +1952,7 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
           ),
         ),
       ],
+      ),
     );
   }
 }

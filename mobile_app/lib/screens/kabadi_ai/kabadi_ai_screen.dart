@@ -1116,44 +1116,43 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
 
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Correct Queued ${op.operationType.toUpperCase()}'),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (op.operationType == 'collection' ||
-                  op.operationType == 'sale' ||
-                  op.operationType == 'purchase') ...[
-                TextField(
-                  controller: matCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Material (plastic, paper, metal, glass)',
-                  ),
+      builder: (ctx) => ResponsiveDialog(
+        title: 'Correct Queued ${op.operationType.toUpperCase()}',
+        maxWidth: 440,
+        disposeOnUnmount: [qtyCtrl, amtCtrl, matCtrl],
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (op.operationType == 'collection' ||
+                op.operationType == 'sale' ||
+                op.operationType == 'purchase') ...[
+              TextField(
+                controller: matCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Material (plastic, paper, metal, glass)',
                 ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: qtyCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Quantity (${op.unit})',
-                  ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: qtyCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-                const SizedBox(height: 10),
-              ],
-              if (op.operationType != 'collection')
-                TextField(
-                  controller: amtCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(labelText: 'Amount (₹)'),
+                decoration: InputDecoration(
+                  labelText: 'Quantity (${op.unit})',
                 ),
+              ),
+              const SizedBox(height: 12),
             ],
-          ),
+            if (op.operationType != 'collection')
+              TextField(
+                controller: amtCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(labelText: 'Amount (₹)'),
+              ),
+          ],
         ),
         actions: [
           TextButton(
@@ -1188,9 +1187,6 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
         ],
       ),
     );
-    qtyCtrl.dispose();
-    amtCtrl.dispose();
-    matCtrl.dispose();
   }
 
   Widget _buildConfirmationCard(ParsedVoiceCommand cmd) {
@@ -1227,10 +1223,9 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                 ),
               ),
               IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
+                tooltip: 'Dismiss confirmation',
                 onPressed: () => setState(() => _pendingConfirmation = null),
-                icon: const Icon(Icons.close, size: 18),
+                icon: const Icon(Icons.close, size: 20),
               ),
             ],
           ),
@@ -1306,7 +1301,7 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                 SizedBox(
                   width: 125,
                   child: TextFormField(
-                    key: ValueKey('qty_${cmd.rawText}_$qty'),
+                    key: ValueKey('qty_${cmd.rawText}'),
                     initialValue: qty,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -1323,12 +1318,14 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                       } else if (!newMissing.contains('quantity')) {
                         newMissing.add('quantity');
                       }
-                      _pendingConfirmation = cmd.copyWith(
-                        quantity: parsedQty != null
-                            ? parsedQty.toStringAsFixed(3)
-                            : '',
-                        missingFields: newMissing,
-                      );
+                      setState(() {
+                        _pendingConfirmation = cmd.copyWith(
+                          quantity: parsedQty != null
+                              ? parsedQty.toStringAsFixed(3)
+                              : '',
+                          missingFields: newMissing,
+                        );
+                      });
                     },
                   ),
                 ),
@@ -1337,7 +1334,7 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                 SizedBox(
                   width: 135,
                   child: TextFormField(
-                    key: ValueKey('amt_${cmd.rawText}_$amt'),
+                    key: ValueKey('amt_${cmd.rawText}'),
                     initialValue: amt,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
@@ -1725,7 +1722,7 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                                       ? 'Speaking response (${_languages[_resolvedSpeechLang]})...'
                                       : _voiceNotice!)),
                       style: const TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
                       ),
@@ -1749,9 +1746,7 @@ class _KabadiAIScreenState extends State<KabadiAIScreen> {
                     )
                   else if (!_isSending && _voiceNotice != null)
                     IconButton(
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      iconSize: 16,
+                      iconSize: 20,
                       tooltip: 'Dismiss voice alert',
                       onPressed: () => setState(() => _voiceNotice = null),
                       icon: const Icon(Icons.close_rounded),

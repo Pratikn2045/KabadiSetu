@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_constants.dart';
 import '../../models/worker_welfare_models.dart';
 import '../../services/worker_welfare_service.dart';
+import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/responsive_layout.dart';
 import '../worker_welfare/worker_hub_screen.dart';
@@ -24,6 +26,7 @@ class _AdminWorkerProgrammeTabState extends State<AdminWorkerProgrammeTab> {
 
   bool _loading = false;
   String? _error;
+  String? _busyItemId;
   ProgrammeAnalyticsModel? _analytics;
   List<WelfareSchemeModel> _schemes = const [];
   List<WorkerSupportRequestModel> _supportRequests = const [];
@@ -67,9 +70,47 @@ class _AdminWorkerProgrammeTabState extends State<AdminWorkerProgrammeTab> {
     }
   }
 
+  Future<void> _runSafeAction(
+    String itemKey,
+    Future<void> Function() action, {
+    String? successMessage,
+  }) async {
+    if (_busyItemId != null) return;
+    setState(() => _busyItemId = itemKey);
+    try {
+      await action();
+      await _load();
+      if (mounted && successMessage != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(successMessage),
+            backgroundColor: AppColors.primary,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busyItemId = null);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) {
+      return const Padding(
+        padding: EdgeInsets.all(AppConstants.spacingLg),
+        child: ResponsivePageContainer(
+          child: SkeletonCardList(itemCount: 4, cardHeight: 96),
+        ),
+      );
+    }
     if (_error != null) {
       return Center(
         child: Column(
@@ -88,83 +129,103 @@ class _AdminWorkerProgrammeTabState extends State<AdminWorkerProgrammeTab> {
     }
 
     final a = _analytics;
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      children: [
-        ResponsivePageContainer(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          16,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
+        ),
+        children: [
+          ResponsivePageContainer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text(
                       'Worker Training, Safety & Welfare Programme Governance',
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
-                  ),
-                  OutlinedButton.icon(
-                    style: AdaptiveButtonStyles.inlineOutlined,
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => WorkerHubScreen(client: _client),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.open_in_new, size: 16),
-                    label: const Text('Open Worker Portal'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (a != null)
-                ResponsiveGrid(
-                  mobileColumns: 2,
-                  tabletColumns: 4,
-                  desktopColumns: 4,
-                  children: [
-                    _kpi('Enrolled Workers', '${a.enrolledWorkersCount}'),
-                    _kpi('Completion Rate', '${a.completionRatePct.toStringAsFixed(1)}%'),
-                    _kpi('Certificates', '${a.certificatesIssued}'),
-                    _kpi('Safety Checklists', '${a.safetyChecklistsLogged}'),
-                    _kpi('Safety Trained', '${a.safetyTrainedWorkers}'),
-                    _kpi('Reported Incidents', '${a.reportedIncidentsCount}'),
-                    _kpi('Verified Schemes', '${a.verifiedActiveSchemesCount}'),
-                    _kpi('Group Initiatives', '${a.groupInitiativesCount}'),
+                    OutlinedButton.icon(
+                      style: AdaptiveButtonStyles.inlineOutlined,
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => WorkerHubScreen(client: _client),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.open_in_new, size: 16),
+                      label: const Text('Open Worker Portal'),
+                    ),
                   ],
                 ),
-              const SizedBox(height: 16),
-              AppCard(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
+                const SizedBox(height: 12),
+                if (a != null)
+                  ResponsiveGrid(
+                    mobileColumns: 2,
+                    tabletColumns: 4,
+                    desktopColumns: 4,
+                    children: [
+                      _kpi('Enrolled Workers', '${a.enrolledWorkersCount}'),
+                      _kpi('Completion Rate', '${a.completionRatePct.toStringAsFixed(1)}%'),
+                      _kpi('Certificates', '${a.certificatesIssued}'),
+                      _kpi('Safety Checklists', '${a.safetyChecklistsLogged}'),
+                      _kpi('Safety Trained', '${a.safetyTrainedWorkers}'),
+                      _kpi('Reported Incidents', '${a.reportedIncidentsCount}'),
+                      _kpi('Verified Schemes', '${a.verifiedActiveSchemesCount}'),
+                      _kpi('Group Initiatives', '${a.groupInitiativesCount}'),
+                    ],
+                  ),
+                const SizedBox(height: 16),
+                AppCard(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
                             'Welfare Scheme Catalogue (${_schemes.length})',
                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                           ),
-                        ),
-                        ElevatedButton.icon(
-                          style: AdaptiveButtonStyles.inlinePrimary,
-                          onPressed: () async {
-                            final payload = await showDialog<Map<String, dynamic>>(
-                              context: context,
-                              builder: (_) => const _AddVerifiedSchemeDialog(),
-                            );
-                            if (payload != null) {
-                              await _client.adminUpsertScheme(payload);
-                              await _load();
-                            }
-                          },
-                          icon: const Icon(Icons.verified_outlined, size: 17),
-                          label: const Text('Add Verified Scheme'),
-                        ),
-                      ],
-                    ),
+                          ElevatedButton.icon(
+                            style: AdaptiveButtonStyles.inlinePrimary,
+                            onPressed: _busyItemId != null
+                                ? null
+                                : () async {
+                                    final payload =
+                                        await showDialog<Map<String, dynamic>>(
+                                          context: context,
+                                          builder: (_) =>
+                                              const _AddVerifiedSchemeDialog(),
+                                        );
+                                    if (payload != null) {
+                                      await _runSafeAction(
+                                        'add_scheme',
+                                        () => _client.adminUpsertScheme(payload),
+                                        successMessage:
+                                            'Verified welfare scheme published.',
+                                      );
+                                    }
+                                  },
+                            icon: const Icon(Icons.verified_outlined, size: 17),
+                            label: const Text('Add Verified Scheme'),
+                          ),
+                        ],
+                      ),
                     const SizedBox(height: 8),
                     if (_schemes.isEmpty)
                       const Text('No welfare schemes registered yet.')
@@ -208,8 +269,11 @@ class _AdminWorkerProgrammeTabState extends State<AdminWorkerProgrammeTab> {
                                 builder: (_) => _AdminSupportUpdateDialog(request: r),
                               );
                               if (upd != null) {
-                                await _client.adminUpdateSupportRequest(r.id, upd);
-                                await _load();
+                                await _runSafeAction(
+                                  r.id,
+                                  () => _client.adminUpdateSupportRequest(r.id, upd),
+                                  successMessage: 'Support request updated.',
+                                );
                               }
                             },
                             child: const Text('Update'),
@@ -230,6 +294,11 @@ class _AdminWorkerProgrammeTabState extends State<AdminWorkerProgrammeTab> {
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                     ),
                     const SizedBox(height: 8),
+                    if (_incidents.isEmpty && _initiatives.isEmpty)
+                      const Text(
+                        'No safety incidents or group initiatives recorded yet.',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
                     ..._incidents.map(
                       (inc) => ListTile(
                         contentPadding: EdgeInsets.zero,
@@ -239,13 +308,17 @@ class _AdminWorkerProgrammeTabState extends State<AdminWorkerProgrammeTab> {
                             ? const Chip(label: Text('Resolved'))
                             : OutlinedButton(
                                 style: AdaptiveButtonStyles.inlineOutlined,
-                                onPressed: () async {
-                                  await _client.adminReviewIncident(inc.id, {
-                                    'status': 'resolved',
-                                    'admin_review_notes': 'Reviewed by programme administrator.',
-                                  });
-                                  await _load();
-                                },
+                                onPressed: _busyItemId != null
+                                    ? null
+                                    : () => _runSafeAction(
+                                        inc.id,
+                                        () => _client.adminReviewIncident(inc.id, {
+                                          'status': 'resolved',
+                                          'admin_review_notes':
+                                              'Reviewed by programme administrator.',
+                                        }),
+                                        successMessage: 'Incident resolved.',
+                                      ),
                                 child: const Text('Mark Resolved'),
                               ),
                       ),
@@ -261,10 +334,15 @@ class _AdminWorkerProgrammeTabState extends State<AdminWorkerProgrammeTab> {
                             ? const Chip(label: Text('Reviewed'))
                             : OutlinedButton(
                                 style: AdaptiveButtonStyles.inlineOutlined,
-                                onPressed: () async {
-                                  await _client.adminReviewInitiative(init.id);
-                                  await _load();
-                                },
+                                onPressed: _busyItemId != null
+                                    ? null
+                                    : () => _runSafeAction(
+                                        init.id,
+                                        () => _client.adminReviewInitiative(
+                                          init.id,
+                                        ),
+                                        successMessage: 'Initiative approved.',
+                                      ),
                                 child: const Text('Approve'),
                               ),
                       ),
@@ -276,6 +354,7 @@ class _AdminWorkerProgrammeTabState extends State<AdminWorkerProgrammeTab> {
           ),
         ),
       ],
+      ),
     );
   }
 
@@ -285,9 +364,9 @@ class _AdminWorkerProgrammeTabState extends State<AdminWorkerProgrammeTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary)),
+          Text(label, style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
           const SizedBox(height: 4),
-          Text(value, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         ],
       ),
     );
@@ -311,6 +390,7 @@ class _AddVerifiedSchemeDialogState extends State<_AddVerifiedSchemeDialog> {
   final _urlCtrl = TextEditingController(text: 'https://');
   final _sourceCtrl = TextEditingController();
   String _category = 'worker_identity';
+  String? _validationError;
 
   @override
   void dispose() {
@@ -326,54 +406,69 @@ class _AddVerifiedSchemeDialogState extends State<_AddVerifiedSchemeDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Publish Verified Welfare Scheme'),
-      content: SizedBox(
-        width: 440,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Official Scheme Name')),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                initialValue: _category,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Category'),
-                items: const [
-                  DropdownMenuItem(value: 'worker_identity', child: Text('Worker Identity & Registration')),
-                  DropdownMenuItem(value: 'social_security', child: Text('Social Security')),
-                  DropdownMenuItem(value: 'health_accident_insurance', child: Text('Health / Accident Insurance')),
-                  DropdownMenuItem(value: 'pension_retirement', child: Text('Pension / Retirement')),
-                  DropdownMenuItem(value: 'financial_inclusion', child: Text('Financial Inclusion')),
-                  DropdownMenuItem(value: 'municipal_welfare', child: Text('Municipal Worker Welfare')),
-                ],
-                onChanged: (v) {
-                  if (v != null) setState(() => _category = v);
-                },
+    return ResponsiveDialog(
+      title: 'Publish Verified Welfare Scheme',
+      maxWidth: 480,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_validationError != null) ...[
+            Text(
+              _validationError!,
+              style: const TextStyle(
+                color: AppColors.error,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
               ),
-              const SizedBox(height: 8),
-              TextField(controller: _authCtrl, decoration: const InputDecoration(labelText: 'Issuing Department / Authority')),
-              const SizedBox(height: 8),
-              TextField(controller: _descCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Description')),
-              const SizedBox(height: 8),
-              TextField(controller: _eligCtrl, decoration: const InputDecoration(labelText: 'Eligibility Summary')),
-              const SizedBox(height: 8),
-              TextField(controller: _urlCtrl, decoration: const InputDecoration(labelText: 'Official Info URL (https://...)')),
-              const SizedBox(height: 8),
-              TextField(controller: _sourceCtrl, decoration: const InputDecoration(labelText: 'Source Authority Domain')),
+            ),
+            const SizedBox(height: 10),
+          ],
+          TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Official Scheme Name')),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            initialValue: _category,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Category'),
+            items: const [
+              DropdownMenuItem(value: 'worker_identity', child: Text('Worker Identity & Registration')),
+              DropdownMenuItem(value: 'social_security', child: Text('Social Security')),
+              DropdownMenuItem(value: 'health_accident_insurance', child: Text('Health / Accident Insurance')),
+              DropdownMenuItem(value: 'pension_retirement', child: Text('Pension / Retirement')),
+              DropdownMenuItem(value: 'financial_inclusion', child: Text('Financial Inclusion')),
+              DropdownMenuItem(value: 'municipal_welfare', child: Text('Municipal Worker Welfare')),
             ],
+            onChanged: (v) {
+              if (v != null) setState(() => _category = v);
+            },
           ),
-        ),
+          const SizedBox(height: 10),
+          TextField(controller: _authCtrl, decoration: const InputDecoration(labelText: 'Issuing Department / Authority')),
+          const SizedBox(height: 10),
+          TextField(controller: _descCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Description')),
+          const SizedBox(height: 10),
+          TextField(controller: _eligCtrl, decoration: const InputDecoration(labelText: 'Eligibility Summary')),
+          const SizedBox(height: 10),
+          TextField(controller: _urlCtrl, decoration: const InputDecoration(labelText: 'Official Info URL (https://...)')),
+          const SizedBox(height: 10),
+          TextField(controller: _sourceCtrl, decoration: const InputDecoration(labelText: 'Source Authority Domain')),
+        ],
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
         ElevatedButton(
           style: AdaptiveButtonStyles.inlinePrimary,
           onPressed: () {
-            if (_nameCtrl.text.trim().length < 3 ||
-                _authCtrl.text.trim().length < 3 ||
-                !_urlCtrl.text.trim().startsWith('https://')) {
+            if (_nameCtrl.text.trim().length < 3) {
+              setState(() => _validationError = 'Enter a valid official scheme name.');
+              return;
+            }
+            if (_authCtrl.text.trim().length < 3) {
+              setState(() => _validationError = 'Enter the issuing department or authority.');
+              return;
+            }
+            if (!_urlCtrl.text.trim().startsWith('https://')) {
+              setState(() => _validationError = 'Official info URL must start with https://.');
               return;
             }
             Navigator.of(context).pop({
@@ -430,37 +525,35 @@ class _AdminSupportUpdateDialogState extends State<_AdminSupportUpdateDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Review Support Request'),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: _status,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Status'),
-              items: const [
-                DropdownMenuItem(value: 'submitted', child: Text('Submitted')),
-                DropdownMenuItem(value: 'under_review', child: Text('Under Review')),
-                DropdownMenuItem(value: 'more_info_required', child: Text('More Info Required')),
-                DropdownMenuItem(value: 'referred', child: Text('Referred')),
-                DropdownMenuItem(value: 'resolved', child: Text('Resolved')),
-                DropdownMenuItem(value: 'closed', child: Text('Closed')),
-              ],
-              onChanged: (v) {
-                if (v != null) setState(() => _status = v);
-              },
-            ),
-            const SizedBox(height: 8),
-            TextField(controller: _referralCtrl, decoration: const InputDecoration(labelText: 'Referral Details')),
-            const SizedBox(height: 8),
-            TextField(controller: _visibleCtrl, decoration: const InputDecoration(labelText: 'User-Visible Note')),
-            const SizedBox(height: 8),
-            TextField(controller: _internalCtrl, decoration: const InputDecoration(labelText: 'Internal Admin Note (Hidden from Worker)')),
-          ],
-        ),
+    return ResponsiveDialog(
+      title: 'Review Support Request',
+      maxWidth: 460,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: _status,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Status'),
+            items: const [
+              DropdownMenuItem(value: 'submitted', child: Text('Submitted')),
+              DropdownMenuItem(value: 'under_review', child: Text('Under Review')),
+              DropdownMenuItem(value: 'more_info_required', child: Text('More Info Required')),
+              DropdownMenuItem(value: 'referred', child: Text('Referred')),
+              DropdownMenuItem(value: 'resolved', child: Text('Resolved')),
+              DropdownMenuItem(value: 'closed', child: Text('Closed')),
+            ],
+            onChanged: (v) {
+              if (v != null) setState(() => _status = v);
+            },
+          ),
+          const SizedBox(height: 10),
+          TextField(controller: _referralCtrl, decoration: const InputDecoration(labelText: 'Referral Details')),
+          const SizedBox(height: 10),
+          TextField(controller: _visibleCtrl, decoration: const InputDecoration(labelText: 'User-Visible Note')),
+          const SizedBox(height: 10),
+          TextField(controller: _internalCtrl, decoration: const InputDecoration(labelText: 'Internal Admin Note (Hidden from Worker)')),
+        ],
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),

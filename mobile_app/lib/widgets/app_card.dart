@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_constants.dart';
+import 'animated_primitives.dart';
 
-/// Reusable card component with subtle borders, elevation, and rounded geometry.
+/// Reusable card component with visible Material ink ripples, borders, and press feedback.
 class AppCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -23,14 +24,15 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardContent = Container(
+    final radius = BorderRadius.circular(AppConstants.radiusMd);
+    final inner = Padding(
       padding: padding,
+      child: child,
+    );
+
+    final Widget surfaceCard = DecoratedBox(
       decoration: BoxDecoration(
-        color: backgroundColor ?? AppColors.surface,
-        borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-        border: Border.fromBorderSide(
-          borderSide ?? const BorderSide(color: AppColors.borderLight, width: 1),
-        ),
+        borderRadius: radius,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.035),
@@ -39,25 +41,36 @@ class AppCard extends StatelessWidget {
           ),
         ],
       ),
-      child: child,
+      child: Material(
+        color: backgroundColor ?? AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: borderSide ??
+              const BorderSide(color: AppColors.borderLight, width: 1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: onTap == null
+            ? inner
+            : InkWell(
+                onTap: onTap,
+                borderRadius: radius,
+                child: inner,
+              ),
+      ),
     );
+
+    final cardWidget = onTap != null
+        ? PressableScale(child: surfaceCard)
+        : surfaceCard;
 
     if (margin != null) {
       return Padding(
         padding: margin!,
-        child: _wrapInkWell(cardContent),
+        child: cardWidget,
       );
     }
 
-    return _wrapInkWell(cardContent);
-  }
-
-  Widget _wrapInkWell(Widget content) {
-    if (onTap == null) return content;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-      child: content,
-    );
+    return cardWidget;
   }
 }

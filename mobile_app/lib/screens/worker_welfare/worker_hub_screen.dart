@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_constants.dart';
 import '../../models/user_model.dart';
 import '../../models/worker_welfare_models.dart';
 import '../../services/auth_service.dart';
 import '../../services/worker_welfare_service.dart';
+import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/responsive_layout.dart';
@@ -75,6 +77,29 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
         'mr' => mr,
         _ => en,
       };
+
+  Future<void> _runSafe(
+    Future<void> Function() action, {
+    String? successMsg,
+  }) async {
+    try {
+      await action();
+      await _loadAll();
+      if (mounted && successMsg != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(successMsg), backgroundColor: AppColors.primary),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
 
   Future<void> _loadAll() async {
     setState(() {
@@ -226,7 +251,13 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Padding(
+              padding: EdgeInsets.all(AppConstants.spacingLg),
+              child: ResponsivePageContainer(
+                desktopMaxWidth: 1180,
+                child: SkeletonCardList(itemCount: 3, cardHeight: 112),
+              ),
+            )
           : _error != null
               ? Center(
                   child: Padding(
@@ -262,9 +293,17 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
   Widget _buildProfileTab() {
     final p = _profile;
     if (p == null) return const SizedBox.shrink();
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      children: [
+    return RefreshIndicator(
+      onRefresh: _loadAll,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          16,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
+        ),
+        children: [
         ResponsivePageContainer(
           desktopMaxWidth: 1180,
           child: Column(
@@ -394,6 +433,7 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
           ),
         ),
       ],
+      ),
     );
   }
 
@@ -558,80 +598,105 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
   }
 
   Widget _buildSafetyTab() {
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      children: [
-        ResponsivePageContainer(
-          desktopMaxWidth: 1220,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AppCard(
-                backgroundColor: AppColors.warningContainer,
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.medical_services_outlined, color: AppColors.warning),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _tr(
-                          'Emergency Notice: Safety guidance and incident logs do NOT replace medical care or emergency services. For injuries, chemical burns or fire, call 112 / 108 / 101 immediately.',
-                          'आपातकालीन सूचना: सुरक्षा जानकारी चिकित्सा उपचार का विकल्प नहीं है। चोट या आग की स्थिति में तुरंत 112 / 108 / 101 पर कॉल करें।',
-                          'तातडीची सूचना: सुरक्षा मार्गदर्शक वैद्यकीय उपचाराचा पर्याय नाही. दुखापत, भाजणे किंवा आगीसाठी तात्काळ ११२ / १०८ / १०१ वर कॉल करा.',
+    return RefreshIndicator(
+      onRefresh: _loadAll,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          16,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
+        ),
+        children: [
+          ResponsivePageContainer(
+            desktopMaxWidth: 1220,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppCard(
+                  backgroundColor: AppColors.warningContainer,
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.medical_services_outlined,
+                        color: AppColors.warning,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _tr(
+                            'Emergency Notice: Safety guidance and incident logs do NOT replace medical care or emergency services. For injuries, chemical burns or fire, call 112 / 108 / 101 immediately.',
+                            'आपातकालीन सूचना: सुरक्षा जानकारी चिकित्सा उपचार का विकल्प नहीं है। चोट या आग की स्थिति में तुरंत 112 / 108 / 101 पर कॉल करें।',
+                            'तातडीची सूचना: सुरक्षा मार्गदर्शक वैद्यकीय उपचाराचा पर्याय नाही. दुखापत, भाजणे किंवा आगीसाठी तात्काळ ११२ / १०८ / १०१ वर कॉल करा.',
+                          ),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                AdaptiveFormPair(
+                  gap: 10,
+                  splitMinWidth: 440,
+                  first: ElevatedButton.icon(
+                    style: AdaptiveButtonStyles.inlinePrimary,
+                    onPressed: () async {
+                      final res = await showDialog<Map<String, dynamic>>(
+                        context: context,
+                        builder: (_) => const _SafetyChecklistDialog(),
+                      );
+                      if (res != null) {
+                        await _runSafe(
+                          () => _client.submitSafetyChecklist(res),
+                          successMsg: 'Daily safety checklist logged.',
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.checklist_rounded, size: 18),
+                    label: Text(
+                      _tr(
+                        'Log Daily Safety Checklist',
+                        'दैनिक सुरक्षा जांच भरें',
+                        'दैनंदिन सुरक्षा यादी भरा',
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: AdaptiveButtonStyles.inlinePrimary,
-                      onPressed: () async {
-                        final res = await showDialog<Map<String, dynamic>>(
-                          context: context,
-                          builder: (_) => const _SafetyChecklistDialog(),
-                        );
-                        if (res != null) {
-                          await _client.submitSafetyChecklist(res);
-                          await _loadAll();
-                        }
-                      },
-                      icon: const Icon(Icons.checklist_rounded, size: 18),
-                      label: Text(_tr('Log Daily Safety Checklist', 'दैनिक सुरक्षा जांच भरें', 'दैनंदिन सुरक्षा यादी भरा')),
-                    ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: AdaptiveButtonStyles.inlineOutlined,
-                      onPressed: () async {
-                        final res = await showDialog<Map<String, String?>>(
-                          context: context,
-                          builder: (_) => const _ReportIncidentDialog(),
-                        );
-                        if (res != null) {
-                          await _client.reportIncident(
+                  second: OutlinedButton.icon(
+                    style: AdaptiveButtonStyles.inlineOutlined,
+                    onPressed: () async {
+                      final res = await showDialog<Map<String, String?>>(
+                        context: context,
+                        builder: (_) => const _ReportIncidentDialog(),
+                      );
+                      if (res != null) {
+                        await _runSafe(
+                          () => _client.reportIncident(
                             hazardCategory: res['hazard_category']!,
                             reportType: res['report_type']!,
                             description: res['description']!,
                             approxWorkArea: res['approx_work_area'],
-                          );
-                          await _loadAll();
-                        }
-                      },
-                      icon: const Icon(Icons.report_problem_outlined, size: 18),
-                      label: Text(_tr('Report Hazard / Near-Miss', 'खतरा / घटना रिपोर्ट करें', 'धोका / घटना नोंदवा')),
+                          ),
+                          successMsg: 'Safety report submitted privately.',
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.report_problem_outlined, size: 18),
+                    label: Text(
+                      _tr(
+                        'Report Hazard / Near-Miss',
+                        'खतरा / घटना रिपोर्ट करें',
+                        'धोका / घटना नोंदवा',
+                      ),
                     ),
                   ),
-                ],
-              ),
+                ),
               const SizedBox(height: 14),
               ..._guides.map(
                 (g) => Padding(
@@ -696,6 +761,7 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
           ),
         ),
       ],
+      ),
     );
   }
 
@@ -784,10 +850,9 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                                   s.isSaved ? Icons.bookmark : Icons.bookmark_border,
                                   color: AppColors.primary,
                                 ),
-                                onPressed: () async {
-                                  await _client.toggleSaveScheme(s.id);
-                                  await _loadAll();
-                                },
+                                onPressed: () => _runSafe(
+                                  () => _client.toggleSaveScheme(s.id),
+                                ),
                               ),
                             ],
                           ),
@@ -857,7 +922,10 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                     builder: (_) => _CreateSupportRequestDialog(language: _lang),
                   );
                   if (req != null) {
-                    await _client.createSupportRequest(req);
+                    await _runSafe(
+                      () => _client.createSupportRequest(req),
+                      successMsg: 'Support request submitted.',
+                    );
                     await _loadAll();
                   }
                 },
@@ -997,10 +1065,10 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
                               ? const Chip(label: Text('Attended'))
                               : OutlinedButton(
                                   style: AdaptiveButtonStyles.inlineOutlined,
-                                  onPressed: () async {
-                                    await _client.markGroupAttendance(init.id);
-                                    await _loadAll();
-                                  },
+                                  onPressed: () => _runSafe(
+                                    () => _client.markGroupAttendance(init.id),
+                                    successMsg: 'Attendance marked.',
+                                  ),
                                   child: const Text('Mark Attended'),
                                 ),
                         ],
@@ -1094,7 +1162,13 @@ class _CoursePlayerScreenState extends State<_CoursePlayerScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Padding(
+              padding: EdgeInsets.all(AppConstants.spacingLg),
+              child: ResponsivePageContainer(
+                desktopMaxWidth: 1180,
+                child: SkeletonCardList(itemCount: 3, cardHeight: 112),
+              ),
+            )
           : _error != null || d == null
               ? Center(child: Text(_error ?? 'Unable to load course.'))
               : ListView(

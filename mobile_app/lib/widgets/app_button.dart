@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_constants.dart';
+import 'animated_primitives.dart';
 
 enum AppButtonType {
   primary,
@@ -10,13 +11,15 @@ enum AppButtonType {
 }
 
 /// Versatile and accessible button component adhering to design specifications.
-/// Includes responsive text handling and tight padding to prevent Row RenderFlex overflows.
+/// Keeps explicit full-width behavior for primary form CTAs while supporting `fullWidth: false`
+/// for inline toolbars/Rows and honoring >=48dp touch target sizing.
 class AppButton extends StatelessWidget {
   final String text;
   final VoidCallback? onPressed;
   final AppButtonType type;
   final IconData? icon;
   final bool isLoading;
+  final bool fullWidth;
   final double? width;
   final double height;
   final Color? customColor;
@@ -29,6 +32,7 @@ class AppButton extends StatelessWidget {
     this.type = AppButtonType.primary,
     this.icon,
     this.isLoading = false,
+    this.fullWidth = true,
     this.width,
     this.height = 50.0,
     this.customColor,
@@ -37,68 +41,90 @@ class AppButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final effectiveHeight =
+        height < AppConstants.minTouchTarget ? AppConstants.minTouchTarget : height;
+    final resolvedWidth = width ?? (fullWidth ? double.infinity : null);
+
     if (type == AppButtonType.text) {
-      return TextButton(
-        onPressed: isLoading ? null : onPressed,
-        style: TextButton.styleFrom(
-          padding: customPadding ?? const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      final fg = customColor ?? AppColors.primary;
+      return SizedBox(
+        width: width,
+        child: TextButton(
+          onPressed: isLoading ? null : onPressed,
+          style: TextButton.styleFrom(
+            foregroundColor: fg,
+            minimumSize: Size(0, effectiveHeight),
+            padding: customPadding ??
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          ),
+          child: _buildChild(fg),
         ),
-        child: _buildChild(AppColors.primary),
       );
     }
 
     if (type == AppButtonType.outlined) {
-      return SizedBox(
-        width: width ?? double.infinity,
-        height: height,
-        child: OutlinedButton(
-          onPressed: isLoading ? null : onPressed,
-          style: OutlinedButton.styleFrom(
-            padding: customPadding ?? const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            side: BorderSide(color: customColor ?? AppColors.primary, width: 1.5),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+      final fg = customColor ?? AppColors.primary;
+      return PressableScale(
+        enabled: onPressed != null && !isLoading,
+        child: SizedBox(
+          width: resolvedWidth,
+          child: OutlinedButton(
+            onPressed: isLoading ? null : onPressed,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: fg,
+              minimumSize: Size(0, effectiveHeight),
+              padding: customPadding ??
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              side: BorderSide(color: fg, width: 1.5),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+              ),
             ),
+            child: _buildChild(fg),
           ),
-          child: _buildChild(customColor ?? AppColors.primary),
         ),
       );
     }
 
     // Primary or Secondary Elevated Button
     final isPrimary = type == AppButtonType.primary;
+    final useGradient = isPrimary && customColor == null;
     final bg = customColor ?? (isPrimary ? AppColors.primary : AppColors.secondary);
 
-    return SizedBox(
-      width: width ?? double.infinity,
-      height: height,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-          gradient: isPrimary ? AppColors.primaryGradient : null,
-          color: isPrimary ? null : bg,
-          boxShadow: onPressed == null
-              ? null
-              : [
-                  BoxShadow(
-                    color: bg.withValues(alpha: 0.28),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-        ),
-        child: ElevatedButton(
-          onPressed: isLoading ? null : onPressed,
-          style: ElevatedButton.styleFrom(
-            padding: customPadding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            backgroundColor: Colors.transparent,
-            shadowColor: Colors.transparent,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppConstants.radiusMd),
-            ),
+    return PressableScale(
+      enabled: onPressed != null && !isLoading,
+      child: SizedBox(
+        width: resolvedWidth,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+            gradient: useGradient ? AppColors.primaryGradient : null,
+            color: useGradient ? null : bg,
+            boxShadow: onPressed == null
+                ? null
+                : [
+                    BoxShadow(
+                      color: bg.withValues(alpha: 0.24),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
           ),
-          child: _buildChild(Colors.white),
+          child: ElevatedButton(
+            onPressed: isLoading ? null : onPressed,
+            style: ElevatedButton.styleFrom(
+              minimumSize: Size(0, effectiveHeight),
+              padding: customPadding ??
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              backgroundColor: Colors.transparent,
+              shadowColor: Colors.transparent,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+              ),
+            ),
+            child: _buildChild(Colors.white),
+          ),
         ),
       ),
     );
@@ -122,13 +148,14 @@ class AppButton extends StatelessWidget {
       children: [
         if (icon != null) ...[
           Icon(icon, size: 19, color: textColor),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
         ],
         Flexible(
           child: Text(
             text,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,

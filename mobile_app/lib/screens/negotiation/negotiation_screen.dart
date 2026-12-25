@@ -379,58 +379,53 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: DropdownButtonFormField<String>(
-                  initialValue: _materialCategory,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Material',
-                    prefixIcon: Icon(Icons.category_outlined),
-                  ),
-                  items: WasteCategoryInfo.supportedCategories
-                      .map(
-                        (c) => DropdownMenuItem(
-                          value: c.id,
-                          child: Text(
-                            WasteDetectionResult.formatCategoryName(c.id),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setState(() => _materialCategory = v);
-                  },
-                ),
+          AdaptiveFormPair(
+            gap: 10,
+            splitMinWidth: 420,
+            first: DropdownButtonFormField<String>(
+              initialValue: _materialCategory,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Material',
+                prefixIcon: Icon(Icons.category_outlined),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: DropdownButtonFormField<String>(
-                  initialValue: _quality,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Quality',
-                    prefixIcon: Icon(Icons.verified_outlined),
-                  ),
-                  items: _qualities
-                      .map(
-                        (q) => DropdownMenuItem(
-                          value: q,
-                          child: Text(
-                            _qualityLabels[q] ?? q,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setState(() => _quality = v);
-                  },
-                ),
+              items: WasteCategoryInfo.supportedCategories
+                  .map(
+                    (c) => DropdownMenuItem(
+                      value: c.id,
+                      child: Text(
+                        WasteDetectionResult.formatCategoryName(c.id),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _materialCategory = v);
+              },
+            ),
+            second: DropdownButtonFormField<String>(
+              initialValue: _quality,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Quality',
+                prefixIcon: Icon(Icons.verified_outlined),
               ),
-            ],
+              items: _qualities
+                  .map(
+                    (q) => DropdownMenuItem(
+                      value: q,
+                      child: Text(
+                        _qualityLabels[q] ?? q,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) setState(() => _quality = v);
+              },
+            ),
           ),
           const SizedBox(height: 12),
           Row(
@@ -466,28 +461,23 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _gradeController,
-                  decoration: const InputDecoration(
-                    labelText: 'Grade (Optional)',
-                    hintText: 'e.g., Clear PET',
-                  ),
-                ),
+          AdaptiveFormPair(
+            gap: 10,
+            splitMinWidth: 420,
+            first: TextField(
+              controller: _gradeController,
+              decoration: const InputDecoration(
+                labelText: 'Grade (Optional)',
+                hintText: 'e.g., Clear PET',
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextField(
-                  controller: _cityController,
-                  decoration: const InputDecoration(
-                    labelText: 'City (Optional)',
-                    hintText: 'e.g., Pune',
-                  ),
-                ),
+            ),
+            second: TextField(
+              controller: _cityController,
+              decoration: const InputDecoration(
+                labelText: 'City (Optional)',
+                hintText: 'e.g., Pune',
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
@@ -519,82 +509,67 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _transportController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Transport (INR)',
-                  ),
-                ),
+          AdaptiveFormPair(
+            gap: 10,
+            splitMinWidth: 420,
+            first: TextField(
+              controller: _transportController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Transport (INR)',
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextField(
-                  controller: _laborController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Labor (INR)',
-                  ),
-                ),
+            ),
+            second: TextField(
+              controller: _laborController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Labor (INR)',
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _handlingController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Sorting/Handling (INR)',
-                  ),
-                ),
+          AdaptiveFormPair(
+            gap: 10,
+            splitMinWidth: 420,
+            first: TextField(
+              controller: _handlingController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Sorting/Handling (INR)',
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextField(
-                  controller: _contaminationPctController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Contamination (%)',
-                  ),
-                ),
+            ),
+            second: TextField(
+              controller: _contaminationPctController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Contamination (%)',
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _platformController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Platform Fee (INR)',
-                  ),
-                ),
+          AdaptiveFormPair(
+            gap: 10,
+            splitMinWidth: 420,
+            first: TextField(
+              controller: _platformController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Platform Fee (INR)',
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextField(
-                  controller: _otherExpController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Other Expenses (INR)',
-                  ),
-                ),
+            ),
+            second: TextField(
+              controller: _otherExpController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Other Expenses (INR)',
               ),
-            ],
+            ),
           ),
           const SizedBox(height: 10),
           TextField(
@@ -1203,12 +1178,11 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
+                      runSpacing: 8,
                       children: [
                         if (c.channel == 'sell_individually')
                           OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 34),
-                            ),
+                            style: AdaptiveButtonStyles.inlineOutlined,
                             onPressed: () {
                               Navigator.of(context).push(
                                 PageTransitions.slideFadeRoute(
@@ -1227,9 +1201,7 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
                           ),
                         if (c.channel == 'collective_pooling')
                           OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 34),
-                            ),
+                            style: AdaptiveButtonStyles.inlineOutlined,
                             onPressed: () {
                               Navigator.of(context).push(
                                 PageTransitions.slideFadeRoute(
@@ -1241,9 +1213,7 @@ class _NegotiationScreenState extends State<NegotiationScreen> {
                           ),
                         if (c.channel == 'auction_marketplace')
                           OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 34),
-                            ),
+                            style: AdaptiveButtonStyles.inlineOutlined,
                             onPressed: () {
                               Navigator.of(context).push(
                                 PageTransitions.slideFadeRoute(
@@ -1382,6 +1352,7 @@ class _AddBuyerQuoteDialogState extends State<_AddBuyerQuoteDialog> {
   final TextEditingController _deductionCtrl = TextEditingController(text: '0');
   final TextEditingController _notesCtrl = TextEditingController();
   bool _doorstep = false;
+  String? _validationError;
 
   @override
   void dispose() {
@@ -1394,67 +1365,74 @@ class _AddBuyerQuoteDialogState extends State<_AddBuyerQuoteDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Add Buyer / Kabadi Quote'),
-      content: SizedBox(
-        width: 400,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Buyer / Mandi Name',
-                  hintText: 'e.g., Local Kabadi Shop',
-                ),
+    return ResponsiveDialog(
+      title: 'Add Buyer / Kabadi Quote',
+      maxWidth: 440,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_validationError != null) ...[
+            Text(
+              _validationError!,
+              style: const TextStyle(
+                color: AppColors.error,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _rateCtrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Offered Rate (INR / kg)',
-                  hintText: 'e.g., 26.0',
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _deductionCtrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Buyer Weighing / Extra Deduction (INR)',
-                ),
-              ),
-              const SizedBox(height: 6),
-              InkWell(
-                onTap: () => setState(() => _doorstep = !_doorstep),
-                child: Row(
-                  children: [
-                    Checkbox(
-                      value: _doorstep,
-                      onChanged: (v) =>
-                          setState(() => _doorstep = v ?? false),
-                    ),
-                    const Expanded(
-                      child: Text('Doorstep Pickup (No transport cost)'),
-                    ),
-                  ],
-                ),
-              ),
-              TextField(
-                controller: _notesCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Terms / Notes (Optional)',
-                ),
-              ),
-            ],
+            ),
+            const SizedBox(height: 10),
+          ],
+          TextField(
+            controller: _nameCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Buyer / Mandi Name',
+              hintText: 'e.g., Local Kabadi Shop',
+            ),
           ),
-        ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _rateCtrl,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+            ),
+            decoration: const InputDecoration(
+              labelText: 'Offered Rate (INR / kg)',
+              hintText: 'e.g., 26.0',
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _deductionCtrl,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+            ),
+            decoration: const InputDecoration(
+              labelText: 'Buyer Weighing / Extra Deduction (INR)',
+            ),
+          ),
+          const SizedBox(height: 6),
+          InkWell(
+            onTap: () => setState(() => _doorstep = !_doorstep),
+            child: Row(
+              children: [
+                Checkbox(
+                  value: _doorstep,
+                  onChanged: (v) => setState(() => _doorstep = v ?? false),
+                ),
+                const Expanded(
+                  child: Text('Doorstep Pickup (No transport cost)'),
+                ),
+              ],
+            ),
+          ),
+          TextField(
+            controller: _notesCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Terms / Notes (Optional)',
+            ),
+          ),
+        ],
       ),
       actions: [
         TextButton(
@@ -1462,16 +1440,23 @@ class _AddBuyerQuoteDialogState extends State<_AddBuyerQuoteDialog> {
           child: const Text('Cancel'),
         ),
         ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            minimumSize: const Size(0, 40),
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-          ),
+          style: AdaptiveButtonStyles.inlinePrimary,
           onPressed: () {
             final name = _nameCtrl.text.trim();
             final rate = double.tryParse(_rateCtrl.text.trim());
             final ded = double.tryParse(_deductionCtrl.text.trim()) ?? 0.0;
-            if (name.length < 2 || rate == null || rate <= 0) return;
+            if (name.length < 2) {
+              setState(() {
+                _validationError = 'Enter a buyer name (at least 2 characters).';
+              });
+              return;
+            }
+            if (rate == null || rate <= 0) {
+              setState(() {
+                _validationError = 'Enter a valid offered rate greater than 0.';
+              });
+              return;
+            }
             Navigator.of(context).pop(
               BuyerQuoteInputModel(
                 buyerName: name,

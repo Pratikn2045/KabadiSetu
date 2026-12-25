@@ -421,91 +421,68 @@ class _ValuationScreenState extends State<ValuationScreen> {
           ),
           if (_showAdvancedInputs) ...[
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _transportController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Transport (INR)',
-                    ),
-                    onChanged: _controller.updateTransportCost,
-                  ),
+            AdaptiveFormPair(
+              first: TextField(
+                controller: _transportController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _laborController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(labelText: 'Labor (INR)'),
-                    onChanged: _controller.updateLaborCost,
-                  ),
+                decoration: const InputDecoration(labelText: 'Transport (INR)'),
+                onChanged: _controller.updateTransportCost,
+              ),
+              second: TextField(
+                controller: _laborController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-              ],
+                decoration: const InputDecoration(labelText: 'Labor (INR)'),
+                onChanged: _controller.updateLaborCost,
+              ),
             ),
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _handlingController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Sorting/Handling (INR)',
-                    ),
-                    onChanged: _controller.updateHandlingCost,
-                  ),
+            AdaptiveFormPair(
+              first: TextField(
+                controller: _handlingController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _contaminationController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Contamination (%)',
-                    ),
-                    onChanged: _controller.updateContaminationPct,
-                  ),
+                decoration: const InputDecoration(
+                  labelText: 'Sorting/Handling (INR)',
                 ),
-              ],
+                onChanged: _controller.updateHandlingCost,
+              ),
+              second: TextField(
+                controller: _contaminationController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Contamination (%)',
+                ),
+                onChanged: _controller.updateContaminationPct,
+              ),
             ),
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _gradeController,
-                    decoration: const InputDecoration(
-                      labelText: 'Material Grade',
-                      hintText: 'e.g., Clear PET',
-                    ),
-                    onChanged: _controller.updateGrade,
-                  ),
+            AdaptiveFormPair(
+              first: TextField(
+                controller: _gradeController,
+                decoration: const InputDecoration(
+                  labelText: 'Material Grade',
+                  hintText: 'e.g., Clear PET',
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _manualRateController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Manual Rate (INR/kg)',
-                      hintText: 'Indicative only',
-                    ),
-                    onChanged: _controller.updateManualRate,
-                  ),
+                onChanged: _controller.updateGrade,
+              ),
+              second: TextField(
+                controller: _manualRateController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-              ],
+                decoration: const InputDecoration(
+                  labelText: 'Manual Rate (INR/kg)',
+                  hintText: 'Indicative only',
+                ),
+                onChanged: _controller.updateManualRate,
+              ),
             ),
           ],
 
@@ -581,7 +558,53 @@ class _ValuationScreenState extends State<ValuationScreen> {
     switch (_controller.stage) {
       case ValuationStage.loadingCatalog:
       case ValuationStage.ready:
-        return const SizedBox.shrink();
+        return AppCard(
+          padding: const EdgeInsets.all(20),
+          backgroundColor: AppColors.secondaryLight.withValues(alpha: 0.45),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.info_outline_rounded,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'How Valuation Works',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Select a recyclable material category and estimated weight to calculate an indicative value range using live verified market benchmarks.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                '• Final payout depends on verified digital weighing at handover.\n'
+                '• Optional contamination, labor, and transport adjustments model real net return.\n'
+                '• Compare direct pickup vs. pooling or auction returns in Smart Negotiation.',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.textSecondary,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        );
 
       case ValuationStage.calculating:
         return Semantics(

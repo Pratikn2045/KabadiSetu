@@ -69,6 +69,11 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
       _savedConfirmation = null;
       _confirmationMessage = null;
       _confirmationError = null;
+      _declaredQuality = 'clean';
+      _weightVerified = false;
+      _gradeController.clear();
+      _weightController.clear();
+      _notesController.clear();
     }
   }
 
@@ -232,14 +237,18 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Text(
-                                    'Uploaded Image',
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
+                                  const Expanded(
+                                    child: Text(
+                                      'Uploaded Image',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                      ),
                                     ),
                                   ),
+                                  const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
@@ -941,40 +950,34 @@ class _ScanResultScreenState extends State<ScanResultScreen> {
                 ],
               ),
             ),
-            Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _declaredQuality,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Declared Quality',
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: 'clean', child: Text('Clean')),
-                      DropdownMenuItem(value: 'graded', child: Text('Graded')),
-                      DropdownMenuItem(value: 'mixed', child: Text('Mixed')),
-                      DropdownMenuItem(
-                        value: 'contaminated',
-                        child: Text('Contaminated'),
-                      ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _declaredQuality = v);
-                    },
-                  ),
+            AdaptiveFormPair(
+              gap: 10,
+              first: DropdownButtonFormField<String>(
+                initialValue: _declaredQuality,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Declared Quality',
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _gradeController,
-                    decoration: const InputDecoration(
-                      labelText: 'Grade (Optional)',
-                      hintText: 'e.g., Clear PET',
-                    ),
+                items: const [
+                  DropdownMenuItem(value: 'clean', child: Text('Clean')),
+                  DropdownMenuItem(value: 'graded', child: Text('Graded')),
+                  DropdownMenuItem(value: 'mixed', child: Text('Mixed')),
+                  DropdownMenuItem(
+                    value: 'contaminated',
+                    child: Text('Contaminated'),
                   ),
+                ],
+                onChanged: (v) {
+                  if (v != null) setState(() => _declaredQuality = v);
+                },
+              ),
+              second: TextField(
+                controller: _gradeController,
+                decoration: const InputDecoration(
+                  labelText: 'Grade (Optional)',
+                  hintText: 'e.g., Clear PET',
                 ),
-              ],
+              ),
             ),
             const SizedBox(height: 10),
             TextField(

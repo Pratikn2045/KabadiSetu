@@ -26,12 +26,16 @@ class ScanScreen extends StatefulWidget {
   final ScanController? controller;
   final WasteDetectionClient? detectionClient;
   final ImagePicker? imagePicker;
+  final bool embeddedInShell;
+  final bool isActiveTab;
 
   const ScanScreen({
     super.key,
     this.controller,
     this.detectionClient,
     this.imagePicker,
+    this.embeddedInShell = false,
+    this.isActiveTab = true,
   });
 
   @override
@@ -99,17 +103,84 @@ class _ScanScreenState extends State<ScanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final screen = ScreenSize.of(context);
+    final suppressInnerAppBar =
+        widget.embeddedInShell && screen != ScreenSize.mobile;
+    final canReset = (_controller.hasImage ||
+            _controller.stage == ScanStage.camera) &&
+        !_controller.isScanning;
+
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
+        final content = SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              0,
+              20,
+              0,
+              widget.embeddedInShell
+                  ? AppConstants.floatingOverlayBottomClearance
+                  : 20,
+            ),
+            child: ResponsivePageContainer(
+              desktopMaxWidth: AppConstants.desktopMaxWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (suppressInnerAppBar && canReset) ...[
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        style: AdaptiveButtonStyles.inlineOutlined,
+                        onPressed: _controller.removeImage,
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: const Text('Reset Scanner'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  _buildHeaderBanner(),
+                  if (_controller.visionStatus != null) ...[
+                    const SizedBox(height: 12),
+                    _buildModelAvailabilityStrip(_controller.visionStatus!),
+                  ],
+                  const SizedBox(height: 16),
+                  ResponsiveSplitView(
+                    primaryFlex: 6,
+                    secondaryFlex: 5,
+                    splitMinWidth: 960,
+                    gap: 20,
+                    primary: _buildActiveStage(),
+                    secondary: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildInstructionsCard(),
+                        const SizedBox(height: 16),
+                        _buildSupportedClassesCard(),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        if (suppressInnerAppBar) {
+          return Material(
+            color: AppColors.background,
+            child: content,
+          );
+        }
+
         return Scaffold(
           backgroundColor: AppColors.background,
           appBar: AppBar(
             title: const Text('AI Waste Scanner'),
             actions: [
-              if ((_controller.hasImage ||
-                      _controller.stage == ScanStage.camera) &&
-                  !_controller.isScanning)
+              if (canReset)
                 IconButton(
                   onPressed: _controller.removeImage,
                   tooltip: 'Reset Scanner',
@@ -117,41 +188,7 @@ class _ScanScreenState extends State<ScanScreen> {
                 ),
             ],
           ),
-          body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(vertical: 20.0),
-              child: ResponsivePageContainer(
-                desktopMaxWidth: 1240,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHeaderBanner(),
-                    if (_controller.visionStatus != null) ...[
-                      const SizedBox(height: 12),
-                      _buildModelAvailabilityStrip(_controller.visionStatus!),
-                    ],
-                    const SizedBox(height: 16),
-                    ResponsiveSplitView(
-                      primaryFlex: 6,
-                      secondaryFlex: 5,
-                      splitMinWidth: 960,
-                      gap: 20,
-                      primary: _buildActiveStage(),
-                      secondary: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildInstructionsCard(),
-                          const SizedBox(height: 16),
-                          _buildSupportedClassesCard(),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          body: content,
         );
       },
     );
@@ -263,6 +300,7 @@ class _ScanScreenState extends State<ScanScreen> {
         return _buildEntryCaptureCard();
       case ScanStage.camera:
         return CameraPreviewPanel(
+          isActiveTab: widget.isActiveTab,
           onPhotoCaptured: (bytes, fileName) {
             _controller.setCapturedPhoto(bytes: bytes, fileName: fileName);
           },

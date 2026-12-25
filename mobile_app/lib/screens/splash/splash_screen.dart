@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/utils/local_storage.dart';
+import '../../core/utils/motion_tokens.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
@@ -27,6 +29,8 @@ class _SplashScreenState extends State<SplashScreen>
   late final Animation<double> _scaleAnimation;
   Timer? _navigationTimer;
 
+  bool _startedAnim = false;
+
   @override
   void initState() {
     super.initState();
@@ -48,12 +52,23 @@ class _SplashScreenState extends State<SplashScreen>
       ),
     );
 
-    _controller.forward();
     _startNavigationTimer();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_startedAnim) return;
+    _startedAnim = true;
+    if (MotionHelper.isReducedMotion(context)) {
+      _controller.value = 1.0;
+    } else {
+      _controller.forward();
+    }
+  }
+
   void _startNavigationTimer() {
-    _navigationTimer = Timer(const Duration(milliseconds: 2600), () async {
+    _navigationTimer = Timer(AppConstants.splashDelay, () async {
       if (!mounted) return;
 
       final results = await Future.wait([
@@ -91,7 +106,8 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
+    final circleSize = (size.width * 0.7).clamp(180.0, 440.0);
 
     return Scaffold(
       body: Container(
@@ -100,122 +116,124 @@ class _SplashScreenState extends State<SplashScreen>
         decoration: const BoxDecoration(
           gradient: AppColors.splashGradient,
         ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // Decorative background circles (Subtle watermark pattern)
-            Positioned(
-              top: -size.width * 0.3,
-              right: -size.width * 0.2,
-              child: Container(
-                width: size.width * 0.9,
-                height: size.width * 0.9,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.04),
+        child: SafeArea(
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned(
+                top: -circleSize * 0.35,
+                right: -circleSize * 0.25,
+                child: Container(
+                  width: circleSize,
+                  height: circleSize,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.04),
+                  ),
                 ),
               ),
-            ),
-            Positioned(
-              bottom: -size.width * 0.4,
-              left: -size.width * 0.3,
-              child: Container(
-                width: size.width * 1.1,
-                height: size.width * 1.1,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.accent.withValues(alpha: 0.05),
+              Positioned(
+                bottom: -circleSize * 0.4,
+                left: -circleSize * 0.3,
+                child: Container(
+                  width: circleSize * 1.1,
+                  height: circleSize * 1.1,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.accent.withValues(alpha: 0.05),
+                  ),
                 ),
               ),
-            ),
-
-            // Animated Branded Logo & Typography
-            FadeTransition(
-              opacity: _fadeAnimation,
-              child: ScaleTransition(
-                scale: _scaleAnimation,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Branded App Logo
-                    const AppLogo(
-                      size: 110,
-                      isLightMode: true,
-                    ),
-                    const SizedBox(height: 24),
-
-                    // App Title
-                    const Text(
-                      AppStrings.appName,
-                      style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Tagline
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: AppColors.accent.withValues(alpha: 0.4),
-                          width: 1,
+                    const Spacer(),
+                    FadeTransition(
+                      opacity: _fadeAnimation,
+                      child: ScaleTransition(
+                        scale: _scaleAnimation,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const AppLogo(
+                              size: 104,
+                              isLightMode: true,
+                            ),
+                            const SizedBox(height: 20),
+                            const Text(
+                              AppStrings.appName,
+                              style: TextStyle(
+                                fontSize: 32,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryDark.withValues(
+                                  alpha: 0.65,
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: AppColors.accentOnPrimary.withValues(
+                                    alpha: 0.5,
+                                  ),
+                                ),
+                              ),
+                              child: const Text(
+                                AppStrings.splashTagline,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.accentOnPrimary,
+                                  letterSpacing: 0.3,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: const Text(
-                        AppStrings.splashTagline,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.accent,
-                          letterSpacing: 0.3,
-                        ),
+                    ),
+                    const Spacer(),
+                    FadeTransition(
+                      opacity: _fadeAnimation,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                AppColors.accentOnPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'AI-Powered Smart Recycling',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Colors.white.withValues(alpha: 0.9),
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-
-            // Bottom subtle indicator & footer
-            Positioned(
-              bottom: 40,
-              child: FadeTransition(
-                opacity: _fadeAnimation,
-                child: Column(
-                  children: [
-                    SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          AppColors.accent.withValues(alpha: 0.8),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'AI-Powered Smart Recycling',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.7),
-                        letterSpacing: 0.4,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

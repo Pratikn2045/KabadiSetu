@@ -7,6 +7,8 @@ import '../../models/listing_model.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
+import '../../widgets/animated_primitives.dart';
+import '../../widgets/app_card.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
 import '../home/home_screen.dart';
@@ -28,6 +30,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   final _userSearchCtrl = TextEditingController();
   final _listingSearchCtrl = TextEditingController();
+  final _auditSearchCtrl = TextEditingController();
+  String _auditFilter = '';
 
   bool _isLoading = false;
   String? _error;
@@ -54,7 +58,39 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   void dispose() {
     _userSearchCtrl.dispose();
     _listingSearchCtrl.dispose();
+    _auditSearchCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _runSafeAdminAction(
+    Future<void> Function() action, {
+    String? successMessage,
+  }) async {
+    try {
+      await action();
+      await _loadDashboardData();
+      if (mounted && successMessage != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(successMessage),
+            backgroundColor: AppColors.primary,
+          ),
+        );
+      }
+    } on EcosystemException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Admin action failed: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
   }
 
   Future<void> _loadDashboardData() async {
@@ -97,8 +133,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Future<bool> _confirmAction(String title, String body) async {
     final result = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
+      builder: (ctx) => ResponsiveDialog(
+        title: title,
+        maxWidth: 440,
         content: Text(body),
         actions: [
           TextButton(
@@ -106,6 +143,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: const Text('Cancel'),
           ),
           ElevatedButton(
+            style: AdaptiveButtonStyles.inlinePrimary,
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Confirm'),
           ),
@@ -120,10 +158,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final nameCtrl = TextEditingController();
     final catCtrl = TextEditingController(text: 'plastic');
 
-    final ok = await showDialog<bool>(
+    final res = await showDialog<({String id, String name, String cat})>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Add Material Category'),
+      builder: (ctx) => ResponsiveDialog(
+        title: 'Add Material Category',
+        maxWidth: 460,
+        disposeOnUnmount: [idCtrl, nameCtrl, catCtrl],
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -133,12 +173,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 labelText: 'Material ID (slug, e.g. ldpe_plastic)',
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             TextField(
               controller: nameCtrl,
               decoration: const InputDecoration(labelText: 'Display Name'),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             TextField(
               controller: catCtrl,
               decoration: const InputDecoration(labelText: 'Category Group'),
@@ -147,30 +187,39 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
+            onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
+            style: AdaptiveButtonStyles.inlinePrimary,
+            onPressed: () => Navigator.of(ctx).pop((
+              id: idCtrl.text.trim(),
+              name: nameCtrl.text.trim(),
+              cat: catCtrl.text.trim(),
+            )),
             child: const Text('Create'),
           ),
         ],
       ),
     );
-    if (ok != true || !mounted) return;
-    try {
-      await _service.createAdminMaterial(
-        id: idCtrl.text.trim(),
-        name: nameCtrl.text.trim(),
-        categoryId: catCtrl.text.trim(),
-      );
-      await _loadDashboardData();
-    } on EcosystemException catch (e) {
-      if (!mounted) return;
+    if (res == null || !mounted) return;
+    if (res.id.length < 2 || res.name.length < 2 || res.cat.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
+        const SnackBar(
+          content: Text('Enter valid material ID, display name, and category.'),
+          backgroundColor: AppColors.error,
+        ),
       );
+      return;
     }
+    await _runSafeAdminAction(
+      () => _service.createAdminMaterial(
+        id: res.id,
+        name: res.name,
+        categoryId: res.cat,
+      ),
+      successMessage: 'Material category added.',
+    );
   }
 
   Future<void> _openPublishRateDialog(AdminMaterialRateModel mat) async {
@@ -182,10 +231,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
     final cityCtrl = TextEditingController();
 
-    final ok = await showDialog<bool>(
+    final res = await showDialog<({String rate, String src, String city})>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Update Rate • ${mat.name}'),
+      builder: (ctx) => ResponsiveDialog(
+        title: 'Update Rate • ${mat.name}',
+        maxWidth: 460,
+        disposeOnUnmount: [rateCtrl, srcCtrl, cityCtrl],
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -195,12 +246,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(labelText: 'Rate (INR/kg)'),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             TextField(
               controller: srcCtrl,
               decoration: const InputDecoration(labelText: 'Pricing Source'),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             TextField(
               controller: cityCtrl,
               decoration: const InputDecoration(
@@ -211,35 +262,41 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
+            onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
+            style: AdaptiveButtonStyles.inlinePrimary,
+            onPressed: () => Navigator.of(ctx).pop((
+              rate: rateCtrl.text.trim(),
+              src: srcCtrl.text.trim(),
+              city: cityCtrl.text.trim(),
+            )),
             child: const Text('Publish Rate'),
           ),
         ],
       ),
     );
-    if (ok != true || !mounted) return;
-    final parsedRate = double.tryParse(rateCtrl.text.trim());
-    if (parsedRate == null || parsedRate <= 0 || srcCtrl.text.trim().length < 3) {
+    if (res == null || !mounted) return;
+    final parsedRate = double.tryParse(res.rate);
+    if (parsedRate == null || parsedRate <= 0 || res.src.length < 3) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter a positive INR/kg rate and valid pricing source.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
       return;
     }
-    try {
-      await _service.upsertAdminMarketRate(
+    await _runSafeAdminAction(
+      () => _service.upsertAdminMarketRate(
         materialId: mat.id,
         ratePerKg: parsedRate,
-        pricingSource: srcCtrl.text.trim(),
-        city: cityCtrl.text.trim().isEmpty ? null : cityCtrl.text.trim(),
-      );
-      await _loadDashboardData();
-    } on EcosystemException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
-      );
-    }
+        pricingSource: res.src,
+        city: res.city.isEmpty ? null : res.city,
+      ),
+      successMessage: 'Market rate published for ${mat.name}.',
+    );
   }
 
   @override
@@ -285,6 +342,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             IconButton(
               icon: const Icon(Icons.logout_rounded),
               onPressed: () async {
+                final ok = await _confirmAction(
+                  'Sign Out',
+                  'End this administrator governance session on this device?',
+                );
+                if (!ok) return;
                 await AuthService.instance.signOut();
                 if (!context.mounted) return;
                 Navigator.of(context).pushAndRemoveUntil(
@@ -309,9 +371,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ],
           ),
         ),
-        body: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
+        body: SafeArea(
+          child: _isLoading
+              ? const Padding(
+                  padding: EdgeInsets.all(AppConstants.spacingLg),
+                  child: ResponsivePageContainer(
+                    child: SkeletonCardList(itemCount: 4, cardHeight: 100),
+                  ),
+                )
+              : _error != null
                 ? Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 440),
@@ -344,6 +412,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       const AdminWorkerProgrammeTab(),
                     ],
                   ),
+        ),
       ),
     );
   }
@@ -403,9 +472,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final s = _overview;
     if (s == null) return const SizedBox.shrink();
     final isDesktop = ScreenSize.of(context) == ScreenSize.desktop;
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
-      children: [
+    return RefreshIndicator(
+      onRefresh: _loadDashboardData,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          AppConstants.spacingMd,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
+        ),
+        children: [
         ResponsivePageContainer(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -511,14 +588,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ),
       ],
+      ),
     );
   }
 
   Widget _buildUsersTab(UserModel adminUser) {
     final isDesktop = ScreenSize.of(context) == ScreenSize.desktop;
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
-      children: [
+    return RefreshIndicator(
+      onRefresh: _loadDashboardData,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          AppConstants.spacingMd,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
+        ),
+        children: [
         ResponsivePageContainer(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -562,6 +648,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                               DropdownButton<UserRole>(
                                 value: u.role,
                                 items: UserRole.values
+                                    .where(
+                                      (r) =>
+                                          r != UserRole.admin || r == u.role,
+                                    )
                                     .map(
                                       (r) => DropdownMenuItem(
                                         value: r,
@@ -578,11 +668,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                     'Change ${u.name} role from ${u.role.apiValue} to ${nextRole.apiValue}?',
                                   );
                                   if (!confirmed) return;
-                                  await _service.updateAdminUserRole(
-                                    userId: u.id,
-                                    role: nextRole,
+                                  await _runSafeAdminAction(
+                                    () => _service.updateAdminUserRole(
+                                      userId: u.id,
+                                      role: nextRole,
+                                      reason: 'Admin governance review',
+                                    ),
+                                    successMessage:
+                                        'Updated role for ${u.name}.',
                                   );
-                                  await _loadDashboardData();
                                 },
                               ),
                             ),
@@ -597,11 +691,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                           '${u.isActive ? 'Deactivate' : 'Reactivate'} ${u.name}?',
                                         );
                                         if (!confirmed) return;
-                                        await _service.updateAdminUserStatus(
-                                          userId: u.id,
-                                          isActive: !u.isActive,
+                                        await _runSafeAdminAction(
+                                          () => _service.updateAdminUserStatus(
+                                            userId: u.id,
+                                            isActive: !u.isActive,
+                                          ),
+                                          successMessage:
+                                              'Updated status for ${u.name}.',
                                         );
-                                        await _loadDashboardData();
                                       },
                                       child: Text(
                                         u.isActive ? 'Deactivate' : 'Activate',
@@ -692,11 +789,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                         '${u.isActive ? 'Deactivate' : 'Reactivate'} ${u.name}?',
                                       );
                                       if (!confirmed) return;
-                                      await _service.updateAdminUserStatus(
-                                        userId: u.id,
-                                        isActive: !u.isActive,
+                                      await _runSafeAdminAction(
+                                        () => _service.updateAdminUserStatus(
+                                          userId: u.id,
+                                          isActive: !u.isActive,
+                                        ),
+                                        successMessage:
+                                            'Updated status for ${u.name}.',
                                       );
-                                      await _loadDashboardData();
                                     },
                                     child: Text(
                                       u.isActive ? 'Deactivate' : 'Activate',
@@ -714,16 +814,38 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ),
       ],
+      ),
     );
   }
 
   Widget _buildRecyclersTab() {
     if (_recyclers.isEmpty) {
-      return const Center(child: Text('No recycler facilities registered yet.'));
+      return RefreshIndicator(
+        onRefresh: _loadDashboardData,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: const [
+            Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(
+                child: Text('No recycler facilities registered yet.'),
+              ),
+            ),
+          ],
+        ),
+      );
     }
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
-      children: [
+    return RefreshIndicator(
+      onRefresh: _loadDashboardData,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          AppConstants.spacingMd,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
+        ),
+        children: [
         ResponsivePageContainer(
           child: ResponsiveGrid(
             mobileColumns: 1,
@@ -788,13 +910,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                       'Approve ${r.facilityName} for verified recycler auction participation?',
                                     );
                                     if (!confirmed) return;
-                                    await _service.verifyRecycler(
-                                      recyclerId: r.id,
-                                      isVerified: true,
-                                      verificationStatus: 'verified',
-                                      adminRemarks: 'Verified by platform admin.',
+                                    await _runSafeAdminAction(
+                                      () => _service.verifyRecycler(
+                                        recyclerId: r.id,
+                                        isVerified: true,
+                                        verificationStatus: 'verified',
+                                        adminRemarks:
+                                            'Verified by platform admin.',
+                                      ),
+                                      successMessage:
+                                          '${r.facilityName} verified.',
                                     );
-                                    await _loadDashboardData();
                                   },
                                   child: const Text('Verify'),
                                 ),
@@ -802,10 +928,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 style: AdaptiveButtonStyles.inlineOutlined,
                                 onPressed: () async {
                                   final remarkCtrl = TextEditingController();
-                                  final ok = await showDialog<bool>(
+                                  final remark = await showDialog<String>(
                                     context: context,
-                                    builder: (ctx) => AlertDialog(
-                                      title: Text('Reject ${r.facilityName}'),
+                                    builder: (ctx) => ResponsiveDialog(
+                                      title: 'Reject ${r.facilityName}',
+                                      maxWidth: 440,
+                                      disposeOnUnmount: [remarkCtrl],
                                       content: TextField(
                                         controller: remarkCtrl,
                                         decoration: const InputDecoration(
@@ -816,27 +944,42 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                       actions: [
                                         TextButton(
                                           onPressed: () =>
-                                              Navigator.of(ctx).pop(false),
+                                              Navigator.of(ctx).pop(),
                                           child: const Text('Cancel'),
                                         ),
                                         ElevatedButton(
-                                          onPressed: () =>
-                                              Navigator.of(ctx).pop(true),
+                                          style:
+                                              AdaptiveButtonStyles.inlinePrimary,
+                                          onPressed: () => Navigator.of(ctx)
+                                              .pop(remarkCtrl.text.trim()),
                                           child: const Text('Submit Rejection'),
                                         ),
                                       ],
                                     ),
                                   );
-                                  final remark = remarkCtrl.text.trim();
-                                  remarkCtrl.dispose();
-                                  if (ok != true || remark.isEmpty) return;
-                                  await _service.verifyRecycler(
-                                    recyclerId: r.id,
-                                    isVerified: false,
-                                    verificationStatus: 'rejected',
-                                    adminRemarks: remark,
+                                  if (remark == null) return;
+                                  if (remark.isEmpty) {
+                                    if (!mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Provide a rejection reason.',
+                                        ),
+                                        backgroundColor: AppColors.error,
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  await _runSafeAdminAction(
+                                    () => _service.verifyRecycler(
+                                      recyclerId: r.id,
+                                      isVerified: false,
+                                      verificationStatus: 'rejected',
+                                      adminRemarks: remark,
+                                    ),
+                                    successMessage:
+                                        'Updated review status for ${r.facilityName}.',
                                   );
-                                  await _loadDashboardData();
                                 },
                                 child: Text(
                                   r.isVerified ? 'Revoke / Reject' : 'Reject',
@@ -853,61 +996,113 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ),
       ],
+      ),
     );
   }
 
   Widget _buildRatesTab() {
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
-      children: [
-        ResponsivePageContainer(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  style: AdaptiveButtonStyles.inlineOutlined,
-                  onPressed: _openCreateMaterialDialog,
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Add Material Category'),
-                ),
-              ),
-              const SizedBox(height: 12),
-              ResponsiveGrid(
-                mobileColumns: 1,
-                tabletColumns: 2,
-                desktopColumns: 3,
-                children: _rates
-                    .map(
-                      (mat) => Card(
-                        child: ListTile(
-                          title: Text(mat.name),
-                          subtitle: Text(
-                            mat.ratePerKg != null
-                                ? 'INR ${mat.ratePerKg!.toStringAsFixed(2)}/kg (${mat.pricingSource ?? 'Verified'})'
-                                : 'No verified rate configured yet',
-                          ),
-                          trailing: TextButton(
-                            onPressed: () => _openPublishRateDialog(mat),
-                            child: const Text('Set Rate'),
-                          ),
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ],
-          ),
+    final isDesktop = ScreenSize.of(context) == ScreenSize.desktop;
+    return RefreshIndicator(
+      onRefresh: _loadDashboardData,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          AppConstants.spacingMd,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
         ),
-      ],
+        children: [
+          ResponsivePageContainer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    style: AdaptiveButtonStyles.inlineOutlined,
+                    onPressed: _openCreateMaterialDialog,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Add Material Category'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (isDesktop && _rates.isNotEmpty)
+                  DesktopDataTableCard(
+                    columns: const [
+                      DataColumn(label: Text('Material')),
+                      DataColumn(label: Text('Verified Rate')),
+                      DataColumn(label: Text('Source')),
+                      DataColumn(label: Text('Action')),
+                    ],
+                    rows: _rates
+                        .map(
+                          (mat) => DataRow(
+                            cells: [
+                              DataCell(Text(mat.name)),
+                              DataCell(
+                                Text(
+                                  mat.ratePerKg != null
+                                      ? 'INR ${mat.ratePerKg!.toStringAsFixed(2)}/kg'
+                                      : 'Not configured',
+                                ),
+                              ),
+                              DataCell(Text(mat.pricingSource ?? '-')),
+                              DataCell(
+                                TextButton(
+                                  onPressed: () => _openPublishRateDialog(mat),
+                                  child: const Text('Set Rate'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                        .toList(),
+                  )
+                else
+                  ResponsiveGrid(
+                    mobileColumns: 1,
+                    tabletColumns: 2,
+                    desktopColumns: 3,
+                    children: _rates
+                        .map(
+                          (mat) => Card(
+                            child: ListTile(
+                              title: Text(mat.name),
+                              subtitle: Text(
+                                mat.ratePerKg != null
+                                    ? 'INR ${mat.ratePerKg!.toStringAsFixed(2)}/kg (${mat.pricingSource ?? 'Verified'})'
+                                    : 'No verified rate configured yet',
+                              ),
+                              trailing: TextButton(
+                                onPressed: () => _openPublishRateDialog(mat),
+                                child: const Text('Set Rate'),
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildModerationTab() {
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
-      children: [
+    return RefreshIndicator(
+      onRefresh: _loadDashboardData,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          AppConstants.spacingMd,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
+        ),
+        children: [
         ResponsivePageContainer(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -956,12 +1151,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                         'Moderate and cancel "${lst.title}"?',
                                       );
                                       if (!ok) return;
-                                      await _service.moderateAdminListing(
-                                        listingId: lst.id,
-                                        status: 'cancelled',
-                                        reason: 'Admin moderation',
+                                      await _runSafeAdminAction(
+                                        () => _service.moderateAdminListing(
+                                          listingId: lst.id,
+                                          status: 'cancelled',
+                                          reason: 'Admin moderation',
+                                        ),
+                                        successMessage:
+                                            'Listing "${lst.title}" cancelled.',
                                       );
-                                      await _loadDashboardData();
                                     },
                                     child: const Text(
                                       'Cancel',
@@ -978,100 +1176,183 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ),
       ],
+      ),
     );
   }
 
   Widget _buildPickupsTab() {
     if (_pickups.isEmpty) {
-      return const Center(child: Text('No platform pickups recorded yet.'));
-    }
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
-      children: [
-        ResponsivePageContainer(
-          child: ResponsiveGrid(
-            mobileColumns: 1,
-            tabletColumns: 2,
-            desktopColumns: 3,
-            children: _pickups
-                .map(
-                  (p) => Card(
-                    child: ListTile(
-                      title: Text(
-                        '${p.listingTitle ?? p.listingCategory ?? p.listingId} • ${p.status}',
-                      ),
-                      subtitle: Text(
-                        'Weight: ${p.actualWeightKg?.toStringAsFixed(1) ?? 'Pending'} kg • '
-                        'Payout: ${p.totalPayoutInr != null ? 'INR ${p.totalPayoutInr!.toStringAsFixed(2)}' : 'Pending'}',
-                      ),
-                      trailing: Text('${p.statusHistory.length} steps'),
-                    ),
-                  ),
-                )
-                .toList(),
-          ),
+      return RefreshIndicator(
+        onRefresh: _loadDashboardData,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: const [
+            Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: Text('No platform pickups recorded yet.')),
+            ),
+          ],
         ),
-      ],
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _loadDashboardData,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          AppConstants.spacingMd,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
+        ),
+        children: [
+          ResponsivePageContainer(
+            child: ResponsiveGrid(
+              mobileColumns: 1,
+              tabletColumns: 2,
+              desktopColumns: 3,
+              children: _pickups
+                  .map(
+                    (p) => Card(
+                      child: ListTile(
+                        title: Text(
+                          '${p.listingTitle ?? p.listingCategory ?? p.listingId} • ${p.status}',
+                        ),
+                        subtitle: Text(
+                          'Weight: ${p.actualWeightKg?.toStringAsFixed(1) ?? 'Pending'} kg • '
+                          'Payout: ${p.totalPayoutInr != null ? 'INR ${p.totalPayoutInr!.toStringAsFixed(2)}' : 'Pending'}',
+                        ),
+                        trailing: Text('${p.statusHistory.length} steps'),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildAuditLogsTab() {
     if (_auditLogs.isEmpty) {
-      return const Center(child: Text('No security audit events recorded yet.'));
+      return RefreshIndicator(
+        onRefresh: _loadDashboardData,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: const [
+            Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(
+                child: Text('No security audit events recorded yet.'),
+              ),
+            ),
+          ],
+        ),
+      );
     }
     final isDesktop = ScreenSize.of(context) == ScreenSize.desktop;
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingMd),
-      children: [
-        ResponsivePageContainer(
-          child: isDesktop
-              ? DesktopDataTableCard(
-                  columns: const [
-                    DataColumn(label: Text('Action')),
-                    DataColumn(label: Text('Resource')),
-                    DataColumn(label: Text('Detail')),
-                  ],
-                  rows: _auditLogs
-                      .map(
-                        (log) => DataRow(
-                          cells: [
-                            DataCell(Text(log.action)),
-                            DataCell(
-                              Text(
-                                '${log.resourceType}${log.resourceId != null ? ' (${log.resourceId})' : ''}',
+    final filteredLogs = _auditLogs.where((log) {
+      if (_auditFilter.isEmpty) return true;
+      final q = _auditFilter.toLowerCase();
+      return log.action.toLowerCase().contains(q) ||
+          log.resourceType.toLowerCase().contains(q) ||
+          (log.resourceId ?? '').toLowerCase().contains(q) ||
+          (log.detail ?? '').toLowerCase().contains(q);
+    }).toList();
+
+    return RefreshIndicator(
+      onRefresh: _loadDashboardData,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          0,
+          AppConstants.spacingMd,
+          0,
+          AppConstants.floatingOverlayBottomClearance,
+        ),
+        children: [
+          ResponsivePageContainer(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: _auditSearchCtrl,
+                  decoration: InputDecoration(
+                    hintText: 'Filter audit events by action, resource, or detail...',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _auditFilter.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded),
+                            onPressed: () {
+                              _auditSearchCtrl.clear();
+                              setState(() => _auditFilter = '');
+                            },
+                          )
+                        : null,
+                  ),
+                  onChanged: (v) => setState(() => _auditFilter = v.trim()),
+                ),
+                const SizedBox(height: 12),
+                if (filteredLogs.isEmpty)
+                  const AppCard(
+                    child: Text('No audit events match your filter.'),
+                  )
+                else if (isDesktop)
+                  DesktopDataTableCard(
+                    columns: const [
+                      DataColumn(label: Text('Action')),
+                      DataColumn(label: Text('Resource')),
+                      DataColumn(label: Text('Detail')),
+                    ],
+                    rows: filteredLogs
+                        .map(
+                          (log) => DataRow(
+                            cells: [
+                              DataCell(Text(log.action)),
+                              DataCell(
+                                Text(
+                                  '${log.resourceType}${log.resourceId != null ? ' (${log.resourceId})' : ''}',
+                                ),
                               ),
-                            ),
-                            DataCell(Text(log.detail ?? '-')),
-                          ],
-                        ),
-                      )
-                      .toList(),
-                )
-              : Column(
-                  children: _auditLogs
-                      .map(
-                        (log) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Card(
-                            child: ListTile(
-                              dense: true,
-                              leading: const Icon(
-                                Icons.security_rounded,
-                                color: AppColors.primary,
+                              DataCell(
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 420,
+                                  ),
+                                  child: Text(log.detail ?? '-'),
+                                ),
                               ),
-                              title: Text(log.action),
-                              subtitle: Text(
-                                '${log.resourceType}${log.resourceId != null ? ' (${log.resourceId})' : ''}'
-                                '${log.detail != null && log.detail!.isNotEmpty ? ' • ${log.detail}' : ''}',
-                              ),
-                            ),
+                            ],
+                          ),
+                        )
+                        .toList(),
+                  )
+                else
+                  ...filteredLogs.map(
+                    (log) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Card(
+                        child: ListTile(
+                          dense: true,
+                          leading: const Icon(
+                            Icons.security_rounded,
+                            color: AppColors.primary,
+                          ),
+                          title: Text(log.action),
+                          subtitle: Text(
+                            '${log.resourceType}${log.resourceId != null ? ' (${log.resourceId})' : ''}'
+                            '${log.detail != null && log.detail!.isNotEmpty ? ' • ${log.detail}' : ''}',
                           ),
                         ),
-                      )
-                      .toList(),
-                ),
-        ),
-      ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

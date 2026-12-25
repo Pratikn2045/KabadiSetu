@@ -195,46 +195,52 @@ class _FloatingKabadiAiLauncherState extends State<FloatingKabadiAiLauncher> {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final isCompactWidth = size.width < 420;
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     if (!_isOpen) {
       return Positioned(
         right: 16,
         bottom: 16,
-        child: Tooltip(
-          message: 'Ask Kabadi AI (EN / HI / MR)',
-          child: Material(
-            elevation: 6,
-            borderRadius: BorderRadius.circular(28),
-            color: AppColors.primary,
-            child: InkWell(
+        child: Semantics(
+          button: true,
+          label: 'Open Kabadi AI Assistant',
+          child: Tooltip(
+            message: 'Ask Kabadi AI (EN / HI / MR)',
+            child: Material(
+              elevation: 6,
               borderRadius: BorderRadius.circular(28),
-              onTap: () => setState(() => _isOpen = true),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isCompactWidth ? 14 : 16,
-                  vertical: 12,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.auto_awesome_rounded,
-                      color: AppColors.accent,
-                      size: 20,
+              color: AppColors.primary,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(28),
+                onTap: () => setState(() => _isOpen = true),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isCompactWidth ? 14 : 18,
+                      vertical: 12,
                     ),
-                    if (!isCompactWidth) ...[
-                      const SizedBox(width: 8),
-                      const Text(
-                        'Kabadi AI',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.auto_awesome_rounded,
+                          color: AppColors.accent,
+                          size: 20,
                         ),
-                      ),
-                    ],
-                  ],
+                        if (!isCompactWidth) ...[
+                          const SizedBox(width: 8),
+                          const Text(
+                            'Kabadi AI',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -243,223 +249,250 @@ class _FloatingKabadiAiLauncherState extends State<FloatingKabadiAiLauncher> {
       );
     }
 
-    final panelWidth = (size.width - 24).clamp(260.0, 390.0);
-    final panelHeight = (size.height - bottomInset - 120).clamp(280.0, 470.0);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availWidth =
+            constraints.maxWidth.isFinite ? constraints.maxWidth : size.width;
+        final availHeight =
+            constraints.maxHeight.isFinite ? constraints.maxHeight : size.height;
+        final panelWidth = (availWidth - 24).clamp(260.0, 400.0);
+        final panelHeight = (availHeight - 24).clamp(220.0, 480.0);
 
-    return Positioned(
-      right: 12,
-      bottom: 12 + bottomInset,
-      child: Material(
-        elevation: 12,
-        borderRadius: BorderRadius.circular(18),
-        color: Colors.white,
-        clipBehavior: Clip.antiAlias,
-        child: Container(
-          width: panelWidth,
-          height: panelHeight,
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.borderLight),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Column(
-            children: [
-              // Header
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: const BoxDecoration(gradient: AppColors.primaryGradient),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.auto_awesome_rounded,
-                      color: AppColors.accent,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Kabadi AI',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
+        return Stack(
+          children: [
+            Positioned(
+              right: 12,
+              bottom: 12,
+              child: Material(
+                elevation: 12,
+                borderRadius: BorderRadius.circular(18),
+                color: Colors.white,
+                clipBehavior: Clip.antiAlias,
+                child: Container(
+                  width: panelWidth,
+                  height: panelHeight,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: AppColors.borderLight),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(
+                    children: [
+                      // Header
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
                         ),
-                      ),
-                    ),
-                    DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: _selectedLanguage,
-                        dropdownColor: AppColors.primaryDark,
-                        iconEnabledColor: Colors.white,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                        decoration: const BoxDecoration(
+                          gradient: AppColors.primaryGradient,
                         ),
-                        items: _languages.entries
-                            .map(
-                              (e) => DropdownMenuItem(
-                                value: e.key,
-                                child: Text(e.value),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setState(() => _selectedLanguage = v);
-                        },
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Open Full Chat & Voice',
-                      onPressed: _openFullScreen,
-                      icon: const Icon(
-                        Icons.open_in_new_rounded,
-                        color: Colors.white,
-                        size: 18,
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Minimize',
-                      onPressed: () => setState(() => _isOpen = false),
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Messages
-              Expanded(
-                child: _messages.isEmpty
-                    ? ListView(
-                        padding: const EdgeInsets.all(14),
-                        children: [
-                          Text(
-                            'Ask recycling, valuation, ScrapDNA, pooling, or auction questions in English, हिन्दी, or मराठी.',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: AppColors.textSecondary,
-                              height: 1.4,
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.auto_awesome_rounded,
+                              color: AppColors.accent,
+                              size: 20,
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: _starterPrompts
-                                .map(
-                                  (p) => ActionChip(
-                                    label: Text(
-                                      p,
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
-                                    onPressed: () => _sendMessage(p),
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                        ],
-                      )
-                    : ListView.builder(
-                        controller: _scrollCtrl,
-                        padding: const EdgeInsets.all(12),
-                        itemCount: _messages.length + (_isSending ? 1 : 0),
-                        itemBuilder: (ctx, i) {
-                          if (i >= _messages.length) {
-                            return const Align(
-                              alignment: Alignment.centerLeft,
-                              child: Padding(
-                                padding: EdgeInsets.all(8),
-                                child: SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                          final msg = _messages[i];
-                          return Align(
-                            alignment: msg.isUser
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 9,
-                              ),
-                              constraints: BoxConstraints(
-                                maxWidth: panelWidth * 0.82,
-                              ),
-                              decoration: BoxDecoration(
-                                color: msg.isUser
-                                    ? AppColors.primary
-                                    : msg.isError
-                                        ? AppColors.errorContainer
-                                        : AppColors.surfaceVariant,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
+                            const SizedBox(width: 8),
+                            const Expanded(
                               child: Text(
-                                msg.text,
+                                'Kabadi AI',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 13,
-                                  height: 1.38,
-                                  color: msg.isUser
-                                      ? Colors.white
-                                      : msg.isError
-                                          ? AppColors.error
-                                          : AppColors.textPrimary,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
                                 ),
                               ),
                             ),
-                          );
-                        },
-                      ),
-              ),
-
-              // Input bar
-              Container(
-                padding: const EdgeInsets.fromLTRB(10, 6, 8, 8),
-                decoration: const BoxDecoration(
-                  border: Border(top: BorderSide(color: AppColors.borderLight)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _inputCtrl,
-                        textInputAction: TextInputAction.send,
-                        onSubmitted: (_) => _sendMessage(),
-                        decoration: const InputDecoration(
-                          hintText: 'Ask Kabadi AI...',
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 10,
-                          ),
+                            DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                value: _selectedLanguage,
+                                dropdownColor: AppColors.primaryDark,
+                                iconEnabledColor: Colors.white,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                items: _languages.entries
+                                    .map(
+                                      (e) => DropdownMenuItem(
+                                        value: e.key,
+                                        child: Text(e.value),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (v) {
+                                  if (v != null) {
+                                    setState(() => _selectedLanguage = v);
+                                  }
+                                },
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Open Full Chat & Voice',
+                              onPressed: _openFullScreen,
+                              icon: const Icon(
+                                Icons.open_in_new_rounded,
+                                color: Colors.white,
+                                size: 19,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Minimize',
+                              onPressed: () => setState(() => _isOpen = false),
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    IconButton.filled(
-                      onPressed: _isSending ? null : () => _sendMessage(),
-                      icon: const Icon(Icons.send_rounded, size: 18),
-                    ),
-                  ],
+
+                      // Messages
+                      Expanded(
+                        child: _messages.isEmpty
+                            ? ListView(
+                                padding: const EdgeInsets.all(14),
+                                children: [
+                                  Text(
+                                    'Ask recycling, valuation, ScrapDNA, pooling, or auction questions in English, हिन्दी, or मराठी.',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      color: AppColors.textSecondary,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: _starterPrompts
+                                        .map(
+                                          (p) => ActionChip(
+                                            label: Text(
+                                              p,
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                              ),
+                                            ),
+                                            onPressed: () => _sendMessage(p),
+                                          ),
+                                        )
+                                        .toList(),
+                                  ),
+                                ],
+                              )
+                            : ListView.builder(
+                                controller: _scrollCtrl,
+                                padding: const EdgeInsets.all(12),
+                                itemCount:
+                                    _messages.length + (_isSending ? 1 : 0),
+                                itemBuilder: (ctx, i) {
+                                  if (i >= _messages.length) {
+                                    return const Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: Padding(
+                                        padding: EdgeInsets.all(8),
+                                        child: SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                  final msg = _messages[i];
+                                  return Align(
+                                    alignment: msg.isUser
+                                        ? Alignment.centerRight
+                                        : Alignment.centerLeft,
+                                    child: Container(
+                                      margin: const EdgeInsets.only(bottom: 8),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 9,
+                                      ),
+                                      constraints: BoxConstraints(
+                                        maxWidth: panelWidth * 0.82,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: msg.isUser
+                                            ? AppColors.primary
+                                            : msg.isError
+                                                ? AppColors.errorContainer
+                                                : AppColors.surfaceVariant,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Text(
+                                        msg.text,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          height: 1.4,
+                                          color: msg.isUser
+                                              ? Colors.white
+                                              : msg.isError
+                                                  ? AppColors.error
+                                                  : AppColors.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+
+                      // Input bar
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(10, 6, 8, 8),
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            top: BorderSide(color: AppColors.borderLight),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _inputCtrl,
+                                minLines: 1,
+                                maxLines: 3,
+                                textInputAction: TextInputAction.send,
+                                onSubmitted: (_) => _sendMessage(),
+                                decoration: const InputDecoration(
+                                  hintText: 'Ask Kabadi AI...',
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton.filled(
+                              tooltip: 'Send message',
+                              onPressed:
+                                  _isSending ? null : () => _sendMessage(),
+                              icon: const Icon(Icons.send_rounded, size: 19),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

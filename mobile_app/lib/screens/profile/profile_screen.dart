@@ -13,7 +13,9 @@ import '../worker_welfare/worker_hub_screen.dart';
 
 /// Profile and account management screen backed by real user session state.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final bool embeddedInShell;
+
+  const ProfileScreen({super.key, this.embeddedInShell = false});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -51,112 +53,119 @@ class _ProfileScreenState extends State<ProfileScreen> {
     bool notificationsEnabled = user.notificationsEnabled;
     String collectorSubtype = user.collectorSubtype ?? 'independent_collector';
 
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Edit Role Profile & Preferences'),
-          content: SizedBox(
-            width: 460,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: nameController,
-                    decoration: const InputDecoration(labelText: 'Full Name'),
+    try {
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDlg) => ResponsiveDialog(
+            title: 'Edit Role Profile & Preferences',
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(labelText: 'Full Name'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: phoneController,
+                  decoration: const InputDecoration(labelText: 'Phone Number'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: cityController,
+                  decoration: const InputDecoration(labelText: 'City'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: areaController,
+                  decoration: const InputDecoration(labelText: 'Area / Locality'),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue:
+                      _languageOptions.any((e) => e.key == preferredLanguage)
+                          ? preferredLanguage
+                          : 'en',
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Preferred Language',
                   ),
+                  items: _languageOptions
+                      .map(
+                        (e) =>
+                            DropdownMenuItem(value: e.key, child: Text(e.value)),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setDlg(() => preferredLanguage = v);
+                  },
+                ),
+                if (user.role == UserRole.household) ...[
                   const SizedBox(height: 10),
                   TextField(
-                    controller: phoneController,
-                    decoration: const InputDecoration(labelText: 'Phone Number'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: cityController,
-                    decoration: const InputDecoration(labelText: 'City'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: areaController,
-                    decoration: const InputDecoration(labelText: 'Area / Locality'),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: _languageOptions.any((e) => e.key == preferredLanguage)
-                        ? preferredLanguage
-                        : 'en',
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Preferred Language'),
-                    items: _languageOptions
-                        .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) setDlg(() => preferredLanguage = v);
-                    },
-                  ),
-                  if (user.role == UserRole.household) ...[
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: pickupAddressCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Default Doorstep Pickup Address',
-                      ),
+                    controller: pickupAddressCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Default Doorstep Pickup Address',
                     ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: pickupPrefsCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Pickup Time & Gate Preferences',
-                      ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: pickupPrefsCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Pickup Time & Gate Preferences',
                     ),
-                  ],
-                  if (user.role == UserRole.kabadiwala) ...[
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
-                      initialValue: _collectorSubtypes.any((e) => e.key == collectorSubtype)
-                          ? collectorSubtype
-                          : 'independent_collector',
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Collector Work Category',
-                      ),
-                      items: _collectorSubtypes
-                          .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) setDlg(() => collectorSubtype = v);
-                      },
-                    ),
-                  ],
-                  const SizedBox(height: 6),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Pickup & Auction Notifications'),
-                    value: notificationsEnabled,
-                    onChanged: (v) => setDlg(() => notificationsEnabled = v),
                   ),
                 ],
+                if (user.role == UserRole.kabadiwala) ...[
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue:
+                        _collectorSubtypes.any((e) => e.key == collectorSubtype)
+                            ? collectorSubtype
+                            : 'independent_collector',
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Collector Work Category',
+                    ),
+                    items: _collectorSubtypes
+                        .map(
+                          (e) => DropdownMenuItem(
+                            value: e.key,
+                            child: Text(e.value),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setDlg(() => collectorSubtype = v);
+                    },
+                  ),
+                ],
+                const SizedBox(height: 6),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Pickup & Auction Notifications'),
+                  value: notificationsEnabled,
+                  onChanged: (v) => setDlg(() => notificationsEnabled = v),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
               ),
-            ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Save'),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Save'),
-            ),
-          ],
         ),
-      ),
-    );
+      );
 
-    if (saved != true || !mounted) return;
-    setState(() => _isUpdating = true);
-    try {
+      if (saved != true || !mounted) return;
+      setState(() => _isUpdating = true);
       await AuthService.instance.updateProfile(
         fullName: nameController.text.trim(),
         phone: phoneController.text.trim().isNotEmpty
@@ -322,46 +331,43 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setDlg) => AlertDialog(
-            title: const Text('Configure Admin TOTP MFA'),
-            content: SizedBox(
-              width: 420,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Add this secret key in your authenticator app (Google Authenticator, 1Password, or Bitwarden), then enter the 6-digit code to activate MFA:',
-                    style: TextStyle(fontSize: 13),
+          builder: (ctx, setDlg) => ResponsiveDialog(
+            title: 'Configure Admin TOTP MFA',
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Add this secret key in your authenticator app (Google Authenticator, 1Password, or Bitwarden), then enter the 6-digit code to activate MFA:',
+                  style: TextStyle(fontSize: 13.5),
+                ),
+                const SizedBox(height: 10),
+                SelectableText(
+                  secret,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'monospace',
+                    fontSize: 15,
                   ),
-                  const SizedBox(height: 10),
-                  SelectableText(
-                    secret,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'monospace',
-                      fontSize: 15,
-                    ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: codeCtrl,
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  decoration: const InputDecoration(
+                    labelText: '6-digit Verification Code',
+                    counterText: '',
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: codeCtrl,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
-                    decoration: const InputDecoration(
-                      labelText: '6-digit Verification Code',
-                      counterText: '',
-                    ),
+                ),
+                if (err != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    err!,
+                    style: const TextStyle(color: AppColors.error, fontSize: 13),
                   ),
-                  if (err != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      err!,
-                      style: const TextStyle(color: AppColors.error, fontSize: 12.5),
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
             actions: [
               TextButton(
@@ -421,24 +427,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final textTheme = Theme.of(context).textTheme;
     final user = AuthService.instance.currentUser ?? UserModel.guest();
     final isGuest = user.isGuest;
+    final suppressInnerAppBar =
+        widget.embeddedInShell && ScreenSize.of(context) != ScreenSize.mobile;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('My Profile'),
-        automaticallyImplyLeading: false,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(vertical: AppConstants.spacingLg),
-          child: ResponsivePageContainer(
-            desktopMaxWidth: 1040,
-            child: ResponsiveSplitView(
-              primaryFlex: 4,
-              secondaryFlex: 5,
-              splitMinWidth: 800,
-              gap: 20,
-              primary: Container(
+    final bodyContent = SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          0,
+          AppConstants.spacingLg,
+          0,
+          widget.embeddedInShell
+              ? AppConstants.floatingOverlayBottomClearance
+              : AppConstants.spacingLg,
+        ),
+        child: ResponsivePageContainer(
+          desktopMaxWidth: AppConstants.desktopMaxWidth,
+          child: ResponsiveSplitView(
+            primaryFlex: 4,
+            secondaryFlex: 5,
+            splitMinWidth: 900,
+            gap: 20,
+            primary: Container(
                 padding: const EdgeInsets.all(AppConstants.spacingLg),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
@@ -633,7 +642,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
         ),
+      );
+
+    if (suppressInnerAppBar) {
+      return Material(
+        color: AppColors.background,
+        child: bodyContent,
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('My Profile'),
+        automaticallyImplyLeading: false,
       ),
+      body: bodyContent,
     );
   }
 }

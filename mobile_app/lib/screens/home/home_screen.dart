@@ -72,8 +72,8 @@ class _HomeScreenState extends State<HomeScreen> {
   static const List<String> _titles = [
     'Dashboard',
     'AI Waste Scanner',
-    'Recycling Partners',
-    'Account & Profile',
+    'Verified Recyclers',
+    'My Profile',
   ];
 
   List<AdaptiveWorkspaceShortcut> _buildShortcuts(BuildContext context) {
@@ -200,9 +200,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final user = AuthService.instance.currentUser;
     final pages = [
       _HomeDashboardTab(onSelectTab: switchTab),
-      const ScanScreen(),
-      const RecyclersScreen(),
-      const ProfileScreen(),
+      ScanScreen(
+        embeddedInShell: true,
+        isActiveTab: _currentIndex == 1,
+      ),
+      const RecyclersScreen(embeddedInShell: true),
+      const ProfileScreen(embeddedInShell: true),
     ];
 
     return AdaptiveAppShell(

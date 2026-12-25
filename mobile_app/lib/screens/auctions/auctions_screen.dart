@@ -655,55 +655,50 @@ class _AuctionsScreenState extends State<AuctionsScreen>
 
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          auction.myBid == null
-              ? 'Submit Confidential Sealed Bid'
-              : 'Revise Sealed Bid',
-        ),
-        content: SizedBox(
-          width: 440,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${auction.title} • ${auction.quantity} ${auction.unit} • Reserve ₹${auction.reservePriceTotal}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: amountCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Total Bid Amount (₹)',
-                    helperText: 'Sealed confidentially until auction closes.',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: windowCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Proposed Pickup Window (optional)',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: condCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Offer Conditions / Payment Terms (optional)',
-                  ),
-                ),
-              ],
+      builder: (ctx) => ResponsiveDialog(
+        title: auction.myBid == null
+            ? 'Submit Confidential Sealed Bid'
+            : 'Revise Sealed Bid',
+        maxWidth: 460,
+        disposeOnUnmount: [amountCtrl, windowCtrl, condCtrl],
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${auction.title} • ${auction.quantity} ${auction.unit} • Reserve ₹${auction.reservePriceTotal}',
+              style: const TextStyle(
+                fontSize: 13.5,
+                color: AppColors.textSecondary,
+              ),
             ),
-          ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: amountCtrl,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Total Bid Amount (₹)',
+                helperText: 'Sealed confidentially until auction closes.',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: windowCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Proposed Pickup Window (optional)',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: condCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Offer Conditions / Payment Terms (optional)',
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -732,9 +727,6 @@ class _AuctionsScreenState extends State<AuctionsScreen>
         ],
       ),
     );
-    amountCtrl.dispose();
-    windowCtrl.dispose();
-    condCtrl.dispose();
   }
 
   Future<void> _openAwardDialog(
@@ -744,27 +736,26 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     final noteCtrl = TextEditingController();
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Confirm Winning Offer'),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Award ${auction.auctionCode} to ${bid.facilityName ?? bid.recyclerName ?? "Verified Recycler"} at ₹${bid.bidAmountTotal} (₹${bid.bidRatePerUnit}/${auction.unit})?',
-                style: const TextStyle(fontWeight: FontWeight.w600),
+      builder: (ctx) => ResponsiveDialog(
+        title: 'Confirm Winning Offer',
+        maxWidth: 440,
+        disposeOnUnmount: [noteCtrl],
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Award ${auction.auctionCode} to ${bid.facilityName ?? bid.recyclerName ?? "Verified Recycler"} at ₹${bid.bidAmountTotal} (₹${bid.bidRatePerUnit}/${auction.unit})?',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: noteCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Selection Rationale / Audit Note (optional)',
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: noteCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Selection Rationale / Audit Note (optional)',
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -792,7 +783,6 @@ class _AuctionsScreenState extends State<AuctionsScreen>
         ],
       ),
     );
-    noteCtrl.dispose();
   }
 
   Future<void> _openRecordPaymentDialog(AuctionAwardModel award) async {
@@ -805,75 +795,72 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Record Settlement Payment'),
-          content: SizedBox(
-            width: 440,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: amtCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: 'Payment Amount (₹)',
-                      helperText:
-                          'Remaining balance: ₹${award.outstandingAmount}',
-                    ),
+        builder: (ctx, setDialogState) => ResponsiveDialog(
+          title: 'Record Settlement Payment',
+          maxWidth: 460,
+          disposeOnUnmount: [amtCtrl, refCtrl, noteCtrl],
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: amtCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Payment Amount (₹)',
+                  helperText:
+                      'Remaining balance: ₹${award.outstandingAmount}',
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: channel,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Payment Channel',
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'manual_cash',
+                    child: Text('Manual Cash Confirmation'),
                   ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: channel,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Payment Channel',
-                    ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'manual_cash',
-                        child: Text('Manual Cash Confirmation'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'manual_upi',
-                        child: Text('Manual UPI Confirmation'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'manual_bank_transfer',
-                        child: Text('Manual Bank Transfer'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'verified_gateway_reference',
-                        child: Text('Verified Gateway Reference'),
-                      ),
-                    ],
-                    onChanged: (v) {
-                      if (v == null) return;
-                      setDialogState(() {
-                        channel = v;
-                        isVerifiedGateway = v == 'verified_gateway_reference';
-                      });
-                    },
+                  DropdownMenuItem(
+                    value: 'manual_upi',
+                    child: Text('Manual UPI Confirmation'),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: refCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Transaction / UTR Reference',
-                    ),
+                  DropdownMenuItem(
+                    value: 'manual_bank_transfer',
+                    child: Text('Manual Bank Transfer'),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: noteCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Notes (optional)',
-                    ),
+                  DropdownMenuItem(
+                    value: 'verified_gateway_reference',
+                    child: Text('Verified Gateway Reference'),
                   ),
                 ],
+                onChanged: (v) {
+                  if (v == null) return;
+                  setDialogState(() {
+                    channel = v;
+                    isVerifiedGateway = v == 'verified_gateway_reference';
+                  });
+                },
               ),
-            ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: refCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Transaction / UTR Reference',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: noteCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Notes (optional)',
+                ),
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -905,9 +892,6 @@ class _AuctionsScreenState extends State<AuctionsScreen>
         ),
       ),
     );
-    amtCtrl.dispose();
-    refCtrl.dispose();
-    noteCtrl.dispose();
   }
 
   Future<void> _openConfirmPayoutDialog(
@@ -920,62 +904,61 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Confirm Contributor Payout'),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${payout.collectorName ?? payout.collectorUserId} • Share ${payout.sharePercentage}% (₹${payout.grossAllocatedAmount})',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+        builder: (ctx, setDialogState) => ResponsiveDialog(
+          title: 'Confirm Contributor Payout',
+          maxWidth: 440,
+          disposeOnUnmount: [amtCtrl, refCtrl],
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${payout.collectorName ?? payout.collectorUserId} • Share ${payout.sharePercentage}% (₹${payout.grossAllocatedAmount})',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: amtCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: amtCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                decoration: InputDecoration(
+                  labelText: 'Distribution Amount (₹)',
+                  helperText:
+                      'Remaining allocation: ₹${payout.outstandingAmount}',
+                ),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: channel,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Channel'),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'manual_cash',
+                    child: Text('Manual Cash'),
                   ),
-                  decoration: InputDecoration(
-                    labelText: 'Distribution Amount (₹)',
-                    helperText:
-                        'Remaining allocation: ₹${payout.outstandingAmount}',
+                  DropdownMenuItem(
+                    value: 'manual_upi',
+                    child: Text('Manual UPI'),
                   ),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: channel,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Channel'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'manual_cash',
-                      child: Text('Manual Cash'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'manual_upi',
-                      child: Text('Manual UPI'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'manual_bank_transfer',
-                      child: Text('Bank Transfer'),
-                    ),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setDialogState(() => channel = v);
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: refCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Payout Reference (optional)',
+                  DropdownMenuItem(
+                    value: 'manual_bank_transfer',
+                    child: Text('Bank Transfer'),
                   ),
+                ],
+                onChanged: (v) {
+                  if (v != null) setDialogState(() => channel = v);
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: refCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Payout Reference (optional)',
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
           actions: [
             TextButton(
@@ -1006,8 +989,6 @@ class _AuctionsScreenState extends State<AuctionsScreen>
         ),
       ),
     );
-    amtCtrl.dispose();
-    refCtrl.dispose();
   }
 
   void _showMobileDetailSheet(ScrapAuctionModel detail) {
@@ -1018,16 +999,8 @@ class _AuctionsScreenState extends State<AuctionsScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.85,
-        minChildSize: 0.5,
-        maxChildSize: 0.95,
-        builder: (_, scrollCtrl) => SingleChildScrollView(
-          controller: scrollCtrl,
-          padding: const EdgeInsets.all(16),
-          child: _buildDetailInspector(detail),
-        ),
+      builder: (ctx) => ResponsiveBottomSheet(
+        child: _buildDetailInspector(detail),
       ),
     );
   }
@@ -1064,7 +1037,7 @@ class _AuctionsScreenState extends State<AuctionsScreen>
       child: Text(
         label.toUpperCase().replaceAll('_', ' '),
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
           color: color,
         ),
@@ -1193,6 +1166,24 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                 icon: const Icon(Icons.filter_list_rounded, size: 18),
                 label: const Text('Apply'),
               ),
+              if (_filterMaterial.isNotEmpty ||
+                  _filterKind.isNotEmpty ||
+                  _filterStatus.isNotEmpty ||
+                  _filterCityCtrl.text.isNotEmpty ||
+                  _filterMinQtyCtrl.text.isNotEmpty)
+                TextButton(
+                  onPressed: () {
+                    _filterCityCtrl.clear();
+                    _filterMinQtyCtrl.clear();
+                    setState(() {
+                      _filterMaterial = '';
+                      _filterKind = '';
+                      _filterStatus = '';
+                    });
+                    _loadAll();
+                  },
+                  child: const Text('Clear'),
+                ),
             ],
           );
         },
@@ -1757,7 +1748,7 @@ class _AuctionsScreenState extends State<AuctionsScreen>
       ),
       child: Text(
         '$label: $value',
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
       ),
     );
   }

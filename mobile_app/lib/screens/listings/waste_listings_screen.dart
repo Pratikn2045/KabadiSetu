@@ -10,6 +10,7 @@ import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
 import '../../services/listing_service.dart';
 import '../../services/waste_image_picker_service.dart';
+import '../../widgets/animated_primitives.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
 import '../auth/login_screen.dart';
@@ -306,26 +307,20 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
               }
             }
 
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 20,
-                right: 20,
-                top: 20,
-                bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-              ),
-              child: SingleChildScrollView(
-                child: Form(
-                  key: formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        isEdit
-                            ? 'Edit Scrap Listing'
-                            : 'Post Recyclable Scrap Listing',
-                        style: Theme.of(ctx).textTheme.titleLarge,
-                      ),
+            return ResponsiveBottomSheet(
+              disposeOnUnmount: [titleCtrl, weightCtrl, slotCtrl, descCtrl],
+              child: Form(
+                key: formKey,
+                child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          isEdit
+                              ? 'Edit Scrap Listing'
+                              : 'Post Recyclable Scrap Listing',
+                          style: Theme.of(ctx).textTheme.titleLarge,
+                        ),
                       if (prefillScanId != null) ...[
                         const SizedBox(height: 6),
                         Text(
@@ -370,55 +365,48 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                         },
                       ),
                       const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: weightCtrl,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
+                      AdaptiveFormPair(
+                        gap: 12,
+                        splitMinWidth: 420,
+                        first: TextFormField(
+                          controller: weightCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Est. Weight (kg)',
+                            hintText: '5.0',
+                          ),
+                          validator: (val) {
+                            final parsed = double.tryParse(val?.trim() ?? '');
+                            if (parsed == null || parsed <= 0) {
+                              return 'Enter weight > 0';
+                            }
+                            return null;
+                          },
+                        ),
+                        second: DropdownButtonFormField<String>(
+                          initialValue: selectedCondition,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Condition',
+                          ),
+                          items: _conditions
+                              .map(
+                                (c) => DropdownMenuItem(
+                                  value: c,
+                                  child: Text(
+                                    c[0].toUpperCase() + c.substring(1),
                                   ),
-                              decoration: const InputDecoration(
-                                labelText: 'Est. Weight (kg)',
-                                hintText: '5.0',
-                              ),
-                              validator: (val) {
-                                final parsed = double.tryParse(
-                                  val?.trim() ?? '',
-                                );
-                                if (parsed == null || parsed <= 0) {
-                                  return 'Enter weight > 0';
-                                }
-                                return null;
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: DropdownButtonFormField<String>(
-                              initialValue: selectedCondition,
-                              decoration: const InputDecoration(
-                                labelText: 'Condition',
-                              ),
-                              items: _conditions
-                                  .map(
-                                    (c) => DropdownMenuItem(
-                                      value: c,
-                                      child: Text(
-                                        c[0].toUpperCase() + c.substring(1),
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                              onChanged: (v) {
-                                if (v != null) {
-                                  setSheetState(() => selectedCondition = v);
-                                }
-                              },
-                            ),
-                          ),
-                        ],
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) {
+                              setSheetState(() => selectedCondition = v);
+                            }
+                          },
+                        ),
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
@@ -489,30 +477,30 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                     ],
                   ),
                 ),
-              ),
-            );
+              );
           },
         );
       },
     );
 
     if (saved != null && mounted) {
+      final savedItem = saved;
       setState(() {
         if (isEdit) {
           _listings = _listings
-              .map((e) => e.id == saved.id ? saved : e)
+              .map((e) => e.id == savedItem.id ? savedItem : e)
               .toList();
         } else {
-          _listings = [saved, ..._listings];
-          if (saved.status == ListingStatus.open) {
-            _recentlyCreatedListing = saved;
+          _listings = [savedItem, ..._listings];
+          if (savedItem.status == ListingStatus.open) {
+            _recentlyCreatedListing = savedItem;
           }
         }
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            saved.status == ListingStatus.draft
+            savedItem.status == ListingStatus.draft
                 ? 'Listing saved as draft.'
                 : 'Waste listing published.',
           ),
@@ -800,7 +788,7 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                       ),
                     ),
                     SizedBox(
-                      height: 46,
+                      height: 52,
                       child: ListView(
                         scrollDirection: Axis.horizontal,
                         children: [
@@ -829,17 +817,45 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                     Expanded(
                       child: _filteredListings.isEmpty
                           ? Center(
-                              child: Text(
-                                'No listings match current filters.',
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(color: AppColors.textSecondary),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'No listings match current filters.',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  OutlinedButton.icon(
+                                    style: AdaptiveButtonStyles.inlineOutlined,
+                                    onPressed: () {
+                                      _searchCtrl.clear();
+                                      setState(() {
+                                        _openOnly = false;
+                                        _selectedCategory = 'All';
+                                      });
+                                    },
+                                    icon: const Icon(
+                                      Icons.filter_alt_off_outlined,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Clear Filters'),
+                                  ),
+                                ],
                               ),
                             )
                           : RefreshIndicator(
                               onRefresh: _loadListings,
                               child: ListView(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: AppConstants.spacingMd,
+                                padding: const EdgeInsets.fromLTRB(
+                                  0,
+                                  AppConstants.spacingMd,
+                                  0,
+                                  AppConstants.floatingOverlayBottomClearance,
                                 ),
                                 children: [
                                   ResponsiveGrid(
@@ -847,11 +863,22 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                                     tabletColumns: 2,
                                     desktopColumns: 2,
                                     children: _filteredListings
+                                        .asMap()
+                                        .entries
                                         .map(
-                                          (item) => _buildListingCard(
-                                            context,
-                                            item,
-                                            currentUser: user,
+                                          (entry) => FadeSlideEntrance(
+                                            delay: Duration(
+                                              milliseconds:
+                                                  (entry.key < 6
+                                                      ? entry.key
+                                                      : 5) *
+                                                  35,
+                                            ),
+                                            child: _buildListingCard(
+                                              context,
+                                              entry.value,
+                                              currentUser: user,
+                                            ),
                                           ),
                                         )
                                         .toList(),
@@ -974,55 +1001,58 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
       text: item.preferredTimeSlot ?? '',
     );
     final msgCtrl = TextEditingController();
-    final submitted = await showDialog<bool>(
+    final submission = await showDialog<({String rate, String window, String msg})>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Make Offer • ${item.title}'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: rateCtrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Offered Rate (INR/kg)',
-                ),
+      builder: (ctx) => ResponsiveDialog(
+        title: 'Make Offer • ${item.title}',
+        disposeOnUnmount: [rateCtrl, windowCtrl, msgCtrl],
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: rateCtrl,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: windowCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Proposed Pickup Window',
-                ),
+              decoration: const InputDecoration(
+                labelText: 'Offered Rate (INR/kg)',
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: msgCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Note for Household (optional)',
-                ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: windowCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Proposed Pickup Window',
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: msgCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Note for Household (optional)',
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
+            onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
+            onPressed: () => Navigator.of(ctx).pop((
+              rate: rateCtrl.text.trim(),
+              window: windowCtrl.text.trim(),
+              msg: msgCtrl.text.trim(),
+            )),
             child: const Text('Submit Offer'),
           ),
         ],
       ),
     );
 
-    if (submitted != true || !mounted) return;
-    final rate = double.tryParse(rateCtrl.text.trim());
+    if (submission == null || !mounted) return;
+    final rate = double.tryParse(submission.rate);
     if (rate == null || rate <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1037,8 +1067,8 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
       final offer = await EcosystemService.instance.submitOffer(
         listingId: item.id,
         offeredRatePerKg: rate,
-        proposedPickupWindow: windowCtrl.text.trim(),
-        message: msgCtrl.text.trim(),
+        proposedPickupWindow: submission.window,
+        message: submission.msg,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1240,9 +1270,7 @@ class _WasteListingsScreenState extends State<WasteListingsScreen> {
                                       child: const Text('Reject'),
                                     ),
                                     ElevatedButton(
-                                      style: ElevatedButton.styleFrom(
-                                        minimumSize: const Size(100, 40),
-                                      ),
+                                      style: AdaptiveButtonStyles.inlinePrimary,
                                       onPressed: busyOfferId != null
                                           ? null
                                           : () async {
