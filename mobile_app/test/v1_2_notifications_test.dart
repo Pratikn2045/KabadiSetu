@@ -429,6 +429,7 @@ void main() {
             );
             await tester.pumpAndSettle();
             expect(find.byType(NotificationBadgeButton), findsOneWidget);
+            expect(tester.takeException(), isNull, reason: '${entry.role} at $size');
           }
         }
         addTearDown(() => tester.binding.setSurfaceSize(null));

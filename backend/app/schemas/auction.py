@@ -146,7 +146,7 @@ class AuctionBidOut(BaseModel):
     id: str
     auction_id: str
     recycler_user_id: str
-    recycler_profile_id: str
+    recycler_profile_id: Optional[str] = None
     recycler_name: Optional[str] = None
     facility_name: Optional[str] = None
     facility_city: Optional[str] = None

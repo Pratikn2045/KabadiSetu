@@ -107,7 +107,7 @@ class Settings(BaseSettings):
     YOLO_MODEL_PATH: str = "ai_vision/models/best.pt"
     CONFIDENCE_THRESHOLD: float = 0.50
     VISION_MAX_IMAGE_BYTES: int = 10 * 1024 * 1024
-    VISION_INFERENCE_TIMEOUT_SECONDS: float = 15.0
+    VISION_INFERENCE_TIMEOUT_SECONDS: float = 30.0
 
     # Configurable Analytics / CO2e Estimate Factor
     CO2E_DEFAULT_FACTOR_KG_PER_KG: float = 0.65

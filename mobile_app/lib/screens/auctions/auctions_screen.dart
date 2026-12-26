@@ -5,6 +5,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
 import '../../models/auction_models.dart';
+import '../../models/ecosystem_models.dart';
 import '../../models/payment_receipt_models.dart';
 import '../../models/user_model.dart';
 import '../../services/auction_service.dart';
@@ -17,13 +18,21 @@ import '../../widgets/payments/receipt_viewer_sheet.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
 import '../disputes/dispute_centre_screen.dart';
+import '../recyclers/recyclers_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
 
-/// Role-aware Scrap Auctions Marketplace supporting Individual & Collective Sealed Auctions (Phase 3).
+/// Role-aware Scrap Auctions Marketplace supporting Household->Collector and Collector->Recycler Sealed Auctions.
 class AuctionsScreen extends StatefulWidget {
   final String? prefillListingId;
+  final String? prefillInventoryId;
+  final bool openCreateAuction;
 
-  const AuctionsScreen({super.key, this.prefillListingId});
+  const AuctionsScreen({
+    super.key,
+    this.prefillListingId,
+    this.prefillInventoryId,
+    this.openCreateAuction = false,
+  });
 
   @override
   State<AuctionsScreen> createState() => _AuctionsScreenState();
@@ -42,6 +51,7 @@ class _AuctionsScreenState extends State<AuctionsScreen>
   MyAwardsSummaryModel? _awardsSummary;
   ScrapAuctionModel? _selectedDetail;
   List<PaymentOrderModel> _awardPaymentOrders = [];
+  RecyclerProfileModel? _myRecyclerProfile;
 
   // Marketplace Filters
   String _filterMaterial = '';
@@ -56,8 +66,14 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     _tabController = TabController(length: 3, vsync: this);
     if (AuthService.instance.isAuthenticated) {
       _loadAll().then((_) {
-        if (mounted && widget.prefillListingId != null) {
-          _openCreateAuctionDialog(prefillListingId: widget.prefillListingId);
+        if (!mounted) return;
+        if (widget.prefillListingId != null ||
+            widget.prefillInventoryId != null ||
+            widget.openCreateAuction) {
+          _openCreateAuctionDialog(
+            prefillListingId: widget.prefillListingId,
+            prefillInventoryId: widget.prefillInventoryId,
+          );
         }
       });
     }
@@ -74,10 +90,24 @@ class _AuctionsScreenState extends State<AuctionsScreen>
   UserModel? get _currentUser => AuthService.instance.currentUser;
   bool get _canCreateAuction {
     final role = _currentUser?.role;
-    return role == UserRole.kabadiwala || role == UserRole.admin;
+    return role == UserRole.household ||
+        role == UserRole.kabadiwala ||
+        role == UserRole.admin;
   }
 
   bool get _isRecycler => _currentUser?.role == UserRole.recycler;
+  bool get _isCollector => _currentUser?.role == UserRole.kabadiwala;
+
+  bool _canBidOnAuction(ScrapAuctionModel a) {
+    if (a.status != 'open') return false;
+    final user = _currentUser;
+    if (user == null || a.sellerUserId == user.id) return false;
+    if (a.isHouseholdOrigin) {
+      return user.role == UserRole.kabadiwala;
+    }
+    return user.role == UserRole.recycler &&
+        (_myRecyclerProfile?.isVerified == true);
+  }
 
   Future<void> _loadAll({String? keepSelectedId}) async {
     setState(() {
@@ -85,7 +115,7 @@ class _AuctionsScreenState extends State<AuctionsScreen>
       _error = null;
     });
     try {
-      final results = await Future.wait([
+      final results = await Future.wait<dynamic>([
         AuctionService.instance.fetchAuctions(
           materialCategory: _filterMaterial.isEmpty ? null : _filterMaterial,
           auctionKind: _filterKind.isEmpty ? null : _filterKind,
@@ -102,12 +132,19 @@ class _AuctionsScreenState extends State<AuctionsScreen>
         PaymentService.instance
             .listMyOrders(settlementType: 'auction_award')
             .catchError((_) => <PaymentOrderModel>[]),
+        if (_isRecycler)
+          EcosystemService.instance
+              .fetchMyRecyclerProfile()
+              .catchError((_) => null)
+        else
+          Future<RecyclerProfileModel?>.value(null),
       ]);
 
       final market = results[0] as List<ScrapAuctionModel>;
       final mine = results[1] as List<ScrapAuctionModel>;
       final awards = results[2] as MyAwardsSummaryModel;
       final payOrders = results[3] as List<PaymentOrderModel>;
+      final recProfile = results[4] as RecyclerProfileModel?;
 
       ScrapAuctionModel? detail;
       final targetId =
@@ -130,6 +167,7 @@ class _AuctionsScreenState extends State<AuctionsScreen>
         _myAuctions = mine;
         _awardsSummary = awards;
         _awardPaymentOrders = payOrders;
+        _myRecyclerProfile = recProfile;
         _selectedDetail = detail;
         _isLoading = false;
       });
@@ -182,7 +220,10 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     );
   }
 
-  Future<void> _openCreateAuctionDialog({String? prefillListingId}) async {
+  Future<void> _openCreateAuctionDialog({
+    String? prefillListingId,
+    String? prefillInventoryId,
+  }) async {
     AuctionEligibleSourcesModel sources;
     try {
       sources = await AuctionService.instance.fetchEligibleSources();
@@ -192,17 +233,35 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     }
     if (!mounted) return;
 
+    final isHousehold = _currentUser?.role == UserRole.household;
     String auctionKind = 'individual';
-    String sourceMode =
-        sources.completedPools.isNotEmpty &&
-            _currentUser?.role == UserRole.kabadiwala
-        ? 'pool'
-        : (sources.inventoryItems.isNotEmpty ? 'inventory' : 'standalone');
+    String sourceMode;
+    if (isHousehold) {
+      sourceMode =
+          sources.listings.isNotEmpty ? 'listing' : 'standalone';
+    } else if (prefillInventoryId != null &&
+        sources.inventoryItems.any((i) => i.id == prefillInventoryId)) {
+      sourceMode = 'inventory';
+    } else if (sources.inventoryItems.isNotEmpty) {
+      sourceMode = 'inventory';
+    } else if (sources.completedPools.isNotEmpty &&
+        _currentUser?.role == UserRole.kabadiwala) {
+      sourceMode = 'pool';
+    } else {
+      sourceMode = 'standalone';
+    }
     if (sourceMode == 'pool') auctionKind = 'collective';
 
-    String? selectedInvId = sources.inventoryItems.isNotEmpty
-        ? sources.inventoryItems.first.id
-        : null;
+    String? selectedListingId = prefillListingId != null &&
+            sources.listings.any((l) => l.id == prefillListingId)
+        ? prefillListingId
+        : (sources.listings.isNotEmpty ? sources.listings.first.id : null);
+    String? selectedInvId = prefillInventoryId != null &&
+            sources.inventoryItems.any((i) => i.id == prefillInventoryId)
+        ? prefillInventoryId
+        : (sources.inventoryItems.isNotEmpty
+            ? sources.inventoryItems.first.id
+            : null);
     String? selectedPoolId = sources.completedPools.isNotEmpty
         ? sources.completedPools.first.id
         : null;
@@ -211,7 +270,12 @@ class _AuctionsScreenState extends State<AuctionsScreen>
     final descCtrl = TextEditingController();
     String materialCat = 'plastic';
     String quality = 'clean';
-    final qtyCtrl = TextEditingController(text: '25.000');
+    final initialQty = selectedInvId != null
+        ? sources.inventoryItems
+            .firstWhere((i) => i.id == selectedInvId)
+            .availableQuantity
+        : '25.000';
+    final qtyCtrl = TextEditingController(text: initialQty);
     String unit = 'kg';
     final reserveCtrl = TextEditingController(text: '500.00');
     final cityCtrl = TextEditingController(
@@ -227,73 +291,116 @@ class _AuctionsScreenState extends State<AuctionsScreen>
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setDialogState) {
-            return AlertDialog(
-              title: const Text('Create Scrap Auction'),
-              content: SizedBox(
-                width: 520,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      DropdownButtonFormField<String>(
-                        initialValue: auctionKind,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Auction Kind',
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                            value: 'individual',
-                            child: Text('Individual Scrap Auction'),
-                          ),
-                          if (_currentUser?.role == UserRole.kabadiwala ||
-                              _currentUser?.role == UserRole.admin)
-                            const DropdownMenuItem(
-                              value: 'collective',
-                              child: Text('Collective Pool Auction'),
-                            ),
-                        ],
-                        onChanged: (v) {
-                          if (v == null) return;
-                          setDialogState(() {
-                            auctionKind = v;
-                            if (v == 'collective') {
-                              sourceMode = 'pool';
-                            } else if (sourceMode == 'pool') {
-                              sourceMode = sources.inventoryItems.isNotEmpty
-                                  ? 'inventory'
-                                  : 'standalone';
-                            }
-                          });
-                        },
+            return ResponsiveDialog(
+              title: isHousehold
+                  ? 'Auction Household Scrap to Collectors'
+                  : 'Sell to Verified Recyclers (Auction)',
+              maxWidth: 540,
+              disposeOnUnmount: [
+                titleCtrl,
+                descCtrl,
+                qtyCtrl,
+                reserveCtrl,
+                cityCtrl,
+                allowedCitiesCtrl,
+                durationHoursCtrl,
+              ],
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: auctionKind,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Auction Kind',
+                    ),
+                    items: [
+                      const DropdownMenuItem(
+                        value: 'individual',
+                        child: Text('Individual Scrap Auction'),
                       ),
-                      const SizedBox(height: 12),
-                      if (auctionKind == 'individual') ...[
-                        DropdownButtonFormField<String>(
-                          initialValue: sourceMode,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Material Source',
-                          ),
-                          items: [
-                            if (sources.inventoryItems.isNotEmpty)
-                              const DropdownMenuItem(
-                                value: 'inventory',
-                                child: Text('Collector Inventory Lot'),
-                              ),
-                            const DropdownMenuItem(
-                              value: 'standalone',
-                              child: Text('Custom Scrap Lot'),
-                            ),
-                          ],
-                          onChanged: (v) {
-                            if (v == null) return;
-                            setDialogState(() => sourceMode = v);
-                          },
+                      if (_currentUser?.role == UserRole.kabadiwala ||
+                          _currentUser?.role == UserRole.admin)
+                        const DropdownMenuItem(
+                          value: 'collective',
+                          child: Text('Collective Pool Auction'),
                         ),
-                        const SizedBox(height: 12),
+                    ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      setDialogState(() {
+                        auctionKind = v;
+                        if (v == 'collective') {
+                          sourceMode = 'pool';
+                        } else if (sourceMode == 'pool') {
+                          sourceMode = isHousehold
+                              ? (sources.listings.isNotEmpty
+                                  ? 'listing'
+                                  : 'standalone')
+                              : (sources.inventoryItems.isNotEmpty
+                                  ? 'inventory'
+                                  : 'standalone');
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  if (auctionKind == 'individual') ...[
+                    DropdownButtonFormField<String>(
+                      initialValue: sourceMode,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Material Source',
+                      ),
+                      items: [
+                        if (sources.listings.isNotEmpty)
+                          const DropdownMenuItem(
+                            value: 'listing',
+                            child: Text('My Open Waste Listing'),
+                          ),
+                        if (!isHousehold && sources.inventoryItems.isNotEmpty)
+                          const DropdownMenuItem(
+                            value: 'inventory',
+                            child: Text('Collector Inventory Lot'),
+                          ),
+                        const DropdownMenuItem(
+                          value: 'standalone',
+                          child: Text('Custom Scrap Lot'),
+                        ),
                       ],
+                      onChanged: (v) {
+                        if (v == null) return;
+                        setDialogState(() => sourceMode = v);
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  if (auctionKind == 'individual' &&
+                      sourceMode == 'listing' &&
+                      sources.listings.isNotEmpty) ...[
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedListingId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Select Open Waste Listing',
+                      ),
+                      items: sources.listings
+                          .map(
+                            (l) => DropdownMenuItem(
+                              value: l.id,
+                              child: Text(
+                                '${l.title} (${l.estimatedWeightKg} kg ${l.category})',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) =>
+                          setDialogState(() => selectedListingId = v),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                       if (auctionKind == 'collective') ...[
                         if (sources.completedPools.isEmpty)
                           Padding(
@@ -560,7 +667,7 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                         onChanged: (v) =>
                             setDialogState(() => allowRevision = v),
                         title: Text(
-                          'Allow recyclers to revise sealed bids before close',
+                          'Allow bidders to revise sealed bids before close',
                           style: TextStyle(
                             fontSize: AppTypography.of(ctx).secondary,
                           ),
@@ -568,8 +675,6 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                       ),
                     ],
                   ),
-                ),
-              ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
@@ -615,6 +720,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                         return;
                       }
                       payload['scrap_pool_id'] = selectedPoolId;
+                    } else if (sourceMode == 'listing' &&
+                        selectedListingId != null) {
+                      payload['waste_listing_id'] = selectedListingId;
                     } else if (sourceMode == 'inventory' &&
                         selectedInvId != null) {
                       payload['collector_inventory_item_id'] = selectedInvId;
@@ -648,13 +756,6 @@ class _AuctionsScreenState extends State<AuctionsScreen>
       },
     );
 
-    titleCtrl.dispose();
-    descCtrl.dispose();
-    qtyCtrl.dispose();
-    reserveCtrl.dispose();
-    cityCtrl.dispose();
-    allowedCitiesCtrl.dispose();
-    durationHoursCtrl.dispose();
     if (created == true && mounted) {
       setState(() {});
     }
@@ -1367,7 +1468,7 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                     onPressed: () => _selectAuction(a, openSheetOnNarrow: true),
                     child: const Text('View Details'),
                   ),
-                  if (_isRecycler && a.status == 'open')
+                  if (_canBidOnAuction(a))
                     ElevatedButton(
                       style: AdaptiveButtonStyles.inlinePrimary,
                       onPressed: () => _openSubmitBidDialog(a),
@@ -1478,7 +1579,7 @@ class _AuctionsScreenState extends State<AuctionsScreen>
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (_isRecycler && detail.status == 'open') ...[
+              if (_canBidOnAuction(detail)) ...[
                 ElevatedButton(
                   style: AdaptiveButtonStyles.inlinePrimary,
                   onPressed: () => _openSubmitBidDialog(detail),
@@ -1685,9 +1786,11 @@ class _AuctionsScreenState extends State<AuctionsScreen>
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
-              'Direction: Recycler → Collector',
-              style: TextStyle(
+            Text(
+              detail.isHouseholdOrigin
+                  ? 'Direction: Collector → Household'
+                  : 'Direction: Recycler → Collector',
+              style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: AppColors.primaryDark,
@@ -1727,9 +1830,12 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                         context,
                         settlementType: 'auction_award',
                         auctionAwardId: award.id,
-                        payerLabel:
-                            '${award.facilityName ?? award.recyclerName ?? "Recycler"} (Payer)',
-                        payeeLabel: 'Collector / Seller (Payee)',
+                        payerLabel: detail.isHouseholdOrigin
+                            ? 'Collector (Payer)'
+                            : '${award.facilityName ?? award.recyclerName ?? "Recycler"} (Payer)',
+                        payeeLabel: detail.isHouseholdOrigin
+                            ? '${award.sellerName ?? "Household"} (Payee)'
+                            : '${award.sellerName ?? "Collector"} (Payee)',
                         maxAmountInr: outstanding,
                         allowPartialAmount: true,
                       );
@@ -1738,7 +1844,11 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                       }
                     },
                     icon: const Icon(Icons.payments_outlined, size: 17),
-                    label: const Text('Pay Collector'),
+                    label: Text(
+                      detail.isHouseholdOrigin
+                          ? 'Pay Household'
+                          : 'Pay Collector',
+                    ),
                   ),
                 if (isOwnerOrAdmin &&
                     _awardPaymentOrders.any(
@@ -1810,7 +1920,9 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                         );
                         await _loadAll(keepSelectedId: detail.id);
                         _showSnack(
-                          'Confirmed receipt & created recycler intake batch.',
+                          detail.isHouseholdOrigin
+                              ? 'Confirmed material weighment & pickup receipt.'
+                              : 'Confirmed receipt & created recycler intake batch.',
                         );
                       } on EcosystemException catch (e) {
                         _showSnack(e.message, isError: true);
@@ -2026,6 +2138,49 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                 _buildFilterToolbar(),
                 const SizedBox(height: 14),
               ],
+              if (_isRecycler && _myRecyclerProfile?.isVerified != true)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.warningContainer,
+                      borderRadius: BorderRadius.circular(AppConstants.radiusMd),
+                      border: Border.all(
+                        color: AppColors.warning.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 10,
+                      children: [
+                        Text(
+                          _myRecyclerProfile == null
+                              ? 'Complete facility profile & one-time Admin verification to unlock Collector auction bidding.'
+                              : 'Facility verification status: ${_myRecyclerProfile!.verificationStatus.toUpperCase()}. Verified facilities inspect and bid across all Collector auctions.',
+                          style: TextStyle(
+                            fontSize: AppTypography.of(context).secondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        OutlinedButton(
+                          style: AdaptiveButtonStyles.inlineOutlined,
+                          onPressed: () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const RecyclersScreen(),
+                              ),
+                            );
+                            if (mounted) _loadAll();
+                          },
+                          child: const Text('Facility Verification'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -2090,8 +2245,13 @@ class _AuctionsScreenState extends State<AuctionsScreen>
             ? TabBar(
                 controller: _tabController,
                 isScrollable: true,
+                tabAlignment: TabAlignment.start,
                 tabs: [
-                  Tab(text: 'Marketplace (${_marketplaceAuctions.length})'),
+                  Tab(
+                    text: _isCollector
+                        ? 'Household Auctions (${_marketplaceAuctions.length})'
+                        : 'Marketplace (${_marketplaceAuctions.length})',
+                  ),
                   Tab(
                     text: _isRecycler
                         ? 'My Bids (${_myAuctions.length})'
@@ -2146,17 +2306,27 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                   ),
                 ),
               )
-            : _isLoading
+            : _isLoading &&
+                    _marketplaceAuctions.isEmpty &&
+                    _myAuctions.isEmpty
             ? const Center(child: CircularProgressIndicator())
-            : TabBarView(
-                controller: _tabController,
+            : Column(
                 children: [
-                  _buildAuctionsTabBody(
-                    _marketplaceAuctions,
-                    showFilters: true,
+                  if (_isLoading)
+                    const LinearProgressIndicator(minHeight: 3),
+                  Expanded(
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        _buildAuctionsTabBody(
+                          _marketplaceAuctions,
+                          showFilters: true,
+                        ),
+                        _buildAuctionsTabBody(_myAuctions, showFilters: false),
+                        _buildAwardsAndPayoutsTab(),
+                      ],
+                    ),
                   ),
-                  _buildAuctionsTabBody(_myAuctions, showFilters: false),
-                  _buildAwardsAndPayoutsTab(),
                 ],
               ),
       ),

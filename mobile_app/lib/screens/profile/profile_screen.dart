@@ -64,6 +64,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setDlg) => ResponsiveDialog(
             title: 'Edit Role Profile & Preferences',
+            disposeOnUnmount: [
+              nameController,
+              phoneController,
+              cityController,
+              areaController,
+              pickupAddressCtrl,
+              pickupPrefsCtrl,
+            ],
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -208,12 +216,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       );
     } finally {
-      nameController.dispose();
-      phoneController.dispose();
-      cityController.dispose();
-      areaController.dispose();
-      pickupAddressCtrl.dispose();
-      pickupPrefsCtrl.dispose();
       if (mounted) {
         setState(() => _isUpdating = false);
       }
@@ -230,51 +232,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: const Text('Change Passphrase'),
-          content: SizedBox(
-            width: 400,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: currentCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Current Password / Passphrase',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: newCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'New Passphrase (15-128 chars)',
-                      helperText: 'Memorable multi-word passphrases encouraged',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: confirmCtrl,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Confirm New Passphrase',
-                    ),
-                  ),
-                  if (err != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      err!,
-                      style: TextStyle(
-                        color: AppColors.error,
-                        fontSize: AppTypography.of(ctx).secondary,
-                      ),
-                    ),
-                  ],
-                ],
+        builder: (ctx, setDlg) => ResponsiveDialog(
+          title: 'Change Password',
+          maxWidth: 420,
+          disposeOnUnmount: [currentCtrl, newCtrl, confirmCtrl],
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: currentCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Current Password',
+                ),
               ),
-            ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: newCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'New Password (minimum 15 characters)',
+                  helperText: 'Create a strong password (15–128 characters)',
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: confirmCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Confirm New Password',
+                ),
+              ),
+              if (err != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  err!,
+                  style: TextStyle(
+                    color: AppColors.error,
+                    fontSize: AppTypography.of(ctx).secondary,
+                  ),
+                ),
+              ],
+            ],
           ),
           actions: [
             TextButton(
@@ -286,11 +285,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ? null
                   : () async {
                       if (newCtrl.text.length < 15) {
-                        setDlg(() => err = 'New passphrase must be at least 15 characters.');
+                        setDlg(
+                          () => err =
+                              'New password must be at least 15 characters.',
+                        );
                         return;
                       }
                       if (newCtrl.text != confirmCtrl.text) {
-                        setDlg(() => err = 'Passphrases do not match.');
+                        setDlg(() => err = 'Passwords do not match.');
                         return;
                       }
                       setDlg(() {
@@ -306,7 +308,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Passphrase updated cleanly.'),
+                              content: Text('Password updated cleanly.'),
                             ),
                           );
                         }
@@ -317,15 +319,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         });
                       }
                     },
-              child: Text(busy ? 'Saving...' : 'Update Passphrase'),
+              child: Text(busy ? 'Saving...' : 'Update Password'),
             ),
           ],
         ),
       ),
     );
-    currentCtrl.dispose();
-    newCtrl.dispose();
-    confirmCtrl.dispose();
   }
 
   Future<void> _openAdminMfaDialog() async {
@@ -341,6 +340,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setDlg) => ResponsiveDialog(
             title: 'Configure Admin TOTP MFA',
+            disposeOnUnmount: [codeCtrl],
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -415,7 +415,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       );
-      codeCtrl.dispose();
     } on AuthException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -584,7 +583,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       OutlinedButton.icon(
                         onPressed: _openChangePasswordDialog,
                         icon: const Icon(Icons.password_rounded),
-                        label: const Text('Change Passphrase'),
+                        label: const Text('Change Password'),
                       ),
                       if (user.role == UserRole.household ||
                           user.role == UserRole.kabadiwala ||

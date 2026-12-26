@@ -39,12 +39,14 @@ class WasteDetectionService
   final String predictionEndpointPath;
   final http.Client _httpClient;
   final Duration timeout;
+  final Duration detectTimeout;
 
   WasteDetectionService({
     String? baseUrl,
     String? predictionEndpointPath,
     http.Client? httpClient,
     Duration? timeout,
+    Duration? detectTimeout,
   })  : baseUrl = AppConstants.normalizeBaseUrl(
           baseUrl ?? AppConstants.apiBaseUrl,
         ),
@@ -54,7 +56,10 @@ class WasteDetectionService
               defaultValue: '${AppConstants.apiV1Prefix}/vision/detect',
             ),
         _httpClient = httpClient ?? http.Client(),
-        timeout = timeout ?? AppConstants.apiTimeout;
+        timeout = timeout ?? AppConstants.apiTimeout,
+        detectTimeout = detectTimeout ??
+            timeout ??
+            AppConstants.visionDetectTimeout;
 
   String get _detectEndpoint => '$baseUrl$predictionEndpointPath';
   String get _statusEndpoint =>
@@ -107,8 +112,10 @@ class WasteDetectionService
           ),
         );
 
-      final streamedResponse = await _httpClient.send(request).timeout(timeout);
-      final response = await http.Response.fromStream(streamedResponse);
+      final streamedResponse =
+          await _httpClient.send(request).timeout(detectTimeout);
+      final response =
+          await http.Response.fromStream(streamedResponse).timeout(detectTimeout);
 
       if (response.statusCode == 200 || response.statusCode == 201) {
         final decoded = jsonDecode(response.body);
@@ -179,7 +186,7 @@ class WasteDetectionService
       return WasteDetectionResponse(
         status: WasteDetectionStatus.timeout,
         message:
-            'Request timed out after ${timeout.inSeconds} seconds while waiting for AI recognition.',
+            'Request timed out after ${detectTimeout.inSeconds} seconds while waiting for AI recognition. Check server connection or try a smaller photo.',
         technicalDetail: 'Timeout reaching $_detectEndpoint',
         endpointUrl: _detectEndpoint,
       );

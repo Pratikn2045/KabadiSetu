@@ -83,10 +83,12 @@ class _LoginScreenState extends State<LoginScreen> {
       if (_isRegisterMode) {
         final contact = _identifierController.text.trim();
         final phoneExtra = _phoneController.text.trim();
-        final String? email = contact.contains('@') ? contact : null;
-        final String? phone = contact.contains('@')
-            ? (phoneExtra.isNotEmpty ? phoneExtra : null)
-            : contact;
+        final String? email = contact.isNotEmpty
+            ? (contact.contains('@') ? contact : null)
+            : null;
+        final String? phone = phoneExtra.isNotEmpty
+            ? phoneExtra
+            : (!contact.contains('@') && contact.isNotEmpty ? contact : null);
 
         await AuthService.instance.register(
           fullName: _nameController.text.trim(),
@@ -139,129 +141,122 @@ class _LoginScreenState extends State<LoginScreen> {
     bool busy = false;
     String? dialogMsg;
 
-    try {
-      if (mounted) {
-        await showDialog<void>(
-          context: context,
-          builder: (ctx) => StatefulBuilder(
-            builder: (ctx, setDlg) => ResponsiveDialog(
-              title: 'Reset Passphrase',
-              maxWidth: 420,
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    tokenStep
-                        ? 'Enter the reset token issued by your administrator/channel and a new 15+ character passphrase.'
-                        : 'Request an expiring passphrase reset token for your registered email or phone.',
-                    style: Theme.of(ctx).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 10),
-                  if (!tokenStep)
-                    TextField(
-                      controller: idCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Email or Phone',
-                      ),
-                    )
-                  else ...[
-                    TextField(
-                      controller: tokenCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Reset Token',
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: newPassCtrl,
-                      obscureText: true,
-                      decoration: const InputDecoration(
-                        labelText: 'New Passphrase (15+ characters)',
-                      ),
-                    ),
-                  ],
-                  if (dialogMsg != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      dialogMsg!,
-                      style: TextStyle(
-                        fontSize: AppTypography.of(ctx).secondary,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
-                ],
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => ResponsiveDialog(
+          title: 'Reset Password',
+          maxWidth: 420,
+          disposeOnUnmount: [idCtrl, tokenCtrl, newPassCtrl],
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                tokenStep
+                    ? 'Enter the reset token issued by your administrator and a new password (minimum 15 characters).'
+                    : 'Request an expiring password reset token for your registered email or phone.',
+                style: Theme.of(ctx).textTheme.bodySmall,
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => setDlg(() => tokenStep = !tokenStep),
-                  child: Text(tokenStep ? 'Request Token' : 'I Have a Token'),
+              const SizedBox(height: 10),
+              if (!tokenStep)
+                TextField(
+                  controller: idCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Email or Phone',
+                  ),
+                )
+              else ...[
+                TextField(
+                  controller: tokenCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Reset Token',
+                  ),
                 ),
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Close'),
-                ),
-                ElevatedButton(
-                  onPressed: busy
-                      ? null
-                      : () async {
-                          setDlg(() {
-                            busy = true;
-                            dialogMsg = null;
-                          });
-                          try {
-                            if (!tokenStep) {
-                              final msg = await AuthService.instance
-                                  .requestPasswordReset(idCtrl.text.trim());
-                              setDlg(() {
-                                busy = false;
-                                dialogMsg = msg;
-                                tokenStep = true;
-                              });
-                            } else {
-                              if (newPassCtrl.text.length < 15) {
-                                setDlg(() {
-                                  busy = false;
-                                  dialogMsg =
-                                      'Passphrase must be at least 15 characters.';
-                                });
-                                return;
-                              }
-                              await AuthService.instance.confirmPasswordReset(
-                                token: tokenCtrl.text.trim(),
-                                newPassword: newPassCtrl.text,
-                              );
-                              if (ctx.mounted) Navigator.of(ctx).pop();
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Passphrase updated. You can now sign in.',
-                                    ),
-                                  ),
-                                );
-                              }
-                            }
-                          } on AuthException catch (e) {
-                            setDlg(() {
-                              busy = false;
-                              dialogMsg = e.message;
-                            });
-                          }
-                        },
-                  child: Text(tokenStep ? 'Confirm Reset' : 'Request Reset'),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: newPassCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'New Password (minimum 15 characters)',
+                  ),
                 ),
               ],
-            ),
+              if (dialogMsg != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  dialogMsg!,
+                  style: TextStyle(
+                    fontSize: AppTypography.of(ctx).secondary,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ],
           ),
-        );
-      }
-    } finally {
-      idCtrl.dispose();
-      tokenCtrl.dispose();
-      newPassCtrl.dispose();
-    }
+          actions: [
+            TextButton(
+              onPressed: () => setDlg(() => tokenStep = !tokenStep),
+              child: Text(tokenStep ? 'Request Token' : 'I Have a Token'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+            ElevatedButton(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      setDlg(() {
+                        busy = true;
+                        dialogMsg = null;
+                      });
+                      try {
+                        if (!tokenStep) {
+                          final msg = await AuthService.instance
+                              .requestPasswordReset(idCtrl.text.trim());
+                          setDlg(() {
+                            busy = false;
+                            dialogMsg = msg;
+                            tokenStep = true;
+                          });
+                        } else {
+                          if (newPassCtrl.text.length < 15) {
+                            setDlg(() {
+                              busy = false;
+                              dialogMsg =
+                                  'Password must be at least 15 characters.';
+                            });
+                            return;
+                          }
+                          await AuthService.instance.confirmPasswordReset(
+                            token: tokenCtrl.text.trim(),
+                            newPassword: newPassCtrl.text,
+                          );
+                          if (ctx.mounted) Navigator.of(ctx).pop();
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Password updated. You can now sign in.',
+                                ),
+                              ),
+                            );
+                          }
+                        }
+                      } on AuthException catch (e) {
+                        setDlg(() {
+                          busy = false;
+                          dialogMsg = e.message;
+                        });
+                      }
+                    },
+              child: Text(tokenStep ? 'Confirm Reset' : 'Request Reset'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _continueAsGuest() async {
@@ -436,14 +431,29 @@ class _LoginScreenState extends State<LoginScreen> {
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
                   labelText: _isRegisterMode
-                      ? 'Email or Phone'
+                      ? 'Email Address (optional if phone given)'
                       : AppStrings.emailOrPhone,
-                  hintText: 'email@example.com or +919876543210',
+                  hintText: _isRegisterMode
+                      ? 'email@example.com'
+                      : 'email@example.com or +919876543210',
                   prefixIcon: const Icon(Icons.alternate_email_rounded),
                 ),
                 validator: (val) {
-                  if (val == null || val.trim().length < 3) {
-                    return 'Please enter your email or phone number';
+                  final trimmed = (val ?? '').trim();
+                  if (!_isRegisterMode) {
+                    if (trimmed.length < 3) {
+                      return 'Please enter your email or phone number';
+                    }
+                    return null;
+                  }
+                  final phoneVal = _phoneController.text.trim();
+                  if (trimmed.isEmpty && phoneVal.isEmpty) {
+                    return 'Enter an email address or a phone number below';
+                  }
+                  if (trimmed.isNotEmpty &&
+                      (!trimmed.contains('@') ||
+                          !trimmed.split('@').last.contains('.'))) {
+                    return 'Enter a valid email address';
                   }
                   return null;
                 },
@@ -459,6 +469,21 @@ class _LoginScreenState extends State<LoginScreen> {
                     hintText: '+919876543210',
                     prefixIcon: Icon(Icons.phone_outlined),
                   ),
+                  validator: (val) {
+                    if (!_isRegisterMode) return null;
+                    final phoneTrimmed = (val ?? '').trim();
+                    final emailTrimmed = _identifierController.text.trim();
+                    if (phoneTrimmed.isEmpty) {
+                      return emailTrimmed.isEmpty
+                          ? 'Enter a valid phone number or email address above'
+                          : null;
+                    }
+                    final digits = phoneTrimmed.replaceAll(RegExp(r'\D'), '');
+                    if (digits.length < 8 || digits.length > 15) {
+                      return 'Phone number must contain 8 to 15 digits';
+                    }
+                    return null;
+                  },
                 ),
               ],
               const SizedBox(height: AppConstants.spacingMd),
@@ -473,10 +498,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 },
                 decoration: InputDecoration(
                   labelText: _isRegisterMode
-                      ? 'Passphrase (15+ characters)'
+                      ? 'Password (minimum 15 characters)'
                       : AppStrings.password,
                   helperText: _isRegisterMode
-                      ? 'Use a memorable passphrase of 15-128 characters'
+                      ? 'Create a strong password (15–128 characters)'
                       : null,
                   prefixIcon: const Icon(Icons.lock_outline_rounded),
                   suffixIcon: IconButton(
@@ -495,10 +520,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     return 'Please enter your password';
                   }
                   if (_isRegisterMode && val.length < 15) {
-                    return 'Passphrase must be at least 15 characters';
+                    return 'Password must be at least 15 characters';
                   }
                   if (_isRegisterMode && val.length > 128) {
-                    return 'Passphrase cannot exceed 128 characters';
+                    return 'Password cannot exceed 128 characters';
                   }
                   return null;
                 },
@@ -526,7 +551,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     TextButton(
                       onPressed: _openPasswordResetDialog,
                       child: Text(
-                        'Forgot Passphrase?',
+                        'Forgot Password?',
                         style: TextStyle(
                           fontSize: AppTypography.of(context).buttonText,
                         ),

@@ -343,6 +343,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       );
     }
 
+    final isCompactMobile = MediaQuery.sizeOf(context).width < 600;
+    final hasInitialData =
+        _overview != null || _users.isNotEmpty || _recyclers.isNotEmpty;
+
     return Theme(
       data: AppTheme.themeForContext(context),
       child: DefaultTabController(
@@ -350,73 +354,146 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: Scaffold(
         backgroundColor: AppColors.background,
         appBar: AppBar(
-          title: const Text('Admin Governance Workspace'),
+          centerTitle: false,
+          title: Text(
+            isCompactMobile ? 'Admin Console' : 'Admin Governance Workspace',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.report_problem_outlined),
-              onPressed: () {
-                Navigator.of(context).push(
-                  PageTransitions.slideFadeRoute(const DisputeCentreScreen()),
-                );
-              },
-              tooltip: 'Dispute Resolution Queue',
-            ),
-            IconButton(
-              icon: const Icon(Icons.checklist_rtl_rounded),
-              onPressed: () {
-                Navigator.of(context).push(
-                  PageTransitions.slideFadeRoute(const RoleOnboardingScreen()),
-                );
-              },
-              tooltip: 'Governance Walkthrough',
-            ),
-            IconButton(
-              icon: const Icon(Icons.payments_outlined),
-              onPressed: () {
-                Navigator.of(context).push(
-                  PageTransitions.slideFadeRoute(const AdminPaymentsScreen()),
-                );
-              },
-              tooltip: 'Payments & Receipts Monitor',
-            ),
+            if (!isCompactMobile) ...[
+              IconButton(
+                icon: const Icon(Icons.report_problem_outlined),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    PageTransitions.slideFadeRoute(const DisputeCentreScreen()),
+                  );
+                },
+                tooltip: 'Dispute Resolution Queue',
+              ),
+              IconButton(
+                icon: const Icon(Icons.checklist_rtl_rounded),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    PageTransitions.slideFadeRoute(const RoleOnboardingScreen()),
+                  );
+                },
+                tooltip: 'Governance Walkthrough',
+              ),
+              IconButton(
+                icon: const Icon(Icons.payments_outlined),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    PageTransitions.slideFadeRoute(const AdminPaymentsScreen()),
+                  );
+                },
+                tooltip: 'Payments & Receipts Monitor',
+              ),
+            ],
             const NotificationBadgeButton(
               outlined: false,
               tooltip: 'Admin Notifications',
-            ),
-            IconButton(
-              icon: const Icon(Icons.dashboard_outlined),
-              onPressed: () {
-                Navigator.of(context).pushReplacement(
-                  PageTransitions.fadeRoute(const HomeScreen()),
-                );
-              },
-              tooltip: 'Open Ecosystem Dashboard',
             ),
             IconButton(
               icon: const Icon(Icons.refresh_rounded),
               onPressed: _isLoading ? null : _loadDashboardData,
               tooltip: 'Reload Admin Data',
             ),
-            IconButton(
-              icon: const Icon(Icons.logout_rounded),
-              onPressed: () async {
-                final ok = await _confirmAction(
-                  'Sign Out',
-                  'End this administrator governance session on this device?',
-                );
-                if (!ok) return;
-                await AuthService.instance.signOut();
-                if (!context.mounted) return;
-                Navigator.of(context).pushAndRemoveUntil(
-                  PageTransitions.fadeRoute(const LoginScreen()),
-                  (_) => false,
-                );
-              },
-              tooltip: 'Sign Out',
-            ),
+            if (isCompactMobile)
+              PopupMenuButton<String>(
+                tooltip: 'More Admin Actions',
+                onSelected: (value) async {
+                  if (value == 'disputes') {
+                    Navigator.of(context).push(
+                      PageTransitions.slideFadeRoute(
+                        const DisputeCentreScreen(),
+                      ),
+                    );
+                  } else if (value == 'payments') {
+                    Navigator.of(context).push(
+                      PageTransitions.slideFadeRoute(
+                        const AdminPaymentsScreen(),
+                      ),
+                    );
+                  } else if (value == 'walkthrough') {
+                    Navigator.of(context).push(
+                      PageTransitions.slideFadeRoute(
+                        const RoleOnboardingScreen(),
+                      ),
+                    );
+                  } else if (value == 'home') {
+                    Navigator.of(context).pushReplacement(
+                      PageTransitions.fadeRoute(const HomeScreen()),
+                    );
+                  } else if (value == 'logout') {
+                    final ok = await _confirmAction(
+                      'Sign Out',
+                      'End this administrator governance session on this device?',
+                    );
+                    if (!ok) return;
+                    await AuthService.instance.signOut();
+                    if (!context.mounted) return;
+                    Navigator.of(context).pushAndRemoveUntil(
+                      PageTransitions.fadeRoute(const LoginScreen()),
+                      (_) => false,
+                    );
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'payments',
+                    child: Text('Payments & Receipts'),
+                  ),
+                  PopupMenuItem(
+                    value: 'disputes',
+                    child: Text('Dispute Queue'),
+                  ),
+                  PopupMenuItem(
+                    value: 'walkthrough',
+                    child: Text('Governance Walkthrough'),
+                  ),
+                  PopupMenuItem(
+                    value: 'home',
+                    child: Text('Ecosystem Dashboard'),
+                  ),
+                  PopupMenuItem(
+                    value: 'logout',
+                    child: Text('Sign Out'),
+                  ),
+                ],
+              )
+            else ...[
+              IconButton(
+                icon: const Icon(Icons.dashboard_outlined),
+                onPressed: () {
+                  Navigator.of(context).pushReplacement(
+                    PageTransitions.fadeRoute(const HomeScreen()),
+                  );
+                },
+                tooltip: 'Open Ecosystem Dashboard',
+              ),
+              IconButton(
+                icon: const Icon(Icons.logout_rounded),
+                onPressed: () async {
+                  final ok = await _confirmAction(
+                    'Sign Out',
+                    'End this administrator governance session on this device?',
+                  );
+                  if (!ok) return;
+                  await AuthService.instance.signOut();
+                  if (!context.mounted) return;
+                  Navigator.of(context).pushAndRemoveUntil(
+                    PageTransitions.fadeRoute(const LoginScreen()),
+                    (_) => false,
+                  );
+                },
+                tooltip: 'Sign Out',
+              ),
+            ],
           ],
           bottom: const TabBar(
             isScrollable: true,
+            tabAlignment: TabAlignment.start,
             tabs: [
               Tab(text: 'Overview'),
               Tab(text: 'Users'),
@@ -430,14 +507,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ),
         body: SafeArea(
-          child: _isLoading
+          child: _isLoading && !hasInitialData
               ? const Padding(
                   padding: EdgeInsets.all(AppConstants.spacingLg),
                   child: ResponsivePageContainer(
                     child: SkeletonCardList(itemCount: 4, cardHeight: 100),
                   ),
                 )
-              : _error != null
+              : _error != null && !hasInitialData
                 ? Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 440),
@@ -458,16 +535,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ),
                     ),
                   )
-                : TabBarView(
+                : Column(
                     children: [
-                      _buildOverviewTab(),
-                      _buildUsersTab(currentUser),
-                      _buildRecyclersTab(),
-                      _buildRatesTab(),
-                      _buildModerationTab(),
-                      _buildPickupsTab(),
-                      _buildAuditLogsTab(),
-                      const AdminWorkerProgrammeTab(),
+                      if (_isLoading)
+                        const LinearProgressIndicator(minHeight: 3),
+                      Expanded(
+                        child: TabBarView(
+                          children: [
+                            _buildOverviewTab(),
+                            _buildUsersTab(currentUser),
+                            _buildRecyclersTab(),
+                            _buildRatesTab(),
+                            _buildModerationTab(),
+                            _buildPickupsTab(),
+                            _buildAuditLogsTab(),
+                            const AdminWorkerProgrammeTab(),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
         ),

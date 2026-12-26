@@ -11,8 +11,10 @@ import '../../services/ecosystem_service.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/responsive_layout.dart';
+import '../auctions/auctions_screen.dart';
 import '../disputes/dispute_centre_screen.dart';
 import '../kabadi_ai/kabadi_ai_screen.dart';
+import '../payments/payments_screen.dart';
 
 /// Collector Business Management Workspace (Phase 1 Differentiator).
 class CollectorBusinessScreen extends StatefulWidget {
@@ -760,6 +762,7 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
           bottom: isAuthenticated && isCollector
               ? const TabBar(
                   isScrollable: true,
+                  tabAlignment: TabAlignment.start,
                   tabs: [
                     Tab(text: 'Overview'),
                     Tab(text: 'Inventory'),
@@ -857,6 +860,32 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
         icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
         label: const Text('Add Contact'),
       ),
+      ElevatedButton.icon(
+        style: AdaptiveButtonStyles.inlinePrimary,
+        onPressed: () async {
+          await Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const AuctionsScreen(openCreateAuction: true),
+            ),
+          );
+          if (mounted) _loadAll();
+        },
+        icon: const Icon(Icons.sell_outlined, size: 18),
+        label: const Text('Sell to Recyclers'),
+      ),
+      OutlinedButton.icon(
+        style: AdaptiveButtonStyles.inlineOutlined,
+        onPressed: () async {
+          await Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const PaymentsScreen(),
+            ),
+          );
+          if (mounted) _loadAll();
+        },
+        icon: const Icon(Icons.payments_outlined, size: 18),
+        label: const Text('Payments & Settlements'),
+      ),
     ];
 
     return RefreshIndicator(
@@ -880,6 +909,7 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
+                        flex: 4,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -902,10 +932,17 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                         ),
                       ),
                       const SizedBox(width: 16),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 8,
-                        children: actionButtons,
+                      Expanded(
+                        flex: 6,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Wrap(
+                            alignment: WrapAlignment.end,
+                            spacing: 10,
+                            runSpacing: 8,
+                            children: actionButtons,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -1148,7 +1185,7 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                 )
               else if (isDesktop)
                 DesktopDataTableCard(
-                  minTableWidth: 920,
+                  minTableWidth: 1020,
                   columns: const [
                     DataColumn(label: Text('Material')),
                     DataColumn(label: Text('Unit')),
@@ -1157,6 +1194,7 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                     DataColumn(label: Text('Source')),
                     DataColumn(label: Text('Contact')),
                     DataColumn(label: Text('Acquired Date')),
+                    DataColumn(label: Text('Action')),
                   ],
                   rows: _inventory
                       .map(
@@ -1195,6 +1233,25 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                                         .first
                                     : '-',
                               ),
+                            ),
+                            DataCell(
+                              lot.availableQuantity > 0
+                                  ? OutlinedButton(
+                                      style: AdaptiveButtonStyles.inlineOutlined,
+                                      onPressed: () async {
+                                        await Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => AuctionsScreen(
+                                              prefillInventoryId: lot.id,
+                                              openCreateAuction: true,
+                                            ),
+                                          ),
+                                        );
+                                        if (mounted) _loadAll();
+                                      },
+                                      child: const Text('Sell to Recyclers'),
+                                    )
+                                  : const Text('Allocated'),
                             ),
                           ],
                         ),
@@ -1245,6 +1302,28 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
                               color: AppColors.textSecondary,
                             ),
                           ),
+                          if (lot.availableQuantity > 0) ...[
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: OutlinedButton.icon(
+                                style: AdaptiveButtonStyles.inlineOutlined,
+                                onPressed: () async {
+                                  await Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => AuctionsScreen(
+                                        prefillInventoryId: lot.id,
+                                        openCreateAuction: true,
+                                      ),
+                                    ),
+                                  );
+                                  if (mounted) _loadAll();
+                                },
+                                icon: const Icon(Icons.sell_outlined, size: 16),
+                                label: const Text('Sell to Recyclers'),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),

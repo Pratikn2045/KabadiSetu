@@ -392,10 +392,10 @@ def verify_recycler(
             detail="Provide verification_status or is_verified.",
         )
 
-    if next_status == "rejected" and (not payload.admin_remarks or not payload.admin_remarks.strip()):
+    if next_status in {"rejected", "suspended"} and (not payload.admin_remarks or not payload.admin_remarks.strip()):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Admin remarks are required when rejecting a recycler facility.",
+            detail="Admin remarks are required when rejecting or suspending a recycler facility.",
         )
 
     now = datetime.now(timezone.utc)
@@ -411,7 +411,7 @@ def verify_recycler(
     if owner is not None:
         owner.is_verified = next_verified
 
-    if next_status in {"verified", "rejected"}:
+    if next_status in {"verified", "rejected", "suspended"}:
         if next_verified:
             title = "Recycler facility verified"
             body = f"'{profile.facility_name}' has been verified by Admin and is now eligible for verified directory discovery and auctions."
@@ -422,7 +422,7 @@ def verify_recycler(
                 else ""
             )
             title = "Recycler verification update"
-            body = f"Verification for '{profile.facility_name}' was rejected.{reason_note}"
+            body = f"Verification status for '{profile.facility_name}' is now {next_status}.{reason_note}"
         notify_user(
             db,
             user_id=profile.user_id,

@@ -9,6 +9,8 @@ import 'app_typography.dart';
 class AppTheme {
   AppTheme._();
 
+  static final Map<String, ThemeData> _tierCache = <String, ThemeData>{};
+
   static ThemeData get lightTheme => themeForWidth(390.0);
 
   static ThemeData themeForContext(BuildContext context) {
@@ -16,6 +18,20 @@ class AppTheme {
   }
 
   static ThemeData themeForWidth(double width) {
+    final String tierKey;
+    if (width < 600.0) {
+      tierKey = 'mobile';
+    } else if (width <= 1024.0) {
+      tierKey = 'tablet';
+    } else if (width < 1200.0) {
+      tierKey = 'desktop';
+    } else {
+      tierKey = 'wideDesktop';
+    }
+    return _tierCache.putIfAbsent(tierKey, () => _buildThemeForWidth(width));
+  }
+
+  static ThemeData _buildThemeForWidth(double width) {
     final typo = AppTypography.fromWidth(width);
     final isWideDesktop = width >= 1200.0;
     final colorScheme = ColorScheme(

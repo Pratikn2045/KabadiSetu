@@ -44,7 +44,8 @@ class AppConstants {
     defaultValue: 'http://127.0.0.1:8001',
   );
   static const String apiV1Prefix = '/api/v1';
-  static const Duration apiTimeout = Duration(seconds: 6);
+  static const Duration apiTimeout = Duration(seconds: 10);
+  static const Duration visionDetectTimeout = Duration(seconds: 45);
 
   // Configurable map tile provider (override via --dart-define=MAP_TILE_URL=...)
   static const String mapTileUrlTemplate = String.fromEnvironment(

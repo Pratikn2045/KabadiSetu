@@ -177,9 +177,11 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
     final isDesktop = screenWidth > 1024;
     final isTablet = screenWidth > 600 && screenWidth <= 1024;
 
-    return RefreshIndicator(
-      onRefresh: _loadAdminOverview,
-      child: SingleChildScrollView(
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        onRefresh: _loadAdminOverview,
+        child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
           0,
@@ -267,6 +269,7 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
               ],
             ],
           ),
+        ),
         ),
       ),
     );

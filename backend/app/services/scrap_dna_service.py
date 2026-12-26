@@ -1019,8 +1019,13 @@ def _sync_linked_auction_and_batch(
     if not award:
         return
 
+    winner = db.get(User, award.recycler_user_id)
+    winner_is_collector = winner is not None and winner.role == UserRole.kabadiwala.value
     passport.auction_award_id = award.id
-    passport.recycler_user_id = award.recycler_user_id
+    if winner_is_collector:
+        passport.collector_user_id = award.recycler_user_id
+    else:
+        passport.recycler_user_id = award.recycler_user_id
     _append_event(
         db,
         passport,
@@ -1034,7 +1039,10 @@ def _sync_linked_auction_and_batch(
         related_resource_id=award.id,
         verification_status="verified",
         client_event_id=f"auction-award-{award.id}",
-        notes=f"Awarded to winning recycler (payment status: {award.payment_status}).",
+        notes=(
+            f"Awarded to winning {'collector' if winner_is_collector else 'recycler'} "
+            f"(payment status: {award.payment_status})."
+        ),
     )
 
     if award.recycler_batch_id:

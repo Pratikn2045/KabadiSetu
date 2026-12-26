@@ -69,12 +69,24 @@ class GeolocatorDeviceLocationProvider implements DeviceLocationProvider {
         );
       }
 
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 10),
-        ),
-      );
+      Position pos;
+      try {
+        pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 10),
+          ),
+        );
+      } on TimeoutException {
+        // Retry indoors/urban canyons using medium accuracy (fused Wi-Fi/cell/GPS)
+        // before declaring a GPS lookup timeout.
+        pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 10),
+          ),
+        );
+      }
       return DeviceLocationResult(
         status: DeviceLocationStatus.granted,
         latitude: double.parse(pos.latitude.toStringAsFixed(6)),

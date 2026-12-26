@@ -305,9 +305,9 @@ def test_collector_mediated_marketplace_and_recycler_verification_lifecycle(
     assert col_open[0]["address_line"] is None
     assert client.get(f"/api/v1/listings/{lst_id}", headers=hh_hdr).json()["address_line"] == "Flat 402, Secret Street 99"
 
-    # Household cannot launch direct Household-to-Recycler auction
+    # Household creates Household->Collector auction; Collector can inspect/bid, Recycler NEVER accesses or bids
     closes_at = (datetime.now(timezone.utc) + timedelta(hours=6)).isoformat()
-    assert client.post(
+    hh_auc = client.post(
         "/api/v1/auctions",
         headers=hh_hdr,
         json={
@@ -315,33 +315,25 @@ def test_collector_mediated_marketplace_and_recycler_verification_lifecycle(
             "waste_listing_id": lst_id,
             "reserve_price_total": "400.00",
             "closes_at": closes_at,
+            "open_immediately": True,
         },
-    ).status_code == 403
-
-    # Even if a legacy household auction row exists, Recycler cannot list, inspect, or bid on it
-    with session_factory() as db:
-        legacy = ScrapAuction(
-            auction_code="AUC-LEGACY1",
-            auction_kind="individual",
-            seller_user_id=hh["user"]["id"],
-            waste_listing_id=lst_id,
-            title="Legacy Direct Household Auction",
-            material_category="paper",
-            quality="clean",
-            quantity=18,
-            unit="kg",
-            reserve_price_total=400,
-            reserve_price_per_unit=22.22,
-            status="open",
-            starts_at=datetime.now(timezone.utc) - timedelta(hours=1),
-            closes_at=datetime.now(timezone.utc) + timedelta(hours=4),
-        )
-        db.add(legacy)
-        db.commit()
-        legacy_id = legacy.id
+    )
+    assert hh_auc.status_code == 201, hh_auc.text
+    hh_auc_id = hh_auc.json()["id"]
 
     assert client.get("/api/v1/auctions", headers=rec_hdr).json() == []
-    assert client.get(f"/api/v1/auctions/{legacy_id}", headers=rec_hdr).status_code == 403
+    assert client.get(f"/api/v1/auctions/{hh_auc_id}", headers=rec_hdr).status_code == 403
+    assert client.post(
+        f"/api/v1/auctions/{hh_auc_id}/bids",
+        headers=rec_hdr,
+        json={"bid_amount_total": "450.00"},
+    ).status_code == 403
+    assert any(a["id"] == hh_auc_id for a in client.get("/api/v1/auctions", headers=col_hdr).json())
+    assert client.post(
+        f"/api/v1/auctions/{hh_auc_id}/bids",
+        headers=col_hdr,
+        json={"bid_amount_total": "450.00"},
+    ).status_code == 200
 
     # 2. Recycler verification lifecycle: submitted -> evidence -> rejected -> resubmitted -> verified
     prof_resp = client.put(
@@ -441,3 +433,63 @@ def test_collector_mediated_marketplace_and_recycler_verification_lifecycle(
         headers=rec_hdr,
         json={"bid_amount_total": "350.00"},
     ).status_code == 200
+
+    # One-time verification persists across a second auction without repeated Admin approval or doc re-upload
+    col_auc2 = client.post(
+        "/api/v1/auctions",
+        headers=col_hdr,
+        json={
+            "auction_kind": "individual",
+            "title": "Second Paper Lot",
+            "material_category": "paper",
+            "quality": "clean",
+            "quantity": "15.000",
+            "unit": "kg",
+            "reserve_price_total": "200.00",
+            "city": "Pune",
+            "closes_at": closes_at,
+            "open_immediately": True,
+        },
+    )
+    assert col_auc2.status_code == 201
+    auc2_id = col_auc2.json()["id"]
+    assert client.post(
+        f"/api/v1/auctions/{auc2_id}/bids",
+        headers=rec_hdr,
+        json={"bid_amount_total": "225.00"},
+    ).status_code == 200
+
+    # Admin can suspend verification later -> blocks subsequent new auction inspection and bids
+    susp = client.post(
+        f"/api/v1/recyclers/{profile_id}/verify",
+        headers=a_hdr,
+        json={"verification_status": "suspended", "admin_remarks": "Audit hold"},
+    )
+    assert susp.status_code == 200
+    assert susp.json()["is_verified"] is False
+    assert susp.json()["verification_status"] == "suspended"
+
+    col_auc3 = client.post(
+        "/api/v1/auctions",
+        headers=col_hdr,
+        json={
+            "auction_kind": "individual",
+            "title": "Third Paper Lot",
+            "material_category": "paper",
+            "quality": "clean",
+            "quantity": "10.000",
+            "unit": "kg",
+            "reserve_price_total": "150.00",
+            "city": "Pune",
+            "closes_at": closes_at,
+            "open_immediately": True,
+        },
+    )
+    assert col_auc3.status_code == 201
+    auc3_id = col_auc3.json()["id"]
+    assert client.get(f"/api/v1/auctions/{auc3_id}", headers=rec_hdr).status_code == 403
+    assert client.post(
+        f"/api/v1/auctions/{auc3_id}/bids",
+        headers=rec_hdr,
+        json={"bid_amount_total": "175.00"},
+    ).status_code == 403

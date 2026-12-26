@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
-from app.core.security import get_current_user, require_roles
+from app.core.security import get_current_user, get_optional_current_user, require_roles
 from app.db.session import get_db
 from app.models.user import User, UserRole
 from app.schemas.auction import (
@@ -39,6 +39,12 @@ SellerOrAdminDep = Depends(
         UserRole.household.value,
         UserRole.kabadiwala.value,
         UserRole.admin.value,
+    )
+)
+BidderDep = Depends(
+    require_roles(
+        UserRole.kabadiwala.value,
+        UserRole.recycler.value,
     )
 )
 RecyclerDep = Depends(require_roles(UserRole.recycler.value))
@@ -114,9 +120,12 @@ async def upload_auction_image(
 @router.get("/{auction_id}/image")
 def get_auction_image(
     auction_id: str,
+    current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
-    path, media_type = auction_service.get_auction_image_file(db, auction_id)
+    path, media_type = auction_service.get_auction_image_file(
+        db, auction_id, current_user=current_user
+    )
     return FileResponse(path=str(path), media_type=media_type)
 
 
@@ -166,7 +175,7 @@ def submit_or_revise_bid(
     auction_id: str,
     payload: AuctionBidSubmitRequest,
     db: Session = Depends(get_db),
-    current_user: User = RecyclerDep,
+    current_user: User = BidderDep,
 ):
     return auction_service.submit_or_revise_bid(db, auction_id, current_user, payload)
 
@@ -175,7 +184,7 @@ def submit_or_revise_bid(
 def withdraw_bid(
     auction_id: str,
     db: Session = Depends(get_db),
-    current_user: User = RecyclerDep,
+    current_user: User = BidderDep,
 ):
     return auction_service.withdraw_bid(db, auction_id, current_user)
 

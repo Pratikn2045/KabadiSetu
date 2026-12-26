@@ -580,7 +580,10 @@ class _AdaptiveAppShellState extends State<AdaptiveAppShell> {
         data: adaptiveTheme,
         child: Scaffold(
           backgroundColor: AppColors.background,
-          body: bodyWithOverlay,
+          body: SafeArea(
+            bottom: false,
+            child: bodyWithOverlay,
+          ),
           bottomNavigationBar: NavigationBar(
             selectedIndex: widget.selectedIndex,
             onDestinationSelected: widget.onDestinationSelected,

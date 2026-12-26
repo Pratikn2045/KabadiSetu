@@ -499,13 +499,26 @@ class _RecyclersScreenState extends State<RecyclersScreen> {
                               },
                         icon: const Icon(Icons.upload_file_rounded, size: 17),
                         label: Text(
-                          hasEvidence
-                              ? 'Replace Evidence Photo'
-                              : 'Upload License Evidence',
+                          verificationStatus == 'verified' && hasEvidence
+                              ? 'License Verified (Replace if Updated)'
+                              : (hasEvidence
+                                    ? 'Replace Verification Document'
+                                    : 'Upload License Evidence'),
                         ),
                       ),
                     ],
                   ),
+                  if (verificationStatus == 'verified') ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'One-time verification approved. Your facility is automatically eligible for all compatible Collector auctions without re-uploading documents.',
+                      style: TextStyle(
+                        fontSize: AppTypography.of(ctx).secondary,
+                        color: AppColors.primaryDark,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                   const Divider(height: 24),
                   Wrap(
                     spacing: 8,

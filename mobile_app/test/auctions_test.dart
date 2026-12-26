@@ -189,6 +189,26 @@ void main() {
       ],
     );
 
+    EcosystemService.instance.setHttpClientForTest(
+      MockClient((req) async {
+        if (req.url.path.endsWith('/recyclers/me')) {
+          return http.Response(
+            jsonEncode({
+              'id': 'prof-rec',
+              'user_id': 'user-recycler',
+              'facility_name': 'GreenCycle Plant',
+              'accepted_categories': ['plastic'],
+              'is_verified': true,
+              'verification_status': 'verified',
+              'doorstep_pickup': true,
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+
     AuctionService.instance.setHttpClientForTest(
       MockClient((req) async {
         final path = req.url.path;
@@ -280,6 +300,26 @@ void main() {
       },
     );
 
+    EcosystemService.instance.setHttpClientForTest(
+      MockClient((req) async {
+        if (req.url.path.endsWith('/recyclers/me')) {
+          return http.Response(
+            jsonEncode({
+              'id': 'prof-rec',
+              'user_id': 'user-recycler',
+              'facility_name': 'GreenCycle Plant',
+              'accepted_categories': ['plastic'],
+              'is_verified': true,
+              'verification_status': 'verified',
+              'doorstep_pickup': true,
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+
     AuctionService.instance.setHttpClientForTest(
       MockClient((req) async {
         final path = req.url.path;
@@ -324,6 +364,26 @@ void main() {
   testWidgets('Collector views collective contributor payout statements in Awards & Payouts tab',
       (tester) async {
     await _signInWithRole('kabadiwala', 'Suresh Collector');
+
+    EcosystemService.instance.setHttpClientForTest(
+      MockClient((req) async {
+        if (req.url.path.endsWith('/recyclers/me')) {
+          return http.Response(
+            jsonEncode({
+              'id': 'prof-rec',
+              'user_id': 'user-recycler',
+              'facility_name': 'GreenCycle Plant',
+              'accepted_categories': ['plastic'],
+              'is_verified': true,
+              'verification_status': 'verified',
+              'doorstep_pickup': true,
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
 
     AuctionService.instance.setHttpClientForTest(
       MockClient((req) async {

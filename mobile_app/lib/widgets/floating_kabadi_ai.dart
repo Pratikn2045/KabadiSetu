@@ -195,51 +195,56 @@ class _FloatingKabadiAiLauncherState extends State<FloatingKabadiAiLauncher> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final isCompactWidth = size.width < 420;
+    final isCompactWidth = size.width < 480;
 
     if (!_isOpen) {
       return Positioned(
-        right: 16,
-        bottom: 16,
-        child: Semantics(
-          button: true,
-          label: 'Open Kabadi AI Assistant',
-          child: Tooltip(
-            message: 'Ask Kabadi AI (EN / HI / MR)',
-            child: Material(
-              elevation: 6,
-              borderRadius: BorderRadius.circular(28),
-              color: AppColors.primary,
-              child: InkWell(
+        right: 12,
+        bottom: 12,
+        child: SafeArea(
+          top: false,
+          left: false,
+          child: Semantics(
+            button: true,
+            label: 'Open Kabadi AI Assistant',
+            child: Tooltip(
+              message: 'Ask Kabadi AI (EN / HI / MR)',
+              child: Material(
+                elevation: 5,
                 borderRadius: BorderRadius.circular(28),
-                onTap: () => setState(() => _isOpen = true),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isCompactWidth ? 14 : 18,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.auto_awesome_rounded,
-                          color: AppColors.accent,
-                          size: 20,
-                        ),
-                        if (!isCompactWidth) ...[
-                          const SizedBox(width: 8),
-                          Text(
-                            'Kabadi AI',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: AppTypography.of(context).body,
-                            ),
+                color: AppColors.primary,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(28),
+                  onTap: () => setState(() => _isOpen = true),
+                  child: ConstrainedBox(
+                    constraints:
+                        const BoxConstraints(minWidth: 48, minHeight: 48),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isCompactWidth ? 12 : 16,
+                        vertical: 11,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.auto_awesome_rounded,
+                            color: AppColors.accent,
+                            size: 20,
                           ),
+                          if (!isCompactWidth) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              'Kabadi AI',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: AppTypography.of(context).body,
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -250,34 +255,29 @@ class _FloatingKabadiAiLauncherState extends State<FloatingKabadiAiLauncher> {
       );
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final availWidth =
-            constraints.maxWidth.isFinite ? constraints.maxWidth : size.width;
-        final availHeight =
-            constraints.maxHeight.isFinite ? constraints.maxHeight : size.height;
-        final panelWidth = (availWidth - 24).clamp(260.0, 400.0);
-        final panelHeight = (availHeight - 24).clamp(220.0, 480.0);
+    final panelWidth = (size.width - 24).clamp(260.0, 400.0);
+    final panelHeight = (size.height - 120).clamp(220.0, 480.0);
 
-        return Stack(
-          children: [
-            Positioned(
-              right: 12,
-              bottom: 12,
-              child: Material(
-                elevation: 12,
-                borderRadius: BorderRadius.circular(18),
-                color: Colors.white,
-                clipBehavior: Clip.antiAlias,
-                child: Container(
-                  width: panelWidth,
-                  height: panelHeight,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: AppColors.borderLight),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Column(
-                    children: [
+    return Positioned(
+      right: 12,
+      bottom: 12,
+      child: SafeArea(
+        top: false,
+        left: false,
+        child: Material(
+          elevation: 12,
+          borderRadius: BorderRadius.circular(18),
+          color: Colors.white,
+          clipBehavior: Clip.antiAlias,
+          child: Container(
+            width: panelWidth,
+            height: panelHeight,
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.borderLight),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              children: [
                       // Header
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -490,11 +490,8 @@ class _FloatingKabadiAiLauncherState extends State<FloatingKabadiAiLauncher> {
                     ],
                   ),
                 ),
-              ),
-            ),
-          ],
-        );
-      },
+        ),
+      ),
     );
   }
 }

@@ -12,12 +12,14 @@ import '../../services/ecosystem_service.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/notifications/notification_badge_button.dart';
+import '../../widgets/payments/payment_settlement_dialog.dart';
 import '../../widgets/payments/receipt_viewer_sheet.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
 import '../disputes/dispute_centre_screen.dart';
 import '../negotiation/negotiation_screen.dart';
 import '../onboarding/role_onboarding_screen.dart';
+import '../payments/payments_screen.dart';
 import '../pickups/pickups_screen.dart';
 import '../recyclers/recyclers_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
@@ -211,8 +213,10 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
     final isDesktop = screenWidth > 1024;
     final isTablet = screenWidth > 600 && screenWidth <= 1024;
 
-    return RefreshIndicator(
-      onRefresh: _loadRecyclerData,
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        onRefresh: _loadRecyclerData,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
@@ -305,6 +309,7 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
               ],
             ],
           ),
+        ),
         ),
       ),
     );
@@ -624,6 +629,16 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
               ),
               OutlinedButton.icon(
                 style: AdaptiveButtonStyles.inlineOutlined,
+                onPressed: () => _pushAndRefresh(const PaymentsScreen()),
+                icon: const Icon(Icons.payments_outlined, size: 18),
+                label: Text(
+                  _pendingSettlementAwards.isNotEmpty
+                      ? 'Payments (${_pendingSettlementAwards.length} due)'
+                      : 'Payments & Settlements',
+                ),
+              ),
+              OutlinedButton.icon(
+                style: AdaptiveButtonStyles.inlineOutlined,
                 onPressed: () => _pushAndRefresh(const ScrapDnaScreen()),
                 icon: const Icon(Icons.verified_user_outlined, size: 18),
                 label: const Text('Verify ScrapDNA'),
@@ -779,9 +794,22 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
                   ),
                 ),
               ),
-              TextButton(
+            ],
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              TextButton.icon(
+                onPressed: () => _pushAndRefresh(const PaymentsScreen()),
+                icon: const Icon(Icons.payments_outlined, size: 16),
+                label: const Text('Payments'),
+              ),
+              TextButton.icon(
                 onPressed: () => _pushAndRefresh(const AuctionsScreen()),
-                child: const Text('Auctions'),
+                icon: const Icon(Icons.gavel_rounded, size: 16),
+                label: const Text('Auctions'),
               ),
             ],
           ),
@@ -798,16 +826,54 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
             ..._wonAwards
                 .take(4)
                 .map(
-                  (a) => _RecyclerFeedRow(
-                    icon: Icons.check_circle_outline_rounded,
-                    color: a.paymentStatus == 'settled'
-                        ? AppColors.primary
-                        : AppColors.warning,
-                    title:
-                        '${a.awardedQuantity} ${a.unit} • ₹${a.agreedAmountTotal}',
-                    subtitle:
-                        'Fulfillment: ${a.fulfillmentStatus.toUpperCase()} • Payment: ${a.paymentStatus.toUpperCase()}',
-                    onTap: () => _pushAndRefresh(const AuctionsScreen()),
+                  (a) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _RecyclerFeedRow(
+                        icon: Icons.check_circle_outline_rounded,
+                        color: a.paymentStatus == 'paid'
+                            ? AppColors.primary
+                            : AppColors.warning,
+                        title:
+                            '${a.awardedQuantity} ${a.unit} • ₹${a.agreedAmountTotal}',
+                        subtitle:
+                            'Fulfillment: ${a.fulfillmentStatus.toUpperCase()} • Payment: ${a.paymentStatus.toUpperCase()} (Due ₹${a.outstandingAmount})',
+                        onTap: () => _pushAndRefresh(const PaymentsScreen()),
+                      ),
+                      if (a.paymentStatus != 'paid')
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: TextButton.icon(
+                              onPressed: () async {
+                                final due =
+                                    double.tryParse(a.outstandingAmount) ?? 0.0;
+                                if (due <= 0) return;
+                                final order = await showPaymentSettlementDialog(
+                                  context,
+                                  settlementType: 'auction_award',
+                                  auctionAwardId: a.id,
+                                  payerLabel:
+                                      '${a.facilityName ?? a.recyclerName ?? "Recycler"} (Payer)',
+                                  payeeLabel:
+                                      '${a.sellerName ?? "Collector"} (Payee)',
+                                  maxAmountInr: due,
+                                  allowPartialAmount: true,
+                                );
+                                if (order != null && mounted) {
+                                  _loadRecyclerData();
+                                }
+                              },
+                              icon: const Icon(
+                                Icons.payments_outlined,
+                                size: 16,
+                              ),
+                              label: const Text('Pay Collector'),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
         ],
@@ -949,10 +1015,18 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
         onTap: () => _pushAndRefresh(const ValuationScreen()),
       ),
       _RecyclerModuleItem(
-        title: 'Settlements & Payment Receipts',
-        subtitle: 'View Recycler → Collector settlement receipts & gateway status',
-        icon: Icons.receipt_long_rounded,
+        title: 'Payments & Settlements',
+        subtitle:
+            'Pay awarded collector auctions, confirm UPI/cash & view HMAC receipts',
+        icon: Icons.payments_outlined,
         color: AppColors.primaryDark,
+        onTap: () => _pushAndRefresh(const PaymentsScreen()),
+      ),
+      _RecyclerModuleItem(
+        title: 'Digital Receipts Archive',
+        subtitle: 'Search all Recycler → Collector settlement receipts',
+        icon: Icons.receipt_long_rounded,
+        color: const Color(0xFF37474F),
         onTap: () => _pushAndRefresh(const DigitalReceiptsScreen()),
       ),
       _RecyclerModuleItem(

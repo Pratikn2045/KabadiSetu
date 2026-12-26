@@ -247,6 +247,7 @@ class _WorkerHubScreenState extends State<WorkerHubScreen>
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
+          tabAlignment: TabAlignment.start,
           tabs: [
             Tab(text: _tr('My Profile', 'मेरी प्रोफ़ाइल', 'माझी प्रोफाइल')),
             Tab(text: _tr('Learn & Training', 'प्रशिक्षण', 'प्रशिक्षण')),

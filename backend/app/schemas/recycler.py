@@ -52,11 +52,12 @@ VALID_VERIFICATION_STATUSES = {
     "verified",
     "rejected",
     "resubmitted",
+    "suspended",
 }
 
 
 class RecyclerVerifyRequest(BaseModel):
-    """Admin verification approval/rejection payload."""
+    """Admin verification approval/rejection/suspension payload."""
 
     is_verified: Optional[bool] = None
     verification_status: Optional[str] = None
@@ -70,7 +71,7 @@ class RecyclerVerifyRequest(BaseModel):
         cleaned = v.strip().lower()
         if cleaned not in VALID_VERIFICATION_STATUSES:
             raise ValueError(
-                "verification_status must be submitted, pending, verified, rejected, or resubmitted."
+                "verification_status must be submitted, pending, verified, rejected, resubmitted, or suspended."
             )
         return cleaned
 

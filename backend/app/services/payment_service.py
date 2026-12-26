@@ -431,7 +431,7 @@ def initiate_payment(
         if current_user.role != UserRole.admin.value and current_user.id != award.recycler_user_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only the awarded Recycler or Admin may initiate Recycler-to-Collector settlement.",
+                detail="Only the awarded buyer or Admin may initiate auction award settlement.",
             )
         if award.recycler_user_id == award.seller_user_id:
             raise HTTPException(status_code=400, detail="Payer and payee cannot be the same user.")
@@ -465,8 +465,14 @@ def initiate_payment(
         is_partial = order_amount < remaining or already_paid > Decimal("0.00")
         payer_user_id = award.recycler_user_id
         payee_user_id = award.seller_user_id
-        payer_role = UserRole.recycler.value
-        payee_role = UserRole.kabadiwala.value
+        payer_user = db.get(User, payer_user_id)
+        payee_user = db.get(User, payee_user_id)
+        payer_role = (
+            payer_user.role if payer_user is not None else UserRole.recycler.value
+        )
+        payee_role = (
+            payee_user.role if payee_user is not None else UserRole.kabadiwala.value
+        )
 
     order_reference = f"KS-PAY-{uuid.uuid4().hex[:10].upper()}"
     checkout_payload: Dict[str, Any] = {}

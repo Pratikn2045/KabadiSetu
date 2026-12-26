@@ -198,10 +198,10 @@ class AuctionBid(Base):
         nullable=False,
         index=True,
     )
-    recycler_profile_id: Mapped[str] = mapped_column(
+    recycler_profile_id: Mapped[Optional[str]] = mapped_column(
         String(36),
         ForeignKey("recycler_profiles.id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,
     )
     bid_amount_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     bid_rate_per_unit: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)

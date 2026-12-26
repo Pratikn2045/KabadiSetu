@@ -171,28 +171,63 @@ def test_individual_auction_sealed_bidding_privacy_ties_and_lock(
     assert listing.status_code == 201
     listing_id = listing.json()["id"]
 
-    # Collector-mediated enforcement: Household cannot auction raw listings to Recyclers, and Recyclers cannot browse Household listings
+    # Two-lane marketplace:
+    # 1) Household auctions their open listing ONLY to eligible Collectors (Recyclers blocked)
     sources = client.get("/api/v1/auctions/eligible-sources", headers=_hdr(hh))
     assert sources.status_code == 200
-    assert sources.json()["listings"] == []
+    assert any(item["id"] == listing_id for item in sources.json()["listings"])
     assert client.get("/api/v1/listings", headers=_hdr(r1)).status_code == 403
 
     closes_at = (datetime.now(timezone.utc) + timedelta(hours=4)).isoformat()
-    direct_hh_resp = client.post(
+    hh_auc_resp = client.post(
         "/api/v1/auctions",
         headers=_hdr(hh),
         json={
             "auction_kind": "individual",
             "waste_listing_id": listing_id,
-            "reserve_price_total": "1000.00",
+            "reserve_price_total": "800.00",
             "allowed_cities": ["Pune"],
             "closes_at": closes_at,
             "open_immediately": True,
         },
     )
-    assert direct_hh_resp.status_code == 403
+    assert hh_auc_resp.status_code == 201, hh_auc_resp.text
+    hh_auc_id = hh_auc_resp.json()["id"]
 
-    # Collector logs collected material lot and launches a Collector-mediated individual auction
+    # Recyclers must NEVER list, inspect, or bid on Household-origin auctions
+    assert all(a["id"] != hh_auc_id for a in client.get("/api/v1/auctions", headers=_hdr(r1)).json())
+    assert client.get(f"/api/v1/auctions/{hh_auc_id}", headers=_hdr(r1)).status_code == 403
+    assert client.post(f"/api/v1/auctions/{hh_auc_id}/bids", headers=_hdr(r1), json={"bid_amount_total": "900.00"}).status_code == 403
+    assert client.post(f"/api/v1/auctions/{hh_auc_id}/bids", headers=_hdr(hh), json={"bid_amount_total": "900.00"}).status_code == 403
+
+    # Collector sees Household auction, submits sealed bid, Household closes & awards to Collector
+    assert any(a["id"] == hh_auc_id for a in client.get("/api/v1/auctions", headers=_hdr(col)).json())
+    col_bid = client.post(f"/api/v1/auctions/{hh_auc_id}/bids", headers=_hdr(col), json={"bid_amount_total": "920.00"})
+    assert col_bid.status_code == 200, col_bid.text
+    assert col_bid.json()["recycler_profile_id"] is None
+    assert client.post(f"/api/v1/auctions/{hh_auc_id}/close", headers=_hdr(hh)).status_code == 200
+    hh_award = client.post(
+        f"/api/v1/auctions/{hh_auc_id}/award",
+        headers=_hdr(hh),
+        json={"winning_bid_id": col_bid.json()["id"], "selection_note": "Awarded to collector"},
+    )
+    assert hh_award.status_code == 200, hh_award.text
+    assert hh_award.json()["award"]["recycler_user_id"] == col["user"]["id"]
+    # Household-origin payment direction is Collector -> Household
+    hh_pay_init = client.post(
+        "/api/v1/payments/orders",
+        headers=_hdr(col),
+        json={
+            "settlement_type": "auction_award",
+            "auction_award_id": hh_award.json()["award"]["id"],
+            "payment_method": "cash",
+        },
+    )
+    assert hh_pay_init.status_code == 201, hh_pay_init.text
+    assert hh_pay_init.json()["payer_role"] == "kabadiwala"
+    assert hh_pay_init.json()["payee_role"] == "household"
+
+    # 2) Collector logs collected material lot and launches a Collector-to-Recycler auction
     lot_resp = client.post(
         "/api/v1/collector/business/inventory",
         headers=_hdr(col),
@@ -232,6 +267,12 @@ def test_individual_auction_sealed_bidding_privacy_ties_and_lock(
     assert auc["sealed_bids_hidden"] is True
     assert auc["quantity"] == "40.000"
     assert auc["reserve_price_per_unit"] == "25.00"
+
+    # Unverified recycler, household, wrong-city recycler, and collector self-bid rejected
+    assert client.get("/api/v1/auctions", headers=_hdr(r_unverified)).json() == []
+    assert client.get(f"/api/v1/auctions/{auc_id}", headers=_hdr(r_unverified)).status_code == 403
+    assert client.get(f"/api/v1/auctions/{auc_id}", headers=_hdr(hh)).status_code == 403
+    assert client.post(f"/api/v1/auctions/{auc_id}/bids", headers=_hdr(hh), json={"bid_amount_total": "1200.00"}).status_code == 403
 
     # Double auctioning the same locked inventory lot must fail (available_quantity is 0.000)
     dup_resp = client.post(

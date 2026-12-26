@@ -800,7 +800,7 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
             _HouseholdActionTile(
               title: 'Scrap Auctions',
               description:
-                  'Create sealed-bid auctions & compare recycler offers',
+                  'Create sealed-bid auctions & compare collector offers',
               icon: Icons.gavel_rounded,
               color: const Color(0xFF2E7D32),
               onTap: () => _pushAndRefresh(const AuctionsScreen()),

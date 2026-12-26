@@ -143,7 +143,7 @@ class AuctionBidModel {
   final String id;
   final String auctionId;
   final String recyclerUserId;
-  final String recyclerProfileId;
+  final String? recyclerProfileId;
   final String? recyclerName;
   final String? facilityName;
   final String? facilityCity;
@@ -193,7 +193,7 @@ class AuctionBidModel {
       id: (json['id'] ?? '').toString(),
       auctionId: (json['auction_id'] ?? '').toString(),
       recyclerUserId: (json['recycler_user_id'] ?? '').toString(),
-      recyclerProfileId: (json['recycler_profile_id'] ?? '').toString(),
+      recyclerProfileId: json['recycler_profile_id']?.toString(),
       recyclerName: json['recycler_name']?.toString(),
       facilityName: json['facility_name']?.toString(),
       facilityCity: json['facility_city']?.toString(),
@@ -601,6 +601,10 @@ class ScrapAuctionModel {
     this.auditEvents = const [],
     this.hasTopTie = false,
   });
+
+  bool get isHouseholdOrigin =>
+      sellerRole == 'household' ||
+      (wasteListingId != null && wasteListingId!.isNotEmpty);
 
   factory ScrapAuctionModel.fromJson(Map<String, dynamic> json) {
     return ScrapAuctionModel(

@@ -30,6 +30,7 @@ import '../kabadi_ai/kabadi_ai_screen.dart';
 import '../listings/waste_listings_screen.dart';
 import '../negotiation/negotiation_screen.dart';
 import '../onboarding/role_onboarding_screen.dart';
+import '../payments/payments_screen.dart';
 import '../pickups/pickups_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
 import '../valuation/valuation_screen.dart';
@@ -198,8 +199,10 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
     final isDesktop = screenWidth > 1024;
     final isTablet = screenWidth > 600 && screenWidth <= 1024;
 
-    return RefreshIndicator(
-      onRefresh: _loadCollectorData,
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        onRefresh: _loadCollectorData,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
@@ -292,6 +295,7 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
               ],
             ],
           ),
+        ),
         ),
       ),
     );
@@ -575,6 +579,20 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
                 icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
                 label: const Text('AI Scan Material'),
               ),
+              ElevatedButton.icon(
+                style: AdaptiveButtonStyles.inlinePrimary,
+                onPressed: () => _pushAndRefresh(
+                  const AuctionsScreen(openCreateAuction: true),
+                ),
+                icon: const Icon(Icons.sell_outlined, size: 18),
+                label: const Text('Sell to Recyclers'),
+              ),
+              OutlinedButton.icon(
+                style: AdaptiveButtonStyles.inlineOutlined,
+                onPressed: () => _pushAndRefresh(const PaymentsScreen()),
+                icon: const Icon(Icons.payments_outlined, size: 18),
+                label: const Text('Payments & Settlements'),
+              ),
             ],
           ),
         ],
@@ -615,12 +633,21 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
       _CollectorModuleItem(
         title: 'Scrap Auctions',
         subtitle:
-            'List individual lots or committed pools for sealed recycler bids',
+            'Sell stock or pooled lots to verified recyclers & bid on household auctions',
         badge: _myAuctions.isNotEmpty
             ? '${_myAuctions.length} auction(s)'
             : null,
         icon: Icons.gavel_rounded,
         color: const Color(0xFFE65100),
+        onTap: () => _pushAndRefresh(
+          const AuctionsScreen(openCreateAuction: true),
+        ),
+      ),
+      _CollectorModuleItem(
+        title: 'Household Auctions (Bid)',
+        subtitle: 'Inspect & submit sealed collector bids on household scrap lots',
+        icon: Icons.storefront_outlined,
+        color: AppColors.primary,
         onTap: () => _pushAndRefresh(const AuctionsScreen()),
       ),
       _CollectorModuleItem(
@@ -653,10 +680,18 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
         onTap: () => _pushAndRefresh(const ValuationScreen()),
       ),
       _CollectorModuleItem(
-        title: 'Settlements & Digital Receipts',
-        subtitle: 'Verify household payouts, recycler settlements & HMAC receipts',
-        icon: Icons.receipt_long_rounded,
+        title: 'Payments & Settlements',
+        subtitle:
+            'Pay households, confirm recycler payouts & view pickup/auction receipts',
+        icon: Icons.payments_outlined,
         color: AppColors.primaryDark,
+        onTap: () => _pushAndRefresh(const PaymentsScreen()),
+      ),
+      _CollectorModuleItem(
+        title: 'Digital Receipts Archive',
+        subtitle: 'Search all immutable weighment & settlement receipts',
+        icon: Icons.receipt_long_rounded,
+        color: const Color(0xFF37474F),
         onTap: () => _pushAndRefresh(const DigitalReceiptsScreen()),
       ),
       _CollectorModuleItem(

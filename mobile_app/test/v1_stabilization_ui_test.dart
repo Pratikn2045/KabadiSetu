@@ -58,7 +58,7 @@ void main() {
     AuthService.instance.resetHttpClientForTest();
   });
 
-  testWidgets('LoginScreen hides role selector on Sign In and enforces 15-char passphrase on Register',
+  testWidgets('LoginScreen hides role selector on Sign In and enforces 15-char password on Register',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -69,7 +69,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Select Account Role'), findsNothing);
-    expect(find.text('Forgot Passphrase?'), findsOneWidget);
+    expect(find.text('Forgot Password?'), findsOneWidget);
 
     await tester.tap(find.text('Register'));
     await tester.pumpAndSettle();
@@ -86,7 +86,7 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Create Account'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Passphrase must be at least 15 characters'), findsOneWidget);
+    expect(find.text('Password must be at least 15 characters'), findsOneWidget);
   });
 
   testWidgets('FloatingKabadiAiLauncher opens across viewports with zero overflow and sends history',
@@ -137,7 +137,8 @@ void main() {
     );
   });
 
-  testWidgets('Collector-mediated marketplace hides household listings on RecyclerDashboard and hides Create on Household Auctions',
+  testWidgets(
+      'Two-lane marketplace hides household listings on RecyclerDashboard, hides New Auction from Recyclers, and allows Household auction creation',
       (WidgetTester tester) async {
     AuthService.instance.setHttpClientForTest(
       MockClient((request) async {
@@ -180,6 +181,15 @@ void main() {
     expect(find.text('Available Scrap Listings'), findsNothing);
     expect(find.text('Collector-Mediated Procurement'), findsOneWidget);
 
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: const AuctionsScreen(),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('New Auction'), findsNothing);
+
     await AuthService.instance.signOut(notifyServer: false);
     AuthService.instance.setHttpClientForTest(
       MockClient((request) async {
@@ -213,7 +223,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Create Auction'), findsNothing);
+    expect(find.text('New Auction'), findsOneWidget);
   });
 
   testWidgets('ScanScreen classifies timeout distinctly from invalid image error',
