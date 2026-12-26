@@ -15,6 +15,7 @@ import '../../screens/listings/waste_listings_screen.dart';
 import '../../screens/pickups/pickups_screen.dart';
 import '../../screens/recyclers/recyclers_screen.dart';
 import '../../services/auth_service.dart';
+import '../../widgets/payments/receipt_viewer_sheet.dart';
 import '../responsive_layout.dart';
 
 /// Routes safely from a persistent notification using actual resource_type/event_type.
@@ -28,6 +29,12 @@ class NotificationNavigator {
     final resType = (item.resourceType ?? '').trim().toLowerCase();
     final eventType = item.eventType.trim().toLowerCase();
 
+    if (resType == 'payment_gateway_order' || eventType.startsWith('payment.')) {
+      return const PickupsScreen();
+    }
+    if (resType == 'digital_receipt' || eventType.startsWith('receipt.')) {
+      return const DigitalReceiptsScreen();
+    }
     if (resType == 'collector_route' || eventType.startsWith('route.')) {
       if (currentRole == UserRole.kabadiwala) {
         return const CollectorRouteScreen();

@@ -19,6 +19,7 @@ import '../../services/offline_voice_store.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/notifications/notification_badge_button.dart';
+import '../../widgets/payments/receipt_viewer_sheet.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
 import '../collector_business/collector_business_screen.dart';
@@ -648,6 +649,13 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
         icon: Icons.calculate_outlined,
         color: const Color(0xFF558B2F),
         onTap: () => _pushAndRefresh(const ValuationScreen()),
+      ),
+      _CollectorModuleItem(
+        title: 'Settlements & Digital Receipts',
+        subtitle: 'Verify household payouts, recycler settlements & HMAC receipts',
+        icon: Icons.receipt_long_rounded,
+        color: AppColors.primaryDark,
+        onTap: () => _pushAndRefresh(const DigitalReceiptsScreen()),
       ),
     ];
 

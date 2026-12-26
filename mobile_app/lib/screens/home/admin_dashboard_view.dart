@@ -18,6 +18,7 @@ import '../../widgets/app_card.dart';
 import '../../widgets/notifications/notification_badge_button.dart';
 import '../../widgets/responsive_layout.dart';
 import '../admin/admin_dashboard_screen.dart';
+import '../admin/admin_payments_screen.dart';
 import '../auctions/auctions_screen.dart';
 import '../collector_business/collector_business_screen.dart';
 import '../collector_pooling/collector_pooling_screen.dart';
@@ -584,6 +585,13 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
         icon: Icons.calculate_outlined,
         color: const Color(0xFF558B2F),
         onTap: () => _pushAndRefresh(const ValuationScreen()),
+      ),
+      _AdminModuleItem(
+        title: 'Payments & Digital Receipts',
+        subtitle: 'Search orders, pending/failed settlements & audit-logged refunds',
+        icon: Icons.payments_outlined,
+        color: AppColors.primaryDark,
+        onTap: () => _pushAndRefresh(const AdminPaymentsScreen()),
       ),
     ];
 

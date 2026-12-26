@@ -79,7 +79,12 @@ class TransactionOut(BaseModel):
     rate_per_kg: float
     total_amount_inr: float
     payment_status: str
+    payment_mode: Optional[str] = None
     reference_code: Optional[str] = None
+    external_payment_reference: Optional[str] = None
+    gateway_order_reference: Optional[str] = None
+    payment_initiated_at: Optional[datetime] = None
+    payment_verified_at: Optional[datetime] = None
     created_at: datetime
 
 

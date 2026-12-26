@@ -17,6 +17,7 @@ import '../../widgets/notifications/notification_badge_button.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
 import '../home/home_screen.dart';
+import 'admin_payments_screen.dart';
 import 'admin_worker_programme_tab.dart';
 
 /// Admin-only Governance Workspace for Users, Recyclers, Materials/Rates, Moderation & Analytics.
@@ -349,6 +350,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         appBar: AppBar(
           title: const Text('Admin Governance Workspace'),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.payments_outlined),
+              onPressed: () {
+                Navigator.of(context).push(
+                  PageTransitions.slideFadeRoute(const AdminPaymentsScreen()),
+                );
+              },
+              tooltip: 'Payments & Receipts Monitor',
+            ),
             const NotificationBadgeButton(
               outlined: false,
               tooltip: 'Admin Notifications',

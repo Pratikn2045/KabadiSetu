@@ -12,6 +12,7 @@ import '../../services/ecosystem_service.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/notifications/notification_badge_button.dart';
+import '../../widgets/payments/receipt_viewer_sheet.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
 import '../negotiation/negotiation_screen.dart';
@@ -944,6 +945,13 @@ class _RecyclerDashboardViewState extends State<RecyclerDashboardView> {
         icon: Icons.calculate_outlined,
         color: const Color(0xFF558B2F),
         onTap: () => _pushAndRefresh(const ValuationScreen()),
+      ),
+      _RecyclerModuleItem(
+        title: 'Settlements & Payment Receipts',
+        subtitle: 'View Recycler → Collector settlement receipts & gateway status',
+        icon: Icons.receipt_long_rounded,
+        color: AppColors.primaryDark,
+        onTap: () => _pushAndRefresh(const DigitalReceiptsScreen()),
       ),
     ];
 

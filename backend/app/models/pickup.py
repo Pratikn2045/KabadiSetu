@@ -212,8 +212,33 @@ class TransactionRecord(Base):
     payment_status: Mapped[str] = mapped_column(
         String(32), nullable=False, default="recorded"
     )
+    payment_mode: Mapped[Optional[str]] = mapped_column(
+        String(32), nullable=True
+    )
     reference_code: Mapped[Optional[str]] = mapped_column(
         String(64), unique=True, nullable=True
+    )
+    external_payment_reference: Mapped[Optional[str]] = mapped_column(
+        String(120), nullable=True
+    )
+    gateway_order_reference: Mapped[Optional[str]] = mapped_column(
+        String(64), nullable=True, index=True
+    )
+    payment_initiated_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    payment_verified_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    payment_reported_by_user_id: Mapped[Optional[str]] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    payment_confirmed_by_user_id: Mapped[Optional[str]] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow

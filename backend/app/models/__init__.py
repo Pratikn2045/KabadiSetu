@@ -27,6 +27,11 @@ from app.models.listing import ListingStatus, VisionScan, WasteListing
 from app.models.location import SavedLocation
 from app.models.notification import UserNotification
 from app.models.offer import OfferStatus, PickupOffer
+from app.models.payment import (
+    DigitalReceipt,
+    PaymentGatewayOrder,
+    PaymentWebhookEvent,
+)
 from app.models.pickup import (
     PickupRequest,
     PickupStatus,
@@ -84,12 +89,15 @@ __all__ = [
     "CollectorRouteStop",
     "CollectorTrip",
     "CollectorVoiceSyncOp",
+    "DigitalReceipt",
     "GroupInitiativeAttendance",
     "GroupWorkerInitiative",
     "ListingStatus",
     "MarketPrice",
     "Material",
     "OfferStatus",
+    "PaymentGatewayOrder",
+    "PaymentWebhookEvent",
     "PickupOffer",
     "PickupRequest",
     "PickupStatus",

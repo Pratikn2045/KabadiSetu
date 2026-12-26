@@ -7,9 +7,11 @@ import '../../core/theme/app_typography.dart';
 import '../../models/valuation_models.dart';
 import '../../providers/valuation_controller.dart';
 import '../../services/auth_service.dart';
+import '../../services/payment_service.dart';
 import '../../services/valuation_service.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_card.dart';
+import '../../widgets/payments/receipt_viewer_sheet.dart';
 import '../../widgets/responsive_layout.dart';
 import '../listings/waste_listings_screen.dart';
 import '../negotiation/negotiation_screen.dart';
@@ -26,6 +28,7 @@ class ValuationScreen extends StatefulWidget {
   final String? scanId;
   final ValuationController? controller;
   final ValuationClient? valuationClient;
+  final PaymentService? paymentService;
 
   const ValuationScreen({
     super.key,
@@ -35,6 +38,7 @@ class ValuationScreen extends StatefulWidget {
     this.scanId,
     this.controller,
     this.valuationClient,
+    this.paymentService,
   });
 
   @override
@@ -685,6 +689,38 @@ class _ValuationScreenState extends State<ValuationScreen> {
                     ),
                   ),
                 );
+              },
+            ),
+            const SizedBox(height: 12),
+            AppButton(
+              text: 'Save Estimate Receipt (Estimate Only)',
+              icon: Icons.receipt_long_outlined,
+              type: AppButtonType.outlined,
+              onPressed: () async {
+                final svc = widget.paymentService ?? PaymentService.instance;
+                try {
+                  final receipt = await svc.issueValuationEstimateReceipt(
+                    materialName: estimate.materialName,
+                    weightKg: estimate.quantityKg,
+                    indicativeRateInr: estimate.ratePerKg,
+                    estimatedAmountInr: estimate.estimatedTotal,
+                    grade: estimate.grade,
+                  );
+                  if (!context.mounted) return;
+                  await showDigitalReceiptDialog(
+                    context,
+                    receipt,
+                    paymentService: svc,
+                  );
+                } on PaymentApiException catch (e) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(e.message),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                }
               },
             ),
             const SizedBox(height: 12),

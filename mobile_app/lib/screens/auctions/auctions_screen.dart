@@ -5,10 +5,15 @@ import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
 import '../../models/auction_models.dart';
+import '../../models/payment_receipt_models.dart';
 import '../../models/user_model.dart';
 import '../../services/auction_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
+import '../../services/payment_service.dart';
+import '../../widgets/payments/payment_settlement_dialog.dart';
+import '../../widgets/payments/payment_status_badge.dart';
+import '../../widgets/payments/receipt_viewer_sheet.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
@@ -35,6 +40,7 @@ class _AuctionsScreenState extends State<AuctionsScreen>
   List<ScrapAuctionModel> _myAuctions = [];
   MyAwardsSummaryModel? _awardsSummary;
   ScrapAuctionModel? _selectedDetail;
+  List<PaymentOrderModel> _awardPaymentOrders = [];
 
   // Marketplace Filters
   String _filterMaterial = '';
@@ -92,11 +98,15 @@ class _AuctionsScreenState extends State<AuctionsScreen>
         ),
         AuctionService.instance.fetchAuctions(mineOnly: true),
         AuctionService.instance.fetchMyAwards(),
+        PaymentService.instance
+            .listMyOrders(settlementType: 'auction_award')
+            .catchError((_) => <PaymentOrderModel>[]),
       ]);
 
       final market = results[0] as List<ScrapAuctionModel>;
       final mine = results[1] as List<ScrapAuctionModel>;
       final awards = results[2] as MyAwardsSummaryModel;
+      final payOrders = results[3] as List<PaymentOrderModel>;
 
       ScrapAuctionModel? detail;
       final targetId =
@@ -118,6 +128,7 @@ class _AuctionsScreenState extends State<AuctionsScreen>
         _marketplaceAuctions = market;
         _myAuctions = mine;
         _awardsSummary = awards;
+        _awardPaymentOrders = payOrders;
         _selectedDetail = detail;
         _isLoading = false;
       });
@@ -1672,17 +1683,108 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                 color: AppColors.textSecondary,
               ),
             ),
+            const SizedBox(height: 4),
+            const Text(
+              'Direction: Recycler → Collector',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.primaryDark,
+              ),
+            ),
+            if (_awardPaymentOrders.any((o) => o.auctionAwardId == award.id)) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: _awardPaymentOrders
+                    .where((o) => o.auctionAwardId == award.id)
+                    .map(
+                      (o) => PaymentStatusBadge(
+                        status: o.paymentStatus,
+                        signatureStatus: o.signatureVerificationStatus,
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (isOwnerOrAdmin && award.paymentStatus != 'paid')
-                  ElevatedButton(
+                if ((award.recyclerUserId == _currentUser?.id ||
+                        _currentUser?.role == UserRole.admin) &&
+                    award.paymentStatus != 'paid')
+                  ElevatedButton.icon(
                     style: AdaptiveButtonStyles.inlinePrimary,
+                    onPressed: () async {
+                      final outstanding =
+                          double.tryParse(award.outstandingAmount) ?? 0.0;
+                      if (outstanding <= 0) return;
+                      final order = await showPaymentSettlementDialog(
+                        context,
+                        settlementType: 'auction_award',
+                        auctionAwardId: award.id,
+                        payerLabel:
+                            '${award.facilityName ?? award.recyclerName ?? "Recycler"} (Payer)',
+                        payeeLabel: 'Collector / Seller (Payee)',
+                        maxAmountInr: outstanding,
+                        allowPartialAmount: true,
+                      );
+                      if (order != null && mounted) {
+                        await _loadAll(keepSelectedId: detail.id);
+                      }
+                    },
+                    icon: const Icon(Icons.payments_outlined, size: 17),
+                    label: const Text('Pay Collector'),
+                  ),
+                if (isOwnerOrAdmin &&
+                    _awardPaymentOrders.any(
+                      (o) =>
+                          o.auctionAwardId == award.id &&
+                          o.isPendingConfirmation,
+                    ))
+                  ElevatedButton.icon(
+                    style: AdaptiveButtonStyles.inlinePrimary,
+                    onPressed: () async {
+                      final pendingOrder = _awardPaymentOrders.firstWhere(
+                        (o) =>
+                            o.auctionAwardId == award.id &&
+                            o.isPendingConfirmation,
+                      );
+                      final confirmed = await showManualPaymentConfirmDialog(
+                        context,
+                        order: pendingOrder,
+                      );
+                      if (confirmed != null && mounted) {
+                        await _loadAll(keepSelectedId: detail.id);
+                      }
+                    },
+                    icon: const Icon(Icons.verified_outlined, size: 17),
+                    label: const Text('Confirm Counterparty Payment'),
+                  ),
+                if (isOwnerOrAdmin && award.paymentStatus != 'paid')
+                  OutlinedButton(
+                    style: AdaptiveButtonStyles.inlineOutlined,
                     onPressed: () => _openRecordPaymentDialog(award),
                     child: const Text('Record Settlement Payment'),
                   ),
+                OutlinedButton.icon(
+                  style: AdaptiveButtonStyles.inlineOutlined,
+                  onPressed: () async {
+                    try {
+                      final receipt = await PaymentService.instance
+                          .issueAuctionPaymentReceipt(award.id);
+                      if (!mounted) return;
+                      await showDigitalReceiptDialog(context, receipt);
+                    } on PaymentApiException catch (e) {
+                      _showSnack(e.message, isError: true);
+                    }
+                  },
+                  icon: const Icon(Icons.receipt_long_outlined, size: 16),
+                  label: const Text('Payment Receipt'),
+                ),
                 if (award.recyclerUserId == _currentUser?.id &&
                     award.fulfillmentStatus != 'weighed_and_received' &&
                     award.fulfillmentStatus != 'completed')

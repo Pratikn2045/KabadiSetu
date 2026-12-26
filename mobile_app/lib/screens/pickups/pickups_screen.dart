@@ -8,15 +8,20 @@ import '../../core/utils/page_transitions.dart';
 import '../../models/ecosystem_models.dart';
 import '../../models/listing_model.dart';
 import '../../models/location_model.dart';
+import '../../models/payment_receipt_models.dart';
 import '../../models/route_trip_models.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
 import '../../services/listing_service.dart';
+import '../../services/payment_service.dart';
 import '../../services/route_trip_service.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/maps/kabadi_map_view.dart';
+import '../../widgets/payments/payment_settlement_dialog.dart';
+import '../../widgets/payments/payment_status_badge.dart';
+import '../../widgets/payments/receipt_viewer_sheet.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
@@ -25,11 +30,13 @@ import '../scrap_dna/scrap_dna_screen.dart';
 class PickupsScreen extends StatefulWidget {
   final EcosystemService? ecosystemService;
   final RouteTripService? routeTripService;
+  final PaymentService? paymentService;
 
   const PickupsScreen({
     super.key,
     this.ecosystemService,
     this.routeTripService,
+    this.paymentService,
   });
 
   @override
@@ -50,8 +57,12 @@ class _PickupsScreenState extends State<PickupsScreen> {
   RouteTripService get _routeTripService =>
       widget.routeTripService ?? RouteTripService.instance;
 
+  PaymentService get _paymentService =>
+      widget.paymentService ?? PaymentService.instance;
+
   List<PickupRequestModel> _pickups = [];
   List<TransactionModel> _transactions = [];
+  List<PaymentOrderModel> _paymentOrders = [];
   final Set<String> _busyPickupIds = {};
   bool _isLoading = false;
   String? _error;
@@ -73,11 +84,13 @@ class _PickupsScreenState extends State<PickupsScreen> {
       final results = await Future.wait([
         _service.fetchPickups(),
         _service.fetchTransactions(),
+        _paymentService.listMyOrders().catchError((_) => <PaymentOrderModel>[]),
       ]);
       if (!mounted) return;
       setState(() {
         _pickups = results[0] as List<PickupRequestModel>;
         _transactions = results[1] as List<TransactionModel>;
+        _paymentOrders = results[2] as List<PaymentOrderModel>;
         _isLoading = false;
       });
     } on EcosystemException catch (e) {
@@ -306,6 +319,70 @@ class _PickupsScreenState extends State<PickupsScreen> {
           pickup.id,
           scheduledFor: scheduledSlot,
         ),
+      );
+    }
+  }
+
+  PaymentOrderModel? _latestOrderForTx(String? txId) {
+    if (txId == null) return null;
+    for (final o in _paymentOrders) {
+      if (o.transactionId == txId) return o;
+    }
+    return null;
+  }
+
+  Future<void> _initiateHouseholdPayment(
+    PickupRequestModel p,
+    TransactionModel tx,
+  ) async {
+    final res = await showPaymentSettlementDialog(
+      context,
+      settlementType: 'pickup_transaction',
+      transactionId: tx.id,
+      payerLabel: 'Collector (Payer)',
+      payeeLabel: 'Household (Payee)',
+      maxAmountInr: tx.totalAmountInr,
+      allowPartialAmount: false,
+      paymentService: _paymentService,
+    );
+    if (res != null && mounted) {
+      await _loadAll();
+    }
+  }
+
+  Future<void> _confirmManualReceiptDialog(PaymentOrderModel order) async {
+    final res = await showManualPaymentConfirmDialog(
+      context,
+      order: order,
+      paymentService: _paymentService,
+    );
+    if (res != null && mounted) {
+      await _loadAll();
+    }
+  }
+
+  Future<void> _openPickupReceiptsSheet(PickupRequestModel p) async {
+    try {
+      final DigitalReceiptModel receipt;
+      if (p.transaction != null) {
+        receipt = await _paymentService.issueTransactionPaymentReceipt(
+          p.transaction!.id,
+        );
+      } else if (p.actualWeightKg != null) {
+        receipt = await _paymentService.issueWeighmentReceipt(p.id);
+      } else {
+        receipt = await _paymentService.issuePickupReceipt(p.id);
+      }
+      if (!mounted) return;
+      await showDigitalReceiptDialog(
+        context,
+        receipt,
+        paymentService: _paymentService,
+      );
+    } on PaymentApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
       );
     }
   }
@@ -577,6 +654,24 @@ class _PickupsScreenState extends State<PickupsScreen> {
                                               fontWeight: FontWeight.w600,
                                             ),
                                           ),
+                                        if (p.transaction != null) ...[
+                                          const SizedBox(height: 6),
+                                          const Text(
+                                            'Direction: Collector → Household',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.textSecondary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          PaymentStatusBadge(
+                                            status: _latestOrderForTx(p.transaction!.id)?.paymentStatus ??
+                                                p.transaction!.paymentStatus,
+                                            signatureStatus: _latestOrderForTx(p.transaction!.id)
+                                                ?.signatureVerificationStatus,
+                                          ),
+                                        ],
                                         if (p.status == 'collected' &&
                                             !p.householdHandoverConfirmed)
                                         Text(
@@ -749,6 +844,39 @@ class _PickupsScreenState extends State<PickupsScreen> {
                                                 size: 16,
                                               ),
                                               label: const Text('ScrapDNA'),
+                                            ),
+                                          if (p.transaction != null &&
+                                              (isCollector || user?.role == UserRole.admin) &&
+                                              p.transaction!.paymentStatus.toLowerCase() != 'confirmed' &&
+                                              !(_latestOrderForTx(p.transaction!.id)?.isFinalized ?? false) &&
+                                              !(_latestOrderForTx(p.transaction!.id)?.isPendingConfirmation ?? false))
+                                            ElevatedButton.icon(
+                                              style: AdaptiveButtonStyles.inlinePrimary,
+                                              onPressed: () => _initiateHouseholdPayment(
+                                                p,
+                                                p.transaction!,
+                                              ),
+                                              icon: const Icon(Icons.payments_outlined, size: 16),
+                                              label: const Text('Pay Household'),
+                                            ),
+                                          if (p.transaction != null &&
+                                              (isHouseholdOwner || user?.role == UserRole.admin) &&
+                                              _latestOrderForTx(p.transaction!.id)?.isPendingConfirmation == true)
+                                            ElevatedButton.icon(
+                                              style: AdaptiveButtonStyles.inlinePrimary,
+                                              onPressed: () => _confirmManualReceiptDialog(
+                                                _latestOrderForTx(p.transaction!.id)!,
+                                              ),
+                                              icon: const Icon(Icons.verified_outlined, size: 16),
+                                              label: const Text('Confirm Payment Receipt'),
+                                            ),
+                                          if (p.status != 'cancelled' &&
+                                              p.status != 'rejected')
+                                            OutlinedButton.icon(
+                                              style: AdaptiveButtonStyles.inlineOutlined,
+                                              onPressed: () => _openPickupReceiptsSheet(p),
+                                              icon: const Icon(Icons.receipt_long_outlined, size: 16),
+                                              label: const Text('Receipt'),
                                             ),
                                           if ((isHouseholdOwner ||
                                                   user?.role ==

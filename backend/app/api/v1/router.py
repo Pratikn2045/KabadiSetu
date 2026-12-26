@@ -16,7 +16,9 @@ from app.api.v1.endpoints import (
     negotiation,
     notifications,
     offers,
+    payments,
     pickups,
+    receipts,
     recyclers,
     routes,
     scrap_dna,
@@ -83,5 +85,15 @@ api_router.include_router(
     trips.router,
     prefix="/trips",
     tags=["Active Trip GPS Tracking"],
+)
+api_router.include_router(
+    payments.router,
+    prefix="/payments",
+    tags=["Direct Payments & Settlement"],
+)
+api_router.include_router(
+    receipts.router,
+    prefix="/receipts",
+    tags=["Digital Receipts"],
 )
 

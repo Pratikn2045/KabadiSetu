@@ -122,6 +122,15 @@ class Settings(BaseSettings):
     TRIP_GPS_RETENTION_HOURS: int = Field(default=24, ge=1, le=720)
     TRIP_APPROACHING_THRESHOLD_KM: float = Field(default=1.5, gt=0.1, le=25.0)
 
+    # Direct Payment Gateway & Digital Receipts (Phase C — secrets stay server-side only)
+    PAYMENT_PROVIDER_MODE: str = "sandbox"  # sandbox | razorpay_route
+    PAYMENT_SANDBOX_SIGNING_SECRET: str = ""
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+    RAZORPAY_WEBHOOK_SECRET: str = ""
+    RAZORPAY_ROUTE_ENABLED: bool = False
+    RECEIPT_HMAC_SECRET: str = ""
+
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def _normalize_db_url(cls, value: str) -> str:
@@ -177,6 +186,17 @@ class Settings(BaseSettings):
                     "Production mode cannot use wildcard '*' or empty BACKEND_CORS_ORIGINS. "
                     "Configure explicit allowed HTTPS frontend origins."
                 )
+            if self.PAYMENT_PROVIDER_MODE.strip().lower() == "razorpay_route":
+                if (
+                    not self.RAZORPAY_KEY_ID.strip()
+                    or not self.RAZORPAY_KEY_SECRET.strip()
+                    or not self.RAZORPAY_WEBHOOK_SECRET.strip()
+                    or not self.RAZORPAY_ROUTE_ENABLED
+                ):
+                    raise ValueError(
+                        "Production Razorpay Route mode requires RAZORPAY_KEY_ID, "
+                        "RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET, and RAZORPAY_ROUTE_ENABLED=true."
+                    )
         return self
 
 

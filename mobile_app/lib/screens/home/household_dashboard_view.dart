@@ -13,6 +13,7 @@ import '../../services/listing_service.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/notifications/notification_badge_button.dart';
+import '../../widgets/payments/receipt_viewer_sheet.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
 import '../listings/waste_listings_screen.dart';
@@ -816,6 +817,13 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
               icon: Icons.timeline_rounded,
               color: const Color(0xFF1B5E20),
               onTap: () => _pushAndRefresh(const HouseholdHistoryScreen()),
+            ),
+            _HouseholdActionTile(
+              title: 'Digital Receipts',
+              description: 'Immutable pickup, weighment, estimate & payment receipts',
+              icon: Icons.receipt_long_rounded,
+              color: AppColors.primaryDark,
+              onTap: () => _pushAndRefresh(const DigitalReceiptsScreen()),
             ),
           ],
         ),
