@@ -18,7 +18,9 @@ from app.api.v1.endpoints import (
     offers,
     pickups,
     recyclers,
+    routes,
     scrap_dna,
+    trips,
     valuation,
     vision,
     waste,
@@ -71,5 +73,15 @@ api_router.include_router(
     notifications.router,
     prefix="/notifications",
     tags=["Notifications"],
+)
+api_router.include_router(
+    routes.router,
+    prefix="/routes",
+    tags=["Collector Route Optimization"],
+)
+api_router.include_router(
+    trips.router,
+    prefix="/trips",
+    tags=["Active Trip GPS Tracking"],
 )
 

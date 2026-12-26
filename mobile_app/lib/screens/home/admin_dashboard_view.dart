@@ -6,10 +6,12 @@ import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/ecosystem_models.dart';
 import '../../models/listing_model.dart';
+import '../../models/route_trip_models.dart';
 import '../../models/user_model.dart';
 import '../../models/worker_welfare_models.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
+import '../../services/route_trip_service.dart';
 import '../../services/worker_welfare_service.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
@@ -47,6 +49,7 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
   List<WasteListingModel> _listings = const [];
   List<AuditLogModel> _auditLogs = const [];
   ProgrammeAnalyticsModel? _programmeStats;
+  AdminTripsOverviewModel? _tripsOverview;
 
   bool _isLoading = false;
   String? _loadError;
@@ -97,6 +100,10 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
         .fetchAdminAnalytics()
         .then<ProgrammeAnalyticsModel?>((v) => v)
         .catchError((_) => null);
+    final tripsFuture = RouteTripService.instance
+        .fetchAdminTripsOverview()
+        .then<AdminTripsOverviewModel?>((v) => v)
+        .catchError((_) => null);
 
     final results = await Future.wait<dynamic>([
       overviewFuture,
@@ -105,6 +112,7 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
       listingsFuture,
       logsFuture,
       progFuture,
+      tripsFuture,
     ]);
 
     if (!mounted) return;
@@ -115,6 +123,7 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
       _listings = results[3] as List<WasteListingModel>;
       _auditLogs = results[4] as List<AuditLogModel>;
       _programmeStats = results[5] as ProgrammeAnalyticsModel?;
+      _tripsOverview = results[6] as AdminTripsOverviewModel?;
       _loadError = analyticsError;
       _isLoading = false;
     });
@@ -232,6 +241,8 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                             children: [
                               _buildPendingRecyclersCard(),
                               const SizedBox(height: 16),
+                              _buildActiveTripsCard(),
+                              const SizedBox(height: 16),
                               _buildAuditFeedCard(),
                             ],
                           ),
@@ -245,6 +256,8 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                   _buildModulesGrid(columns: isTablet ? 2 : 1),
                   const SizedBox(height: 16),
                   _buildProgrammeSnapshotCard(),
+                  const SizedBox(height: 16),
+                  _buildActiveTripsCard(),
                   const SizedBox(height: 16),
                   _buildAuditFeedCard(),
                 ],
@@ -874,6 +887,97 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
                     ),
                   ),
                 ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActiveTripsCard() {
+    final trips = _tripsOverview;
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.route_rounded, color: AppColors.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Active Collector Trips',
+                  style: TextStyle(
+                    fontSize: AppTypography.of(context).cardHeading,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () =>
+                    _pushAndRefresh(const AdminDashboardScreen()),
+                child: const Text('Pickups Tab'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (trips == null)
+            Text(
+              'Operational trip telemetry unavailable right now.',
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: AppTypography.of(context).secondary,
+              ),
+            )
+          else ...[
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                _MiniStatChip(
+                  label: 'Active',
+                  value: '${trips.activeTripCount}',
+                ),
+                _MiniStatChip(
+                  label: 'Paused',
+                  value: '${trips.pausedTripCount}',
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (trips.trips.isEmpty)
+              Text(
+                'No active or paused collector trips right now.',
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: AppTypography.of(context).secondary,
+                ),
+              )
+            else
+              ...trips.trips.take(4).map(
+                (t) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.local_shipping_outlined,
+                        size: 16,
+                        color: AppColors.primaryDark,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${t.collectorName} • ${t.routeTitle ?? 'Daily Route'} '
+                          '(${t.completedStops}/${t.totalStops} stops • ${t.status.toUpperCase()})',
+                          style: TextStyle(
+                            fontSize: AppTypography.of(context).secondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     );

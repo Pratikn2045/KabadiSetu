@@ -61,7 +61,18 @@ class MapLocationMarker extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Icon(icon, color: Colors.white, size: 19),
+              child: data.sequenceNumber != null
+                  ? Center(
+                      child: Text(
+                        '${data.sequenceNumber}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    )
+                  : Icon(icon, color: Colors.white, size: 19),
             ),
           ),
         ),

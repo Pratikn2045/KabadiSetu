@@ -35,6 +35,12 @@ from app.models.pickup import (
 )
 from app.models.pricing import MarketPrice, Material
 from app.models.recycler import RecyclerBatch, RecyclerProfile
+from app.models.route_trip import (
+    CollectorRoute,
+    CollectorRouteStop,
+    CollectorTrip,
+    TripLocationPoint,
+)
 from app.models.scrap_dna import (
     ScrapDnaEvent,
     ScrapDnaEvidence,
@@ -74,6 +80,9 @@ __all__ = [
     "CollectorGroupMember",
     "CollectorInventoryItem",
     "CollectorLedgerEntry",
+    "CollectorRoute",
+    "CollectorRouteStop",
+    "CollectorTrip",
     "CollectorVoiceSyncOp",
     "GroupInitiativeAttendance",
     "GroupWorkerInitiative",
@@ -105,6 +114,7 @@ __all__ = [
     "TrainingEnrollment",
     "TrainingLesson",
     "TransactionRecord",
+    "TripLocationPoint",
     "User",
     "UserNotification",
     "UserRole",

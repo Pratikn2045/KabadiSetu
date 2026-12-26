@@ -71,6 +71,7 @@ class KabadiMapMarkerData {
   final double? approxLongitude;
   final String locationPrecision;
   final double? distanceKm;
+  final int? sequenceNumber;
 
   const KabadiMapMarkerData({
     required this.id,
@@ -83,6 +84,7 @@ class KabadiMapMarkerData {
     this.approxLongitude,
     this.locationPrecision = 'none',
     this.distanceKm,
+    this.sequenceNumber,
   });
 
   bool get isApproximate =>

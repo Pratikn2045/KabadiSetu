@@ -17,6 +17,7 @@ import '../admin/admin_dashboard_screen.dart';
 import '../auctions/auctions_screen.dart';
 import '../collector_business/collector_business_screen.dart';
 import '../collector_pooling/collector_pooling_screen.dart';
+import '../collector_routes/collector_route_screen.dart';
 import '../listings/waste_listings_screen.dart';
 import '../negotiation/negotiation_screen.dart';
 import '../pickups/pickups_screen.dart';
@@ -144,6 +145,19 @@ class _HomeScreenState extends State<HomeScreen> {
             .push(PageTransitions.slideFadeRoute(const NegotiationScreen())),
       ),
     ];
+
+    if (user?.role == UserRole.kabadiwala) {
+      shortcuts.add(
+        AdaptiveWorkspaceShortcut(
+          label: 'Route Planner & Active Trip',
+          icon: Icons.route_outlined,
+          color: AppColors.primaryDark,
+          onTap: () => Navigator.of(context).push(
+            PageTransitions.slideFadeRoute(const CollectorRouteScreen()),
+          ),
+        ),
+      );
+    }
 
     if (user?.role == UserRole.kabadiwala || user?.role == UserRole.admin) {
       shortcuts.addAll([

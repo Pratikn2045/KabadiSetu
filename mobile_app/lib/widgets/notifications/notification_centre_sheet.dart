@@ -9,6 +9,7 @@ import '../../providers/notification_provider.dart';
 import '../../screens/admin/admin_dashboard_screen.dart';
 import '../../screens/auctions/auctions_screen.dart';
 import '../../screens/collector_business/collector_business_screen.dart';
+import '../../screens/collector_routes/collector_route_screen.dart';
 import '../../screens/kabadi_ai/kabadi_ai_screen.dart';
 import '../../screens/listings/waste_listings_screen.dart';
 import '../../screens/pickups/pickups_screen.dart';
@@ -27,7 +28,13 @@ class NotificationNavigator {
     final resType = (item.resourceType ?? '').trim().toLowerCase();
     final eventType = item.eventType.trim().toLowerCase();
 
-    if (resType == 'pickup_request' || eventType.startsWith('pickup.')) {
+    if (resType == 'collector_route' || eventType.startsWith('route.')) {
+      if (currentRole == UserRole.kabadiwala) {
+        return const CollectorRouteScreen();
+      }
+      return const PickupsScreen();
+    }
+    if (resType == 'pickup_request' || eventType.startsWith('pickup.') || eventType.startsWith('trip.')) {
       return const PickupsScreen();
     }
     if (resType == 'pickup_offer' ||

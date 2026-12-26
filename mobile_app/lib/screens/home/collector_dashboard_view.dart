@@ -23,6 +23,7 @@ import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
 import '../collector_business/collector_business_screen.dart';
 import '../collector_pooling/collector_pooling_screen.dart';
+import '../collector_routes/collector_route_screen.dart';
 import '../kabadi_ai/kabadi_ai_screen.dart';
 import '../listings/waste_listings_screen.dart';
 import '../negotiation/negotiation_screen.dart';
@@ -580,6 +581,14 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
 
   Widget _buildWorkspacesGrid({required int columns}) {
     final modules = [
+      _CollectorModuleItem(
+        title: 'Route Planner & Active Trip',
+        subtitle:
+            'Optimize pickup stop order, track active trip GPS, and mark arrivals',
+        icon: Icons.route_outlined,
+        color: AppColors.primaryDark,
+        onTap: () => _pushAndRefresh(const CollectorRouteScreen()),
+      ),
       _CollectorModuleItem(
         title: 'Collector Business Hub',
         subtitle: 'Stock lots, purchase & sales ledger, customers, and daily cashbook',

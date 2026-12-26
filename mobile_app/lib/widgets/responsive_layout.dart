@@ -366,8 +366,8 @@ class _ResponsiveDialogState extends State<ResponsiveDialog> {
             color: AppColors.textPrimary,
           ),
         ),
-        content: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: boundedWidth),
+        content: SizedBox(
+          width: boundedWidth,
           child: SingleChildScrollView(child: widget.content),
         ),
         actions: widget.actions,

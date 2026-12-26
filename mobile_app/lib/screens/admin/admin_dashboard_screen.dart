@@ -6,9 +6,11 @@ import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/ecosystem_models.dart';
 import '../../models/listing_model.dart';
+import '../../models/route_trip_models.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
+import '../../services/route_trip_service.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/notifications/notification_badge_button.dart';
@@ -20,8 +22,13 @@ import 'admin_worker_programme_tab.dart';
 /// Admin-only Governance Workspace for Users, Recyclers, Materials/Rates, Moderation & Analytics.
 class AdminDashboardScreen extends StatefulWidget {
   final EcosystemService? ecosystemService;
+  final RouteTripService? routeTripService;
 
-  const AdminDashboardScreen({super.key, this.ecosystemService});
+  const AdminDashboardScreen({
+    super.key,
+    this.ecosystemService,
+    this.routeTripService,
+  });
 
   @override
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
@@ -30,6 +37,9 @@ class AdminDashboardScreen extends StatefulWidget {
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   EcosystemService get _service =>
       widget.ecosystemService ?? EcosystemService.instance;
+
+  RouteTripService get _routeTripService =>
+      widget.routeTripService ?? RouteTripService.instance;
 
   final _userSearchCtrl = TextEditingController();
   final _listingSearchCtrl = TextEditingController();
@@ -47,6 +57,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<TransactionModel> _transactions = [];
   List<PickupRequestModel> _pickups = [];
   List<AuditLogModel> _auditLogs = [];
+  AdminTripsOverviewModel? _tripsOverview;
 
   @override
   void initState() {
@@ -111,6 +122,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _service.fetchAdminTransactions(),
         _service.fetchPickups().catchError((_) => <PickupRequestModel>[]),
         _service.fetchAdminAuditLogs().catchError((_) => <AuditLogModel>[]),
+        _routeTripService
+            .fetchAdminTripsOverview()
+            .then<AdminTripsOverviewModel?>((v) => v)
+            .catchError((_) => null),
       ]);
       if (!mounted) return;
       setState(() {
@@ -122,6 +137,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _transactions = results[5] as List<TransactionModel>;
         _pickups = results[6] as List<PickupRequestModel>;
         _auditLogs = results[7] as List<AuditLogModel>;
+        _tripsOverview = results[8] as AdminTripsOverviewModel?;
         _isLoading = false;
       });
     } on EcosystemException catch (e) {
@@ -1197,20 +1213,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildPickupsTab() {
-    if (_pickups.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: _loadDashboardData,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: const [
-            Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(child: Text('No platform pickups recorded yet.')),
-            ),
-          ],
-        ),
-      );
-    }
+    final trips = _tripsOverview;
     return RefreshIndicator(
       onRefresh: _loadDashboardData,
       child: ListView(
@@ -1222,29 +1225,72 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           AppConstants.floatingOverlayBottomClearance,
         ),
         children: [
-          ResponsivePageContainer(
-            child: ResponsiveGrid(
-              mobileColumns: 1,
-              tabletColumns: 2,
-              desktopColumns: 3,
-              children: _pickups
-                  .map(
-                    (p) => Card(
-                      child: ListTile(
-                        title: Text(
-                          '${p.listingTitle ?? p.listingCategory ?? p.listingId} • ${p.status}',
-                        ),
-                        subtitle: Text(
-                          'Weight: ${p.actualWeightKg?.toStringAsFixed(1) ?? 'Pending'} kg • '
-                          'Payout: ${p.totalPayoutInr != null ? 'INR ${p.totalPayoutInr!.toStringAsFixed(2)}' : 'Pending'}',
-                        ),
-                        trailing: Text('${p.statusHistory.length} steps'),
+          if (trips != null)
+            ResponsivePageContainer(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: AppCard(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Active Collector Trips (Operational Overview)',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800),
                       ),
-                    ),
-                  )
-                  .toList(),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Active trips: ${trips.activeTripCount} • Paused trips: ${trips.pausedTripCount}',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                      if (trips.trips.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        ...trips.trips.map(
+                          (t) => Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Text(
+                              '• ${t.collectorName} — ${t.routeTitle ?? 'Daily Route'} '
+                              '(${t.completedStops}/${t.totalStops} stops • ${t.status.toUpperCase()})',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
+          if (_pickups.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: Text('No platform pickups recorded yet.')),
+            )
+          else
+            ResponsivePageContainer(
+              child: ResponsiveGrid(
+                mobileColumns: 1,
+                tabletColumns: 2,
+                desktopColumns: 3,
+                children: _pickups
+                    .map(
+                      (p) => Card(
+                        child: ListTile(
+                          title: Text(
+                            '${p.listingTitle ?? p.listingCategory ?? p.listingId} • ${p.status}',
+                          ),
+                          subtitle: Text(
+                            'Weight: ${p.actualWeightKg?.toStringAsFixed(1) ?? 'Pending'} kg • '
+                            'Payout: ${p.totalPayoutInr != null ? 'INR ${p.totalPayoutInr!.toStringAsFixed(2)}' : 'Pending'}',
+                          ),
+                          trailing: Text('${p.statusHistory.length} steps'),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
         ],
       ),
     );

@@ -117,6 +117,11 @@ class Settings(BaseSettings):
         "certified carbon credits."
     )
 
+    # Bounded Active-Trip GPS Retention Policy (Phase B)
+    TRIP_GPS_MAX_POINTS_PER_TRIP: int = Field(default=200, ge=10, le=5000)
+    TRIP_GPS_RETENTION_HOURS: int = Field(default=24, ge=1, le=720)
+    TRIP_APPROACHING_THRESHOLD_KM: float = Field(default=1.5, gt=0.1, le=25.0)
+
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def _normalize_db_url(cls, value: str) -> str:

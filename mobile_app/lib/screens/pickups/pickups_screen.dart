@@ -7,10 +7,13 @@ import '../../core/theme/app_typography.dart';
 import '../../core/utils/page_transitions.dart';
 import '../../models/ecosystem_models.dart';
 import '../../models/listing_model.dart';
+import '../../models/location_model.dart';
+import '../../models/route_trip_models.dart';
 import '../../models/user_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/ecosystem_service.dart';
 import '../../services/listing_service.dart';
+import '../../services/route_trip_service.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/maps/kabadi_map_view.dart';
@@ -21,8 +24,13 @@ import '../scrap_dna/scrap_dna_screen.dart';
 /// Full pickup lifecycle state machine, handover verification & settlements screen.
 class PickupsScreen extends StatefulWidget {
   final EcosystemService? ecosystemService;
+  final RouteTripService? routeTripService;
 
-  const PickupsScreen({super.key, this.ecosystemService});
+  const PickupsScreen({
+    super.key,
+    this.ecosystemService,
+    this.routeTripService,
+  });
 
   @override
   State<PickupsScreen> createState() => _PickupsScreenState();
@@ -38,6 +46,9 @@ class _PickupsScreenState extends State<PickupsScreen> {
 
   EcosystemService get _service =>
       widget.ecosystemService ?? EcosystemService.instance;
+
+  RouteTripService get _routeTripService =>
+      widget.routeTripService ?? RouteTripService.instance;
 
   List<PickupRequestModel> _pickups = [];
   List<TransactionModel> _transactions = [];
@@ -146,6 +157,117 @@ class _PickupsScreenState extends State<PickupsScreen> {
             child: const Text('Close'),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _openTripTrackingDialog(PickupRequestModel pickup) async {
+    Future<HouseholdPickupTrackingModel> futureTracking = _routeTripService
+        .fetchHouseholdPickupTracking(pickup.id);
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => ResponsiveDialog(
+          title: 'Live Collector Trip Status',
+          maxWidth: 620,
+          content: FutureBuilder<HouseholdPickupTrackingModel>(
+            future: futureTracking,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const SizedBox(
+                  height: 160,
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (snapshot.hasError) {
+                return Text(
+                  'Unable to load trip status: ${snapshot.error}',
+                  style: const TextStyle(color: AppColors.error),
+                );
+              }
+              final tracking = snapshot.data;
+              if (tracking == null) {
+                return const Text('Trip status is currently unavailable.');
+              }
+              final marker = tracking.toApproxMapMarkerData();
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Chip(
+                        label: Text(
+                          tracking.trackingStatus.toUpperCase(),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        backgroundColor: tracking.trackingStatus == 'approaching'
+                            ? AppColors.warning.withValues(alpha: 0.16)
+                            : AppColors.primary.withValues(alpha: 0.12),
+                      ),
+                      if (tracking.approxDistanceKm != null)
+                        Text(
+                          '~${tracking.approxDistanceKm!.toStringAsFixed(1)} km away',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    tracking.lastUpdatedAt != null
+                        ? 'Last updated: ${tracking.lastUpdatedAt!.toLocal()}'
+                        : 'Collector has not started an active GPS trip for this pickup yet.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.divider),
+                    ),
+                    child: Text(
+                      tracking.privacyNote,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  if (marker != null) ...[
+                    const SizedBox(height: 12),
+                    KabadiMapView(
+                      height: 240,
+                      markers: <KabadiMapMarkerData>[marker],
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+          actions: [
+            TextButton.icon(
+              onPressed: () {
+                setDialogState(() {
+                  futureTracking = _routeTripService
+                      .fetchHouseholdPickupTracking(pickup.id);
+                });
+              },
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Refresh Status'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -587,6 +709,24 @@ class _PickupsScreenState extends State<PickupsScreen> {
                                               ),
                                               label: const Text(
                                                 'Pickup Location',
+                                              ),
+                                            ),
+                                          if ((isHouseholdOwner ||
+                                                  user?.role ==
+                                                      UserRole.admin) &&
+                                              p.status != 'cancelled' &&
+                                              p.status != 'rejected')
+                                            OutlinedButton.icon(
+                                              style: AdaptiveButtonStyles
+                                                  .inlineOutlined,
+                                              onPressed: () =>
+                                                  _openTripTrackingDialog(p),
+                                              icon: const Icon(
+                                                Icons.near_me_outlined,
+                                                size: 16,
+                                              ),
+                                              label: const Text(
+                                                'Live Trip Status',
                                               ),
                                             ),
                                           if (p.status != 'cancelled' &&
