@@ -24,6 +24,7 @@ import '../../widgets/payments/payment_status_badge.dart';
 import '../../widgets/payments/receipt_viewer_sheet.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
+import '../disputes/dispute_centre_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
 
 /// Full pickup lifecycle state machine, handover verification & settlements screen.
@@ -877,6 +878,26 @@ class _PickupsScreenState extends State<PickupsScreen> {
                                               onPressed: () => _openPickupReceiptsSheet(p),
                                               icon: const Icon(Icons.receipt_long_outlined, size: 16),
                                               label: const Text('Receipt'),
+                                            ),
+                                          if (isHouseholdOwner ||
+                                              isCollector ||
+                                              user?.role == UserRole.admin)
+                                            OutlinedButton.icon(
+                                              style: AdaptiveButtonStyles.inlineOutlined,
+                                              onPressed: () => showCreateDisputeDialog(
+                                                context,
+                                                subjectType: p.transaction != null
+                                                    ? 'transaction'
+                                                    : 'pickup',
+                                                subjectId: p.transaction?.id ?? p.id,
+                                                prefillTitle:
+                                                    'Issue on pickup ${p.listingTitle ?? shortId}',
+                                              ),
+                                              icon: const Icon(
+                                                Icons.report_problem_outlined,
+                                                size: 16,
+                                              ),
+                                              label: const Text('Report Issue'),
                                             ),
                                           if ((isHouseholdOwner ||
                                                   user?.role ==

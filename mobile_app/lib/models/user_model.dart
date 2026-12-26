@@ -85,6 +85,7 @@ class UserModel {
   final bool mfaEnabled;
   final bool isActive;
   final bool isVerified;
+  final DateTime? onboardingCompletedAt;
   final AuthSessionType sessionType;
 
   const UserModel({
@@ -104,6 +105,7 @@ class UserModel {
     this.mfaEnabled = false,
     this.isActive = true,
     this.isVerified = false,
+    this.onboardingCompletedAt,
     this.sessionType = AuthSessionType.authenticated,
   });
 
@@ -143,6 +145,9 @@ class UserModel {
       mfaEnabled: (json['mfa_enabled'] as bool?) ?? false,
       isActive: (json['is_active'] as bool?) ?? true,
       isVerified: (json['is_verified'] as bool?) ?? false,
+      onboardingCompletedAt: json['onboarding_completed_at'] != null
+          ? DateTime.tryParse(json['onboarding_completed_at'].toString())
+          : null,
       sessionType: AuthSessionType.authenticated,
     );
   }
@@ -164,6 +169,8 @@ class UserModel {
       'mfa_enabled': mfaEnabled,
       'is_active': isActive,
       'is_verified': isVerified,
+      if (onboardingCompletedAt != null)
+        'onboarding_completed_at': onboardingCompletedAt!.toIso8601String(),
     };
   }
 }

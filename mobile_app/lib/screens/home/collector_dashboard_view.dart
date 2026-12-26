@@ -25,9 +25,11 @@ import '../auctions/auctions_screen.dart';
 import '../collector_business/collector_business_screen.dart';
 import '../collector_pooling/collector_pooling_screen.dart';
 import '../collector_routes/collector_route_screen.dart';
+import '../disputes/dispute_centre_screen.dart';
 import '../kabadi_ai/kabadi_ai_screen.dart';
 import '../listings/waste_listings_screen.dart';
 import '../negotiation/negotiation_screen.dart';
+import '../onboarding/role_onboarding_screen.dart';
 import '../pickups/pickups_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
 import '../valuation/valuation_screen.dart';
@@ -656,6 +658,20 @@ class _CollectorDashboardViewState extends State<CollectorDashboardView> {
         icon: Icons.receipt_long_rounded,
         color: AppColors.primaryDark,
         onTap: () => _pushAndRefresh(const DigitalReceiptsScreen()),
+      ),
+      _CollectorModuleItem(
+        title: 'Complaint & Dispute Centre',
+        subtitle: 'Raise household or recycler payment, weight & auction disputes',
+        icon: Icons.report_problem_outlined,
+        color: AppColors.error,
+        onTap: () => _pushAndRefresh(const DisputeCentreScreen()),
+      ),
+      _CollectorModuleItem(
+        title: 'Collector Walkthrough',
+        subtitle: 'Interactive 15-step Collector livelihood & pooling checklist',
+        icon: Icons.checklist_rtl_rounded,
+        color: const Color(0xFF2E7D32),
+        onTap: () => _pushAndRefresh(const RoleOnboardingScreen()),
       ),
     ];
 

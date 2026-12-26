@@ -8,6 +8,7 @@ from app.api.v1.endpoints import (
     auth,
     collector_business,
     collector_pooling,
+    disputes,
     health,
     kabadi_ai,
     listings,
@@ -95,5 +96,10 @@ api_router.include_router(
     receipts.router,
     prefix="/receipts",
     tags=["Digital Receipts"],
+)
+api_router.include_router(
+    disputes.router,
+    prefix="/disputes",
+    tags=["Complaint & Dispute Centre"],
 )
 

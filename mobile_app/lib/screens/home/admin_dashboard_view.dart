@@ -20,6 +20,8 @@ import '../../widgets/responsive_layout.dart';
 import '../admin/admin_dashboard_screen.dart';
 import '../admin/admin_payments_screen.dart';
 import '../auctions/auctions_screen.dart';
+import '../disputes/dispute_centre_screen.dart';
+import '../onboarding/role_onboarding_screen.dart';
 import '../collector_business/collector_business_screen.dart';
 import '../collector_pooling/collector_pooling_screen.dart';
 import '../listings/waste_listings_screen.dart';
@@ -592,6 +594,20 @@ class _AdminDashboardViewState extends State<AdminDashboardView> {
         icon: Icons.payments_outlined,
         color: AppColors.primaryDark,
         onTap: () => _pushAndRefresh(const AdminPaymentsScreen()),
+      ),
+      _AdminModuleItem(
+        title: 'Complaint & Dispute Resolution',
+        subtitle: 'Triage dispute queues, inspect evidence, internal notes & decisions',
+        icon: Icons.report_problem_outlined,
+        color: AppColors.error,
+        onTap: () => _pushAndRefresh(const DisputeCentreScreen()),
+      ),
+      _AdminModuleItem(
+        title: 'Admin Governance Walkthrough',
+        subtitle: 'Review role-specific platform oversight & audit checklist',
+        icon: Icons.checklist_rtl_rounded,
+        color: const Color(0xFF2E7D32),
+        onTap: () => _pushAndRefresh(const RoleOnboardingScreen()),
       ),
     ];
 

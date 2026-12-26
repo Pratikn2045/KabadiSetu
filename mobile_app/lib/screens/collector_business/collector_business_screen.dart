@@ -11,6 +11,7 @@ import '../../services/ecosystem_service.dart';
 import '../../widgets/animated_primitives.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/responsive_layout.dart';
+import '../disputes/dispute_centre_screen.dart';
 import '../kabadi_ai/kabadi_ai_screen.dart';
 
 /// Collector Business Management Workspace (Phase 1 Differentiator).
@@ -721,6 +722,17 @@ class _CollectorBusinessScreenState extends State<CollectorBusinessScreen> {
           title: const Text('Collector Business Hub'),
           actions: [
             if (isAuthenticated && isCollector) ...[
+              IconButton(
+                tooltip: 'Complaint & Dispute Centre',
+                onPressed: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const DisputeCentreScreen(),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.report_problem_outlined),
+              ),
               IconButton(
                 tooltip: 'Voice Business Assistant',
                 onPressed: () async {

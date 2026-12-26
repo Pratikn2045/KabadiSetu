@@ -16,6 +16,7 @@ import '../../widgets/payments/payment_status_badge.dart';
 import '../../widgets/payments/receipt_viewer_sheet.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
+import '../disputes/dispute_centre_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
 
 /// Role-aware Scrap Auctions Marketplace supporting Individual & Collective Sealed Auctions (Phase 3).
@@ -1784,6 +1785,17 @@ class _AuctionsScreenState extends State<AuctionsScreen>
                   },
                   icon: const Icon(Icons.receipt_long_outlined, size: 16),
                   label: const Text('Payment Receipt'),
+                ),
+                OutlinedButton.icon(
+                  style: AdaptiveButtonStyles.inlineOutlined,
+                  onPressed: () => showCreateDisputeDialog(
+                    context,
+                    subjectType: 'auction_award',
+                    subjectId: award.id,
+                    prefillTitle: 'Dispute on auction ${detail.auctionCode}',
+                  ),
+                  icon: const Icon(Icons.report_problem_outlined, size: 16),
+                  label: const Text('Raise Dispute'),
                 ),
                 if (award.recyclerUserId == _currentUser?.id &&
                     award.fulfillmentStatus != 'weighed_and_received' &&

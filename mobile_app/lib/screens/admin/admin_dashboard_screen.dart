@@ -16,7 +16,9 @@ import '../../widgets/app_card.dart';
 import '../../widgets/notifications/notification_badge_button.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
+import '../disputes/dispute_centre_screen.dart';
 import '../home/home_screen.dart';
+import '../onboarding/role_onboarding_screen.dart';
 import 'admin_payments_screen.dart';
 import 'admin_worker_programme_tab.dart';
 
@@ -350,6 +352,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         appBar: AppBar(
           title: const Text('Admin Governance Workspace'),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.report_problem_outlined),
+              onPressed: () {
+                Navigator.of(context).push(
+                  PageTransitions.slideFadeRoute(const DisputeCentreScreen()),
+                );
+              },
+              tooltip: 'Dispute Resolution Queue',
+            ),
+            IconButton(
+              icon: const Icon(Icons.checklist_rtl_rounded),
+              onPressed: () {
+                Navigator.of(context).push(
+                  PageTransitions.slideFadeRoute(const RoleOnboardingScreen()),
+                );
+              },
+              tooltip: 'Governance Walkthrough',
+            ),
             IconButton(
               icon: const Icon(Icons.payments_outlined),
               onPressed: () {

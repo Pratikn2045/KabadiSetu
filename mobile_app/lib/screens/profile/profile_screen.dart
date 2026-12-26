@@ -10,7 +10,9 @@ import '../../services/auth_service.dart';
 import '../../widgets/maps/location_picker_sheet.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auth/login_screen.dart';
+import '../disputes/dispute_centre_screen.dart';
 import '../onboarding/onboarding_screen.dart';
+import '../onboarding/role_onboarding_screen.dart';
 import '../recyclers/recyclers_screen.dart';
 import '../worker_welfare/worker_hub_screen.dart';
 
@@ -660,6 +662,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ],
                     const Divider(height: 24),
+                    if (!isGuest) ...[
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          PageTransitions.slideFadeRoute(
+                            const DisputeCentreScreen(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.report_problem_outlined),
+                        label: const Text('Complaint & Dispute Centre'),
+                      ),
+                      const SizedBox(height: AppConstants.spacingSm),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          PageTransitions.slideFadeRoute(
+                            const RoleOnboardingScreen(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.checklist_rtl_rounded),
+                        label: const Text('Role Onboarding Walkthrough'),
+                      ),
+                      const SizedBox(height: AppConstants.spacingSm),
+                    ],
                     TextButton.icon(
                       onPressed: () async {
                         await LocalStorage.resetOnboarding();

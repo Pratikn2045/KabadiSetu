@@ -23,6 +23,7 @@ from app.models.collector_pooling import (
     PoolLifecycleEvent,
     ScrapPool,
 )
+from app.models.dispute import DisputeCase, DisputeEvent, DisputeEvidence
 from app.models.listing import ListingStatus, VisionScan, WasteListing
 from app.models.location import SavedLocation
 from app.models.notification import UserNotification
@@ -90,6 +91,9 @@ __all__ = [
     "CollectorTrip",
     "CollectorVoiceSyncOp",
     "DigitalReceipt",
+    "DisputeCase",
+    "DisputeEvent",
+    "DisputeEvidence",
     "GroupInitiativeAttendance",
     "GroupWorkerInitiative",
     "ListingStatus",

@@ -6,6 +6,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
 import '../../models/payment_receipt_models.dart';
+import '../../screens/disputes/dispute_centre_screen.dart';
 import '../../services/payment_service.dart';
 import '../app_card.dart';
 import '../responsive_layout.dart';
@@ -162,6 +163,26 @@ Future<void> showDigitalReceiptDialog(
           },
           icon: const Icon(Icons.print_outlined, size: 17),
           label: const Text('Copy Printable HTML'),
+        ),
+        OutlinedButton.icon(
+          style: AdaptiveButtonStyles.inlineOutlined,
+          onPressed: () async {
+            if (!ctx.mounted) return;
+            await showCreateDisputeDialog(
+              ctx,
+              subjectType: receipt.transactionId != null
+                  ? 'transaction'
+                  : (receipt.auctionAwardId != null
+                        ? 'auction_award'
+                        : (receipt.pickupId != null ? 'pickup' : 'account_platform')),
+              subjectId: receipt.transactionId ??
+                  receipt.auctionAwardId ??
+                  receipt.pickupId,
+              prefillTitle: 'Issue with ${receipt.receiptCode}',
+            );
+          },
+          icon: const Icon(Icons.report_problem_outlined, size: 17),
+          label: const Text('Report Issue'),
         ),
         ElevatedButton(
           style: AdaptiveButtonStyles.inlinePrimary,

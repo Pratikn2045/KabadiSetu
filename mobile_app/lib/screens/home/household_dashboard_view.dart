@@ -16,8 +16,10 @@ import '../../widgets/notifications/notification_badge_button.dart';
 import '../../widgets/payments/receipt_viewer_sheet.dart';
 import '../../widgets/responsive_layout.dart';
 import '../auctions/auctions_screen.dart';
+import '../disputes/dispute_centre_screen.dart';
 import '../listings/waste_listings_screen.dart';
 import '../negotiation/negotiation_screen.dart';
+import '../onboarding/role_onboarding_screen.dart';
 import '../pickups/pickups_screen.dart';
 import '../scrap_dna/scrap_dna_screen.dart';
 import '../valuation/valuation_screen.dart';
@@ -824,6 +826,20 @@ class _HouseholdDashboardViewState extends State<HouseholdDashboardView> {
               icon: Icons.receipt_long_rounded,
               color: AppColors.primaryDark,
               onTap: () => _pushAndRefresh(const DigitalReceiptsScreen()),
+            ),
+            _HouseholdActionTile(
+              title: 'Complaint & Dispute Centre',
+              description: 'Raise weight, rate, pickup, or payment disputes with evidence',
+              icon: Icons.report_problem_outlined,
+              color: AppColors.error,
+              onTap: () => _pushAndRefresh(const DisputeCentreScreen()),
+            ),
+            _HouseholdActionTile(
+              title: 'Household Guide & Checklist',
+              description: 'Step-by-step interactive Household recycling walkthrough',
+              icon: Icons.checklist_rtl_rounded,
+              color: const Color(0xFF2E7D32),
+              onTap: () => _pushAndRefresh(const RoleOnboardingScreen()),
             ),
           ],
         ),

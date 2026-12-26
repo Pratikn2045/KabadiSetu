@@ -18,8 +18,10 @@ import '../auctions/auctions_screen.dart';
 import '../collector_business/collector_business_screen.dart';
 import '../collector_pooling/collector_pooling_screen.dart';
 import '../collector_routes/collector_route_screen.dart';
+import '../disputes/dispute_centre_screen.dart';
 import '../listings/waste_listings_screen.dart';
 import '../negotiation/negotiation_screen.dart';
+import '../onboarding/role_onboarding_screen.dart';
 import '../pickups/pickups_screen.dart';
 import '../profile/profile_screen.dart';
 import '../recyclers/recyclers_screen.dart';
@@ -144,6 +146,21 @@ class _HomeScreenState extends State<HomeScreen> {
         onTap: () => Navigator.of(context)
             .push(PageTransitions.slideFadeRoute(const NegotiationScreen())),
       ),
+      AdaptiveWorkspaceShortcut(
+        label: 'Dispute Centre',
+        icon: Icons.report_problem_outlined,
+        color: AppColors.error,
+        onTap: () => Navigator.of(context)
+            .push(PageTransitions.slideFadeRoute(const DisputeCentreScreen())),
+      ),
+      if (user != null && !user.isGuest)
+        AdaptiveWorkspaceShortcut(
+          label: 'Role Walkthrough',
+          icon: Icons.checklist_rtl_rounded,
+          color: const Color(0xFF2E7D32),
+          onTap: () => Navigator.of(context)
+              .push(PageTransitions.slideFadeRoute(const RoleOnboardingScreen())),
+        ),
     ];
 
     if (user?.role == UserRole.kabadiwala) {

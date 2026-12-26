@@ -24,6 +24,8 @@ from app.core.security import (
 )
 from app.db.session import get_db
 from app.models.user import AuditLog, PasswordResetToken, RefreshToken, User, UserRole
+from app.schemas.dispute import RoleOnboardingStateOut, RoleOnboardingUpdateRequest
+from app.services import onboarding_service
 from app.schemas.auth import (
     AdminMfaSetupResponse,
     AdminMfaVerifyRequest,
@@ -527,3 +529,21 @@ def verify_admin_mfa(
     db.commit()
     db.refresh(admin_user)
     return UserOut.model_validate(admin_user)
+
+
+@router.get("/onboarding", response_model=RoleOnboardingStateOut)
+def get_my_onboarding(
+    current_user: User = Depends(get_current_user),
+) -> RoleOnboardingStateOut:
+    """Returns server-authoritative role-specific onboarding steps and persisted progress."""
+    return onboarding_service.get_role_onboarding_state(current_user)
+
+
+@router.patch("/onboarding", response_model=RoleOnboardingStateOut)
+def update_my_onboarding(
+    payload: RoleOnboardingUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RoleOnboardingStateOut:
+    """Persists onboarding progress, skip, resume, or completion without altering role or verification."""
+    return onboarding_service.update_role_onboarding_state(db, current_user, payload)
