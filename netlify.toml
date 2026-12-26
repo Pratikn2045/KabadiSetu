@@ -1,0 +1,21 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+# Deploys the Flutter web app in mobile_app/. The FastAPI backend in backend/ is
+# hosted separately; set API_BASE_URL to its public HTTPS URL to connect the two.
+[build]
+  base = "mobile_app"
+  publish = "build/web"
+  # The build image has no Flutter SDK, so install the pinned release first.
+  # This runs the prebuilt tool from the release archive instead of bin/flutter:
+  # that wrapper needs git to identify the SDK, and where git is restricted it
+  # discards the bundled version file, so pub sees Flutter "0.0.0-unknown".
+  command = """\
+    export FLUTTER_ROOT="$HOME/flutter-$FLUTTER_VERSION/flutter" && \
+    mkdir -p "$HOME/flutter-$FLUTTER_VERSION" && \
+    curl -fsSL --retry 3 "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_$FLUTTER_VERSION-stable.tar.xz" | tar -xJ --no-same-owner -C "$HOME/flutter-$FLUTTER_VERSION" && \
+    "$FLUTTER_ROOT/bin/cache/dart-sdk/bin/dart" --packages="$FLUTTER_ROOT/packages/flutter_tools/.dart_tool/package_config.json" "$FLUTTER_ROOT/bin/cache/flutter_tools.snapshot" build web --release ${API_BASE_URL:+"--dart-define=API_BASE_URL=$API_BASE_URL"}\
+    """
+
+[build.environment]
+  # Keep on the 3.50 line: pubspec.lock was generated with it.
+  FLUTTER_VERSION = "3.50.4"
